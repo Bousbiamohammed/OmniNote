@@ -841,7 +841,10 @@ private fun TypewriterPaperView(
         previousLength = text.length
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF6B5B45))) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color(0xFF6B5B45))) {
+    // The machine shrinks on short screens (for example with the keyboard open) so the paper keeps room.
+    val machineHeight = (maxHeight * 0.36f).coerceIn(52.dp, 124.dp)
+    Column(modifier = Modifier.fillMaxSize()) {
     Box(
         modifier = Modifier
             .weight(1f)
@@ -917,8 +920,10 @@ private fun TypewriterPaperView(
             lineCount = lineCount,
             column = column,
             reduceMotion = reduceMotion,
-            modifier = Modifier.padding(horizontal = 6.dp)
+            modifier = Modifier.padding(horizontal = 6.dp),
+            height = machineHeight
         )
+    }
     }
     }
 }
