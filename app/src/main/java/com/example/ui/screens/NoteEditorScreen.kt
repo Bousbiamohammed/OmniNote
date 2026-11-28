@@ -1,5 +1,20 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Switch
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -120,6 +135,7 @@ fun NoteEditorScreen(
     var showColorPicker by remember { mutableStateOf(false) }
     var showWikiLinkDialog by remember { mutableStateOf(false) }
     var showBacklinks by remember { mutableStateOf(false) }
+    var typewriterMode by remember { mutableStateOf(false) }
 
     val isDark = isSystemInDarkTheme()
     val currentSurfaceColor = NoteColors.getColorForHex(colorHex, isDark)
@@ -332,10 +348,38 @@ fun NoteEditorScreen(
                 }
             }
 
+            // Optional typewriter writing mode (normal markdown editing stays the default).
+            if (selectedTab == EditorTab.EDIT) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Typewriter paper",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Switch(
+                        checked = typewriterMode,
+                        onCheckedChange = { typewriterMode = it },
+                        modifier = Modifier.testTag("typewriter_toggle")
+                    )
+                }
+            }
+
             // Main Editor Body
             when (selectedTab) {
                 EditorTab.EDIT -> {
-                    EditContentView(
+                    if (typewriterMode) {
+                        TypewriterPaperView(
+                            title = title,
+                            contentValue = contentValue,
+                            onContentChange = { contentValue = it; persistCurrentState() }
+                        )
+                    } else EditContentView(
                         title = title,
                         onTitleChange = {
                             title = it
@@ -685,6 +729,95 @@ private fun PreviewContentView(
                 currentNoteTitle = title,
                 backlinks = backlinks,
                 onSelectBacklink = onSelectBacklink
+            )
+        }
+    }
+}
+
+
+/**
+ * Optional "old typewriter" writing view. It edits the same plain text as the normal
+ * editor, so stored notes are unchanged. The paper slides left as you type along a line
+ * and the carriage snaps back with a small bounce when you start a new line.
+ */
+@Composable
+private fun TypewriterPaperView(
+    title: String,
+    contentValue: TextFieldValue,
+    onContentChange: (TextFieldValue) -> Unit
+) {
+    val ink = Color(0xFF2A2118)
+    val density = LocalDensity.current.density
+    val text = contentValue.text
+    val cursor = contentValue.selection.start.coerceIn(0, text.length)
+    val column = cursor - (text.lastIndexOf('\n', cursor - 1) + 1)
+    val lineCount = text.count { it == '\n' }
+
+    val shift by animateFloatAsState(
+        targetValue = -(minOf(column, 40) * 0.5f),
+        animationSpec = if (column == 0) {
+            spring(dampingRatio = 0.4f, stiffness = 300f)
+        } else {
+            tween(durationMillis = 70)
+        },
+        label = "TypewriterCarriage"
+    )
+    val nudge = remember { Animatable(0f) }
+    var previousLines by remember { mutableStateOf(lineCount) }
+    LaunchedEffect(lineCount) {
+        if (lineCount > previousLines) {
+            nudge.snapTo(8f)
+            nudge.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 400f))
+        }
+        previousLines = lineCount
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF6B5B45))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .testTag("typewriter_paper")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(translationX = shift * density, translationY = nudge.value * density)
+                .shadow(6.dp, RoundedCornerShape(3.dp))
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xFFF4E8C8), Color(0xFFE8D5A6))),
+                    RoundedCornerShape(3.dp)
+                )
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            if (title.isNotEmpty()) {
+                Text(
+                    text = title.uppercase(),
+                    style = TextStyle(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = ink,
+                        shadow = Shadow(ink.copy(alpha = 0.35f), blurRadius = 1.5f)
+                    )
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+            BasicTextField(
+                value = contentValue,
+                onValueChange = onContentChange,
+                textStyle = TextStyle(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 15.sp,
+                    lineHeight = 24.sp,
+                    color = ink,
+                    shadow = Shadow(ink.copy(alpha = 0.35f), blurRadius = 1.5f)
+                ),
+                cursorBrush = SolidColor(ink),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("typewriter_input")
             )
         }
     }
