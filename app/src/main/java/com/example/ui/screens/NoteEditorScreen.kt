@@ -139,7 +139,8 @@ fun NoteEditorScreen(
     var showColorPicker by remember { mutableStateOf(false) }
     var showWikiLinkDialog by remember { mutableStateOf(false) }
     var showBacklinks by remember { mutableStateOf(false) }
-    var typewriterMode by rememberSaveable { mutableStateOf(false) }
+    val uiPrefs = LocalContext.current.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE)
+    var typewriterMode by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_mode", false)) }
 
     val isDark = isSystemInDarkTheme()
     val currentSurfaceColor = NoteColors.getColorForHex(colorHex, isDark)
@@ -368,7 +369,10 @@ fun NoteEditorScreen(
                     )
                     Switch(
                         checked = typewriterMode,
-                        onCheckedChange = { typewriterMode = it },
+                        onCheckedChange = {
+                            typewriterMode = it
+                            uiPrefs.edit().putBoolean("typewriter_mode", it).apply()
+                        },
                         modifier = Modifier.testTag("typewriter_toggle")
                     )
                 }
@@ -596,7 +600,8 @@ private fun EditContentView(
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent
                 ),
-                singleLine = true,
+                singleLine = false,
+                maxLines = 3,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("note_title_input")
