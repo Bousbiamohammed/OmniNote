@@ -142,6 +142,7 @@ fun NoteEditorScreen(
     var showBacklinks by remember { mutableStateOf(false) }
     val uiPrefs = LocalContext.current.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE)
     var typewriterMode by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_mode", false)) }
+    var typewriterMachine by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_machine", false)) }
 
     val isDark = isSystemInDarkTheme()
     val currentSurfaceColor = NoteColors.getColorForHex(colorHex, isDark)
@@ -387,6 +388,29 @@ fun NoteEditorScreen(
                         modifier = Modifier.testTag("typewriter_toggle")
                     )
                 }
+                if (typewriterMode) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Typewriter machine",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Switch(
+                            checked = typewriterMachine,
+                            onCheckedChange = {
+                                typewriterMachine = it
+                                uiPrefs.edit().putBoolean("typewriter_machine", it).apply()
+                            },
+                            modifier = Modifier.testTag("typewriter_machine_toggle")
+                        )
+                    }
+                }
             }
 
             // Main Editor Body
@@ -397,7 +421,8 @@ fun NoteEditorScreen(
                             title = title,
                             onTitleChange = { title = it; persistCurrentState() },
                             contentValue = contentValue,
-                            onContentChange = { contentValue = it; persistCurrentState() }
+                            onContentChange = { contentValue = it; persistCurrentState() },
+                            machine = typewriterMachine
                         )
                     } else EditContentView(
                         title = title,
@@ -766,7 +791,8 @@ private fun TypewriterPaperView(
     title: String,
     onTitleChange: (String) -> Unit,
     contentValue: TextFieldValue,
-    onContentChange: (TextFieldValue) -> Unit
+    onContentChange: (TextFieldValue) -> Unit,
+    machine: Boolean = false
 ) {
     val ink = Color(0xFF2A2118)
     val density = LocalDensity.current.density
@@ -815,10 +841,11 @@ private fun TypewriterPaperView(
         previousLength = text.length
     }
 
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF6B5B45))) {
     Box(
         modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF6B5B45))
+            .weight(1f)
+            .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 8.dp)
             .testTag("typewriter_paper")
     ) {
@@ -882,5 +909,16 @@ private fun TypewriterPaperView(
                     .testTag("typewriter_input")
             )
         }
+    }
+    if (machine) {
+        TypewriterMachineView(
+            charCount = text.length,
+            lastChar = if (cursor > 0) text[cursor - 1] else ' ',
+            lineCount = lineCount,
+            column = column,
+            reduceMotion = reduceMotion,
+            modifier = Modifier.padding(horizontal = 6.dp)
+        )
+    }
     }
 }
