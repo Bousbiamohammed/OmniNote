@@ -40,12 +40,15 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.Badge
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -338,6 +342,10 @@ fun HomeScreen(
                         }
                     },
                     actions = {
+                        val narrowScreen = LocalConfiguration.current.screenWidthDp < 360
+                        var overflowOpen by remember { mutableStateOf(false) }
+                        val syncLabel = if (isSyncing) "Syncing..." else if (currentUser != null) "Synced" else "Sync"
+                        if (!narrowScreen) {
                         // Cloud / Offline Sync indicator pill
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -370,10 +378,12 @@ fun HomeScreen(
                             }
                         }
 
+                        }
+
                         // To-Do List shortcut
                         IconButton(
                             onClick = { onNavigateScreen(Screen.TodoList) },
-                            modifier = Modifier.size(36.dp).testTag("top_todo_button")
+                            modifier = Modifier.testTag("top_todo_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Checklist,
@@ -382,10 +392,11 @@ fun HomeScreen(
                             )
                         }
 
+                        if (!narrowScreen) {
                         // Obsidian Graph View shortcut
                         IconButton(
                             onClick = onOpenGraph,
-                            modifier = Modifier.size(36.dp).testTag("top_graph_button")
+                            modifier = Modifier.testTag("top_graph_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Hub,
@@ -394,15 +405,47 @@ fun HomeScreen(
                             )
                         }
 
+                        }
+
                         // Staggered grid vs Single list toggle (Google Keep style)
                         IconButton(
                             onClick = onToggleViewMode,
-                            modifier = Modifier.size(36.dp).testTag("toggle_view_mode")
+                            modifier = Modifier.testTag("toggle_view_mode")
                         ) {
                             Icon(
                                 imageVector = if (viewMode == ViewMode.STAGGERED_GRID) Icons.Default.ViewAgenda else Icons.Default.GridView,
                                 contentDescription = "Toggle Grid/List view"
                             )
+                        }
+
+                        if (narrowScreen) {
+                            Box {
+                                IconButton(
+                                    onClick = { overflowOpen = true },
+                                    modifier = Modifier.testTag("top_overflow_button")
+                                ) {
+                                    Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                                }
+                                DropdownMenu(
+                                    expanded = overflowOpen,
+                                    onDismissRequest = { overflowOpen = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Sync status: " + syncLabel) },
+                                        onClick = {
+                                            overflowOpen = false
+                                            showSyncDialog = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Graph view") },
+                                        onClick = {
+                                            overflowOpen = false
+                                            onOpenGraph()
+                                        }
+                                    )
+                                }
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
