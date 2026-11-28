@@ -112,6 +112,9 @@ adb shell input tap 270 "$Y"
 sleep 2
 shot 05-typewriter-on
 tap_edit 1
+adb shell input keycombination 113 123
+sleep 1
+adb shell input keyevent KEYCODE_ENTER
 adb shell input text "Typewriter%sline%sUNIQ7Q9X"
 adb shell input keyevent KEYCODE_ENTER
 adb shell input text "A%svery%slong%sline%sthat%skeeps%sgoing%sand%sgoing%sto%scheck%sthe%scursor%sstays%svisible"
@@ -142,6 +145,9 @@ sleep 1
 adb shell input text "TITLE9Z"
 sleep 3
 shot 08b-search-result
+dump
+CARDS=$(grep -c 'text="Clean demo note TITLE9Z"' "$OUT/ui.xml")
+if [ "$CARDS" = "1" ]; then echo "PASS exactly one saved note titled 'Clean demo note TITLE9Z' in search ($CARDS)" >> "$OUT/steps.txt"; else echo "FAIL expected exactly 1 saved note with that title, found $CARDS" >> "$OUT/steps.txt"; fi
 dump
 XY=$(python3 .github/ci/ui.py card TITLE9Z)
 if [ -n "$XY" ]; then adb shell input tap $XY; echo "tapped result card at $XY" >> "$OUT/steps.txt"; else echo "FAIL no search result card for TITLE9Z" >> "$OUT/steps.txt"; fi
