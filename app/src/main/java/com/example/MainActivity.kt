@@ -247,12 +247,14 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                     } else emptyList()
                 }
 
+                val newNoteSession = remember(screen) { com.example.data.NewNoteSession() }
+
                 NoteEditorScreen(
                     initialNote = note,
                     allNotes = allActiveNotes,
                     backlinks = backlinks,
                     onSaveNote = { noteToSave ->
-                        viewModel.saveNote(noteToSave)
+                        viewModel.saveNote(noteToSave, newNoteSession)
                     },
                     onDeleteNote = { noteToDelete ->
                         viewModel.moveToTrash(noteToDelete)
