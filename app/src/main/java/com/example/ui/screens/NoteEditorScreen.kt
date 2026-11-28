@@ -279,7 +279,7 @@ fun NoteEditorScreen(
             )
         },
         bottomBar = {
-            if (selectedTab != EditorTab.PREVIEW) {
+            if (selectedTab != EditorTab.PREVIEW && !(typewriterMode && selectedTab == EditorTab.EDIT)) {
                 MarkdownToolbar(
                     onInsertText = { prefix, suffix ->
                         val text = contentValue.text
