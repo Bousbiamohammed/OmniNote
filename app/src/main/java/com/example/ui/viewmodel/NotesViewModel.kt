@@ -7,7 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.auth.AuthManager
 import com.example.data.AppDatabase
 import com.example.data.NoteChecklistItem
+import com.example.data.NewNoteSession
 import com.example.data.NoteEntity
+import com.example.data.NoteSaveCoordinator
 import com.example.data.NoteRepository
 import com.example.data.TaskEntity
 import com.example.data.TaskPriority
@@ -15,6 +17,7 @@ import com.example.data.TaskRepository
 import com.example.data.sync.FirestoreSyncRepository
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -546,22 +549,44 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun saveNote(note: NoteEntity, onSaved: ((Long) -> Unit)? = null) {
+    private class SaveRequest(
+        val note: NoteEntity,
+        val session: NewNoteSession?,
+        val onSaved: ((Long) -> Unit)?
+    )
+
+    private val noteSaveCoordinator = NoteSaveCoordinator(repository)
+
+    // Saves run one after another in the order they were requested, so the newest edit is written last.
+    private val saveRequests = Channel<SaveRequest>(Channel.UNLIMITED)
+
+    init {
         viewModelScope.launch(Dispatchers.IO) {
-            val id = if (note.id == 0L) {
-                repository.insert(note.copy(createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()))
-            } else {
-                repository.update(note.copy(updatedAt = System.currentTimeMillis()))
-                note.id
-            }
-            if (firestoreSyncRepository.isUserSignedIn()) {
-                val saved = repository.getNoteById(id)
-                if (saved != null) {
-                    firestoreSyncRepository.uploadNote(saved)
+            for (request in saveRequests) {
+                try {
+                    val id = noteSaveCoordinator.save(request.note, request.session)
+                    if (firestoreSyncRepository.isUserSignedIn()) {
+                        val saved = repository.getNoteById(id)
+                        if (saved != null) {
+                            firestoreSyncRepository.uploadNote(saved)
+                        }
+                    }
+                    request.onSaved?.invoke(id)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.e("NotesViewModel", "Saving a note failed", e)
                 }
             }
-            onSaved?.invoke(id)
         }
+    }
+
+    fun saveNote(
+        note: NoteEntity,
+        session: NewNoteSession? = null,
+        onSaved: ((Long) -> Unit)? = null
+    ) {
+        saveRequests.trySend(SaveRequest(note, session, onSaved))
     }
 
     fun exportVaultJson(): String {
