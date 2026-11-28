@@ -6,6 +6,20 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -30,8 +44,64 @@ class MainActivity : ComponentActivity() {
         setContent {
             MyApplicationTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    OmniNoteApp()
+                    LaunchAnimation { OmniNoteApp() }
                 }
+            }
+        }
+    }
+
+    override fun finish() {
+        super.finish()
+        // Short fade when the app closes (no extra waiting).
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, android.R.anim.fade_out)
+        } else {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, android.R.anim.fade_out)
+        }
+    }
+}
+
+/**
+ * Short launch animation: the app content fades and scales in while the app icon
+ * overlay fades out. The app loads underneath, so it does not add a waiting screen.
+ */
+@Composable
+fun LaunchAnimation(content: @Composable () -> Unit) {
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { started = true }
+    val alpha by animateFloatAsState(
+        targetValue = if (started) 1f else 0f,
+        animationSpec = tween(durationMillis = 350),
+        label = "LaunchContentAlpha"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (started) 1f else 0.96f,
+        animationSpec = tween(durationMillis = 350),
+        label = "LaunchContentScale"
+    )
+    val overlayAlpha by animateFloatAsState(
+        targetValue = if (started) 0f else 1f,
+        animationSpec = tween(durationMillis = 400, delayMillis = 100),
+        label = "LaunchOverlayAlpha"
+    )
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().graphicsLayer(alpha = alpha, scaleX = scale, scaleY = scale)) {
+            content()
+        }
+        if (overlayAlpha > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(alpha = overlayAlpha)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher_fg),
+                    contentDescription = null,
+                    modifier = Modifier.size(160.dp)
+                )
             }
         }
     }
