@@ -209,7 +209,7 @@ add_note() {
   adb shell input text "$1"
   sleep 1
   hide_kb
-  tap_edit 2
+  tap_edit 1
   adb shell input text "$2"
   sleep 1
   hide_kb
@@ -245,7 +245,10 @@ shot 17-search-shortcuts-scrolled
 dump
 grep -o 'text="[^"]*"' "$OUT/ui.xml" | grep -E 'To-Dos|Links|Hashtags|Titles|Colour|Found|No notes' > "$OUT/search-row-texts.txt" || true
 cat "$OUT/steps.txt" > "$OUT/steps-populated.txt"
-adb shell input keyevent KEYCODE_BACK
+adb shell am force-stop $PKG
+sleep 2
+adb shell am start -n "$ACT"
+sleep 8
 
 # ---- Drawing / handwriting and Mind map: create, edit, leave, relaunch, reopen ----
 tap_card() {  # tap a home card whose text contains $1, skipping the section header
@@ -375,7 +378,7 @@ tap_edit 0
 adb shell input text "Machine%stest"
 sleep 1
 hide_kb
-tap_edit 2
+tap_edit 1
 for c in H e l l o; do adb shell input text "$c"; sleep 0.4; done
 adb shell input keyevent KEYCODE_ENTER
 sleep 1
@@ -401,6 +404,53 @@ if grep -q "Hello" "$OUT/ui.xml" && grep -q "World" "$OUT/ui.xml"; then echo "PA
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 cat "$OUT/steps.txt" > "$OUT/steps-typewriter.txt"
+
+open_templates() {
+  adb shell am force-stop $PKG
+  sleep 2
+  adb shell am start -n "$ACT"
+  sleep 8
+  tap_text "Create"
+  sleep 1
+  tap_text "Templates"
+  sleep 2
+}
+open_templates
+shot 25a-template-gallery
+adb shell input swipe 160 460 160 200 400
+sleep 1
+shot 25b-template-gallery-scrolled
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+open_templates
+tap_text "Meeting note"
+sleep 3
+assert_fg "template note editor"
+shot 25c-template-note
+dump
+grep -q "Agenda" "$OUT/ui.xml" && echo "PASS meeting-note template text present" >> "$OUT/steps.txt" || echo "FAIL meeting-note template text missing" >> "$OUT/steps.txt"
+open_templates
+adb shell input swipe 160 460 160 200 400
+sleep 1
+tap_text "Project mind map"
+sleep 3
+assert_fg "template mind map"
+shot 25d-template-mindmap
+dump
+grep -q "Goals" "$OUT/ui.xml" && echo "PASS mind map template nodes present (Goals)" >> "$OUT/steps.txt" || echo "FAIL mind map template nodes missing" >> "$OUT/steps.txt"
+open_templates
+tap_text "Sketch"
+sleep 3
+assert_fg "template sketch"
+shot 25e-template-sketch
+open_templates
+adb shell input swipe 160 460 160 200 400
+sleep 1
+tap_text "Typewriter letter"
+sleep 3
+assert_fg "template typewriter letter"
+shot 25f-template-typewriter
+cat "$OUT/steps.txt" > "$OUT/steps-templates.txt"
 
 # Wider phone size
 adb shell wm size 1080x2400
