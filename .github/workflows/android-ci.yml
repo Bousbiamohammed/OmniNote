@@ -47,9 +47,9 @@ jobs:
           JSON
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
-      - name: Run unit tests (FirestoreSyncRuleTest needs a Firebase emulator, so it is expected to fail here)
-        continue-on-error: true
-        run: gradle --no-daemon :app:testDebugUnitTest --continue
+      - name: Run unit tests against local Firebase emulators (no real backend)
+        run: |
+          npx -y firebase-tools@latest emulators:exec --only firestore,auth --project demo-no-project "gradle --no-daemon :app:testDebugUnitTest --continue"
       - name: Summarise JUnit XML totals
         if: always()
         run: |
@@ -81,6 +81,7 @@ jobs:
 
   emulator-screenshots:
     needs: build
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
