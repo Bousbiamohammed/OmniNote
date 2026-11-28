@@ -16,7 +16,9 @@ import com.example.data.TaskPriority
 import com.example.data.TaskRepository
 import com.example.data.sync.FirestoreSyncRepository
 import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -560,11 +562,16 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     // Saves run one after another in the order they were requested, so the newest edit is written last.
     private val saveRequests = Channel<SaveRequest>(Channel.UNLIMITED)
 
+    // Not tied to viewModelScope: when the editor/activity closes, onCleared() closes the queue and
+    // this loop still writes the saves that were already queued, then ends. Abrupt process death
+    // can still lose queued saves.
+    private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     init {
-        viewModelScope.launch(Dispatchers.IO) {
+        saveScope.launch {
             for (request in saveRequests) {
+                val id = noteSaveCoordinator.saveAndTrack(request.note, request.session) ?: continue
                 try {
-                    val id = noteSaveCoordinator.save(request.note, request.session)
                     if (firestoreSyncRepository.isUserSignedIn()) {
                         val saved = repository.getNoteById(id)
                         if (saved != null) {
@@ -575,10 +582,15 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    android.util.Log.e("NotesViewModel", "Saving a note failed", e)
+                    android.util.Log.e("NotesViewModel", "Cloud upload after local save failed", e)
                 }
             }
         }
+    }
+
+    override fun onCleared() {
+        saveRequests.close()
+        super.onCleared()
     }
 
     fun saveNote(
@@ -586,7 +598,10 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         session: NewNoteSession? = null,
         onSaved: ((Long) -> Unit)? = null
     ) {
-        saveRequests.trySend(SaveRequest(note, session, onSaved))
+        session?.markQueued()
+        if (saveRequests.trySend(SaveRequest(note, session, onSaved)).isFailure) {
+            session?.markFinished(false)
+        }
     }
 
     fun exportVaultJson(): String {
