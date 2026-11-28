@@ -430,13 +430,45 @@ sleep 1
 shot 25b-template-gallery-scrolled
 adb shell input keyevent KEYCODE_BACK
 sleep 1
+# To-do list template: creates three tasks and opens the task list
+open_templates
+tap_text "To-do list"
+sleep 3
+assert_fg "template to-do list"
+shot 25g-template-todo
+dump
+grep -q "Plan the week" "$OUT/ui.xml" && echo "PASS to-do template tasks present (Plan the week)" >> "$OUT/steps.txt" || echo "FAIL to-do template tasks missing" >> "$OUT/steps.txt"
+# Meeting note template: editable copy, edit, relaunch, reopen
 open_templates
 tap_text "Meeting note"
-sleep 3
+sleep 4
 assert_fg "template note editor"
 shot 25c-template-note
 dump
-grep -q "Agenda" "$OUT/ui.xml" && echo "PASS meeting-note template text present" >> "$OUT/steps.txt" || echo "FAIL meeting-note template text missing" >> "$OUT/steps.txt"
+python3 .github/ci/ui.py texts > "$OUT/texts-template-note.txt"
+cat "$OUT/texts-template-note.txt"
+grep -q "Agenda" "$OUT/texts-template-note.txt" && echo "PASS meeting-note template opens with its text (Agenda)" >> "$OUT/steps.txt" || echo "FAIL meeting-note template opened blank or without Agenda" >> "$OUT/steps.txt"
+tap_edit 1
+adb shell input text "EDITED9"
+sleep 1
+hide_kb
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+adb shell am force-stop $PKG
+sleep 2
+adb shell am start -n "$ACT"
+sleep 8
+tap_card "Meeting note"
+sleep 3
+assert_fg "reopened meeting note"
+shot 25h-template-note-reopened
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-template-note-reopened.txt"
+cat "$OUT/texts-template-note-reopened.txt"
+grep -q "EDITED9" "$OUT/texts-template-note-reopened.txt" && grep -q "Agenda" "$OUT/texts-template-note-reopened.txt" && echo "PASS template note keeps template text and the edit after relaunch" >> "$OUT/steps.txt" || echo "FAIL template note lost text or edit after relaunch" >> "$OUT/steps.txt"
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+# Project mind map template
 open_templates
 adb shell input swipe 160 460 160 200 400
 sleep 1
@@ -445,19 +477,31 @@ sleep 3
 assert_fg "template mind map"
 shot 25d-template-mindmap
 dump
-grep -q "Goals" "$OUT/ui.xml" && echo "PASS mind map template nodes present (Goals)" >> "$OUT/steps.txt" || echo "FAIL mind map template nodes missing" >> "$OUT/steps.txt"
+grep -q "Goals" "$OUT/ui.xml" && grep -q "Deadlines" "$OUT/ui.xml" && echo "PASS mind map template nodes present (Goals, Deadlines)" >> "$OUT/steps.txt" || echo "FAIL mind map template nodes missing" >> "$OUT/steps.txt"
+# Sketch template
 open_templates
+adb shell input swipe 160 460 160 200 400
+sleep 1
 tap_text "Sketch"
 sleep 3
 assert_fg "template sketch"
 shot 25e-template-sketch
+dump
+grep -q "Undo" "$OUT/ui.xml" && echo "PASS sketch template opens the drawing screen" >> "$OUT/steps.txt" || echo "FAIL sketch template did not open the drawing screen" >> "$OUT/steps.txt"
+# Typewriter letter template
 open_templates
-adb shell input swipe 160 460 160 200 400
+adb shell input swipe 160 460 160 100 400
+sleep 1
+adb shell input swipe 160 460 160 100 400
 sleep 1
 tap_text "Typewriter letter"
-sleep 3
+sleep 4
 assert_fg "template typewriter letter"
 shot 25f-template-typewriter
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-template-letter.txt"
+cat "$OUT/texts-template-letter.txt"
+grep -q "Dear friend" "$OUT/texts-template-letter.txt" && echo "PASS typewriter letter template opens with its text" >> "$OUT/steps.txt" || echo "FAIL typewriter letter template opened blank" >> "$OUT/steps.txt"
 cat "$OUT/steps.txt" > "$OUT/steps-templates.txt"
 
 # Wider phone size
