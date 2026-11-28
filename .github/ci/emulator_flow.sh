@@ -196,6 +196,53 @@ wait $REC 2>/dev/null || true
 sleep 2
 adb pull /sdcard/demo.mp4 "$OUT/demo.mp4" || true
 
+# ---- populated list (temporary test notes, CI emulator only), Colour menu, search states ----
+assert_home "before populated list"
+add_note() {
+  adb shell input tap 276 582
+  sleep 3
+  tap_edit 0
+  adb shell input text "$1"
+  sleep 1
+  hide_kb
+  tap_edit 2
+  adb shell input text "$2"
+  sleep 1
+  hide_kb
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+}
+add_note "Quarterly%splanning%sreview%swith%sthe%sproduct%sand%sdesign%steams%sfor%sthe%sspring%slaunch" "Agenda%sfor%sthe%smeeting%sand%sfollow%sups%sfor%severyone."
+add_note "Shopping" "Milk%seggs%sbread"
+add_note "Ideas%s#app" "Small%sidea%sabout%sthe%snotes%sscreen."
+add_note "A%ssingleverylongwordtitlethatcannotwrapnormallyatallonasmallscreen" "Short%sbody."
+assert_home "after adding notes"
+shot 13-populated-light
+tap_text "Colour"
+sleep 1
+shot 14-colour-menu
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb shell cmd uimode night yes
+sleep 3
+shot 15-populated-dark
+adb shell cmd uimode night no
+sleep 2
+tap_text "Search notes"
+sleep 1
+adb shell input text "zzzqqq"
+sleep 2
+shot 16-no-results
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb shell input swipe 300 174 20 174 300
+sleep 1
+shot 17-search-shortcuts-scrolled
+dump
+grep -o 'text="[^"]*"' "$OUT/ui.xml" | grep -E 'To-Dos|Links|Hashtags|Titles|Colour|Found|No notes' > "$OUT/search-row-texts.txt" || true
+cat "$OUT/steps.txt" > "$OUT/steps-populated.txt"
+adb shell input keyevent KEYCODE_BACK
+
 # Wider phone size
 adb shell wm size 1080x2400
 adb shell wm density 420
