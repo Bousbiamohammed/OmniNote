@@ -153,6 +153,7 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                     canvasDocs = canvasDocs,
                     onOpenCanvas = { viewModel.openCanvas(it) },
                     onCreateCanvas = { viewModel.createCanvas(it) },
+                    onCreateFromTemplate = { viewModel.createFromTemplate(it) },
                     notes = displayNotes,
                     allActiveNotesCount = allActiveNotes.size,
                     archivedNotesCount = archivedNotes.size,
