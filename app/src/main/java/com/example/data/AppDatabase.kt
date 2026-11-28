@@ -9,7 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-@Database(entities = [NoteEntity::class, NoteLinkEntity::class, TaskEntity::class], version = 2, exportSchema = false)
+@Database(entities = [NoteEntity::class, NoteLinkEntity::class, TaskEntity::class], version = 2, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
     abstract fun taskDao(): TaskDao
