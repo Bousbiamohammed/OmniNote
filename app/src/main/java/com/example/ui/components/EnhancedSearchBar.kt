@@ -209,8 +209,8 @@ fun EnhancedSearchBar(
             }
         }
 
-        // Quick Syntax Helper Pills Row
-        Row(
+        // Shown only while searching, so the home screen keeps its space for notes.
+        if (isFocused || query.isNotEmpty() || isFilterActive) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
