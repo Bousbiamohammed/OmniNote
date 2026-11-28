@@ -10,6 +10,11 @@ if sys.argv[1] == 'edit':
     i = int(sys.argv[2])
     if i < len(edits):
         print(*centre(edits[i]))
+elif sys.argv[1] == 'editend':
+    i = int(sys.argv[2])
+    if i < len(edits):
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', edits[i].get('bounds')))
+        print(x2 - 4, y2 - 4)
 elif sys.argv[1] == 'texts':
     for i, n in enumerate(edits):
         print('EDIT', i, repr(n.get('text')))
