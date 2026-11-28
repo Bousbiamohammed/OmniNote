@@ -96,6 +96,7 @@ tap_edit 0
 adb shell input text "Clean%sdemo%snote%sTITLE9Z"
 sleep 1
 shot 03b-title-typed
+hide_kb
 tap_edit 2
 adb shell input text "Normal%smode%sline%sBODY5Q"
 sleep 1
@@ -136,7 +137,14 @@ adb shell am start -n "$ACT"
 sleep 8
 assert_fg "after relaunch"
 assert_home "after relaunch"
-tap_text "TITLE9Z"
+tap_text "Search notes"
+sleep 1
+adb shell input text "TITLE9Z"
+sleep 3
+shot 08b-search-result
+dump
+XY=$(python3 .github/ci/ui.py card TITLE9Z)
+if [ -n "$XY" ]; then adb shell input tap $XY; echo "tapped result card at $XY" >> "$OUT/steps.txt"; else echo "FAIL no search result card for TITLE9Z" >> "$OUT/steps.txt"; fi
 sleep 3
 assert_fg "reopened note"
 shot 09-reopened-note
