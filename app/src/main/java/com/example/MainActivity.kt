@@ -133,6 +133,7 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
     val taskSelectedTag by viewModel.taskSelectedTag.collectAsStateWithLifecycle()
     val availableTaskTags by viewModel.availableTaskTags.collectAsStateWithLifecycle()
     val noteChecklists by viewModel.noteChecklists.collectAsStateWithLifecycle()
+    val canvasDocs by viewModel.canvasDocs.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
 
     BackHandler(enabled = currentScreen !is Screen.Home) {
@@ -149,6 +150,9 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                 }
 
                 HomeScreen(
+                    canvasDocs = canvasDocs,
+                    onOpenCanvas = { viewModel.openCanvas(it) },
+                    onCreateCanvas = { viewModel.createCanvas(it) },
                     notes = displayNotes,
                     allActiveNotesCount = allActiveNotes.size,
                     archivedNotesCount = archivedNotes.size,
@@ -290,6 +294,43 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                         viewModel.navigateBack()
                     }
                 )
+            }
+
+            is Screen.Drawing -> {
+                val doc = canvasDocs.find { it.id == screen.id }
+                if (doc != null) {
+                    androidx.compose.runtime.key(screen.id) {
+                        com.example.ui.canvas.DrawingScreen(
+                            initialJson = doc.content,
+                            onSave = { json -> viewModel.saveCanvas(doc.id, doc.title, json) },
+                            onClose = { isEmpty ->
+                                if (isEmpty) viewModel.deleteCanvas(doc.id)
+                                viewModel.navigateBack()
+                            },
+                            onDelete = {
+                                viewModel.deleteCanvas(doc.id)
+                                viewModel.navigateBack()
+                            }
+                        )
+                    }
+                }
+            }
+
+            is Screen.MindMap -> {
+                val doc = canvasDocs.find { it.id == screen.id }
+                if (doc != null) {
+                    androidx.compose.runtime.key(screen.id) {
+                        com.example.ui.canvas.MindMapScreen(
+                            initialJson = doc.content,
+                            onSave = { title, json -> viewModel.saveCanvas(doc.id, title, json) },
+                            onClose = { viewModel.navigateBack() },
+                            onDelete = {
+                                viewModel.deleteCanvas(doc.id)
+                                viewModel.navigateBack()
+                            }
+                        )
+                    }
+                }
             }
 
             is Screen.TodoList -> {
