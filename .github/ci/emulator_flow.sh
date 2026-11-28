@@ -355,6 +355,53 @@ tap_text "Back"
 sleep 2
 cat "$OUT/steps.txt" > "$OUT/steps-canvas.txt"
 
+# ---- Typewriter machine: Create menu choice, typing with key motion (video), persistence ----
+adb shell am force-stop $PKG
+sleep 2
+adb shell am start -n "$ACT"
+sleep 8
+assert_home "before typewriter machine"
+tap_text "Create"
+sleep 1
+shot 24a-create-menu-five-choices
+tap_text "Typewriter"
+sleep 3
+assert_fg "typewriter machine editor"
+shot 24b-typewriter-machine-empty
+adb shell screenrecord --time-limit 16 /sdcard/tw.mp4 &
+TWREC=$!
+sleep 2
+tap_edit 0
+adb shell input text "Machine%stest"
+sleep 1
+hide_kb
+tap_edit 2
+for c in H e l l o; do adb shell input text "$c"; sleep 0.4; done
+adb shell input keyevent KEYCODE_ENTER
+sleep 1
+for c in W o r l d; do adb shell input text "$c"; sleep 0.4; done
+sleep 1
+shot 24c-typewriter-machine-typed
+wait $TWREC 2>/dev/null || true
+sleep 2
+adb pull /sdcard/tw.mp4 "$OUT/typewriter-machine.mp4" || true
+hide_kb
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+adb shell am force-stop $PKG
+sleep 2
+adb shell am start -n "$ACT"
+sleep 8
+tap_card "Machine test"
+sleep 3
+assert_fg "reopened typewriter note"
+shot 24d-typewriter-reopened
+dump
+if grep -q "Hello" "$OUT/ui.xml" && grep -q "World" "$OUT/ui.xml"; then echo "PASS typewriter note text persisted (Hello / World)" >> "$OUT/steps.txt"; else echo "FAIL typewriter note text missing after relaunch" >> "$OUT/steps.txt"; fi
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+cat "$OUT/steps.txt" > "$OUT/steps-typewriter.txt"
+
 # Wider phone size
 adb shell wm size 1080x2400
 adb shell wm density 420
