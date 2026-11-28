@@ -40,7 +40,8 @@ fun TypewriterMachineView(
     lineCount: Int,
     column: Int,
     reduceMotion: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    height: androidx.compose.ui.unit.Dp = 124.dp
 ) {
     var pressedKey by remember { mutableIntStateOf(-1) }
     val press = remember { Animatable(0f) }
@@ -93,14 +94,17 @@ fun TypewriterMachineView(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(124.dp)
+            .height(height)
             .testTag("typewriter_machine")
             .clearAndSetSemantics { }
     ) {
+        // Everything below is laid out for a 124dp tall machine and scaled to the height given.
         val d = density
-        val w = size.width
+        val sc = size.height / (124 * d)
+        androidx.compose.ui.graphics.drawscope.scale(sc, sc, pivot = Offset.Zero) {
+        val w = size.width / sc
         // Housing (hood with the paper slot, then the front panel).
-        drawRoundRect(body, Offset(6 * d, 20 * d), Size(w - 12 * d, size.height - 20 * d), CornerRadius(18 * d))
+        drawRoundRect(body, Offset(6 * d, 20 * d), Size(w - 12 * d, 104 * d), CornerRadius(18 * d))
         drawRoundRect(bodyDark, Offset(22 * d, 24 * d), Size(w - 44 * d, 9 * d), CornerRadius(5 * d))
         // Carriage: roller + end knobs slide together.
         val shift = carriage * d
@@ -154,5 +158,6 @@ fun TypewriterMachineView(
         val sy = top + 4 * rowGap - 6 * d + (if (spacePressed) 3 * d * press.value else 0f)
         drawRoundRect(black, Offset(w * 0.25f, sy), Size(w * 0.5f, 11 * d), CornerRadius(5 * d))
         drawRoundRect(if (spacePressed) Color(0xFFD1C6A4) else keyFace, Offset(w * 0.25f + 1.5f * d, sy + 1.5f * d), Size(w * 0.5f - 3 * d, 8 * d), CornerRadius(4 * d))
+        }
     }
 }
