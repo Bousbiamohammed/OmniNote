@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -407,8 +408,8 @@ fun HomeScreen(
 
                         }
 
-                        // Staggered grid vs Single list toggle (Google Keep style)
-                        IconButton(
+                        // Grid/list toggle. Phones under 360dp always show one column, so it is hidden there.
+                        if (!narrowScreen) IconButton(
                             onClick = onToggleViewMode,
                             modifier = Modifier.testTag("toggle_view_mode")
                         ) {
@@ -526,48 +527,38 @@ fun HomeScreen(
                                 onClick = { onSelectTag(tag) }
                             )
                         }
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(20.dp)
-                                    .background(MaterialTheme.colorScheme.outlineVariant)
-                            )
-                        }
                     }
                     item {
-                        Surface(
-                            shape = CircleShape,
-                            color = if (selectedColor == null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedColor == null) MaterialTheme.colorScheme.primary else Color.Transparent),
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .clickable { onSelectColor(null) }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("All", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                    items(NoteColors.PALETTE.take(8)) { colorItem ->
-                        val isSelected = selectedColor.equals(colorItem.hex, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(colorItem.accent)
-                                .clickable { onSelectColor(if (isSelected) null else colorItem.hex) }
-                                .padding(2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
+                        var colourMenuOpen by remember { mutableStateOf(false) }
+                        val chosen = NoteColors.PALETTE.firstOrNull { selectedColor.equals(it.hex, ignoreCase = true) }
+                        Box {
+                            FilterTagChip(
+                                label = if (chosen != null) "Colour: ${chosen.name}" else "Colour",
+                                isSelected = chosen != null,
+                                onClick = { colourMenuOpen = true }
+                            )
+                            DropdownMenu(
+                                expanded = colourMenuOpen,
+                                onDismissRequest = { colourMenuOpen = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Any colour") },
+                                    onClick = { colourMenuOpen = false; onSelectColor(null) }
                                 )
+                                NoteColors.PALETTE.take(8).forEach { colorItem ->
+                                    DropdownMenuItem(
+                                        leadingIcon = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(20.dp)
+                                                    .clip(CircleShape)
+                                                    .background(colorItem.accent)
+                                            )
+                                        },
+                                        text = { Text(colorItem.name) },
+                                        onClick = { colourMenuOpen = false; onSelectColor(colorItem.hex) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -599,7 +590,7 @@ fun HomeScreen(
                 } else {
                     if (viewMode == ViewMode.STAGGERED_GRID) {
                         LazyVerticalStaggeredGrid(
-                            columns = StaggeredGridCells.Fixed(2),
+                            columns = StaggeredGridCells.Fixed(if (LocalConfiguration.current.screenWidthDp < 360) 1 else 2),
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 80.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -740,24 +731,29 @@ private fun FilterTagChip(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
-        ),
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onClick() }
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onClick() },
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-        )
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            border = androidx.compose.foundation.BorderStroke(
+                width = 1.dp,
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            )
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                ),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+            )
+        }
     }
 }
