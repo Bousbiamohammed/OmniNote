@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
 import com.example.data.NewNoteSession
+import com.example.data.NoteDao
 import com.example.data.NoteEntity
 import com.example.data.NoteRepository
 import com.example.data.NoteSaveCoordinator
@@ -50,15 +51,25 @@ class SaveStatusTest {
         assertEquals(SaveStatus.Saved, session.status.value)
     }
 
+    private fun failingRepository(): NoteRepository {
+        val dao = java.lang.reflect.Proxy.newProxyInstance(
+            NoteDao::class.java.classLoader,
+            arrayOf(NoteDao::class.java)
+        ) { _, method, _ ->
+            if (method.name.startsWith("upsert") || method.name.startsWith("insert") || method.name.startsWith("update")) {
+                throw IllegalStateException("simulated disk failure")
+            }
+            null
+        } as NoteDao
+        return NoteRepository(dao)
+    }
+
     @Test
     fun failureIsShown_andNotOverwrittenByAnotherNotesSuccess() = runBlocking {
-        val db = newDb()
-        val coordinator = NoteSaveCoordinator(NoteRepository(db.noteDao()))
         val failing = NewNoteSession()
         val other = NewNoteSession()
-        db.close()
         failing.markQueued()
-        assertNull(coordinator.saveAndTrack(NoteEntity(title = "X", content = "x"), failing))
+        assertNull(NoteSaveCoordinator(failingRepository()).saveAndTrack(NoteEntity(title = "X", content = "x"), failing))
         assertEquals(SaveStatus.Failed, failing.status.value)
         val okDb = newDb()
         val okCoordinator = NoteSaveCoordinator(NoteRepository(okDb.noteDao()))
