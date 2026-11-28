@@ -243,6 +243,114 @@ grep -o 'text="[^"]*"' "$OUT/ui.xml" | grep -E 'To-Dos|Links|Hashtags|Titles|Col
 cat "$OUT/steps.txt" > "$OUT/steps-populated.txt"
 adb shell input keyevent KEYCODE_BACK
 
+# ---- Drawing / handwriting and Mind map: create, edit, leave, relaunch, reopen ----
+tap_card() {  # tap a home card whose text contains $1, skipping the section header
+  dump
+  python3 - "$1" <<'PY' > "$OUT/tap.txt"
+import re,sys,xml.etree.ElementTree as ET
+q=sys.argv[1].lower()
+for n in ET.parse('ci-out/ui.xml').iter('node'):
+    t=((n.get('text') or '')+' '+(n.get('content-desc') or '')).lower()
+    if q in t and 'and mind maps' not in t:
+        x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
+        print((x1+x2)//2,(y1+y2)//2); break
+PY
+  read -r CX CY < "$OUT/tap.txt" || true
+  if [ -n "${CX:-}" ]; then adb shell input tap "$CX" "$CY"; echo "tapped card '$1' at $CX,$CY" >> "$OUT/steps.txt"; else echo "FAIL card '$1' not found" >> "$OUT/steps.txt"; fi
+}
+assert_home "before drawing"
+tap_text "Create"
+sleep 1
+shot 18a-create-menu
+tap_text "Drawing / handwriting"
+sleep 3
+assert_fg "drawing screen"
+adb shell input swipe 40 200 280 200 500
+adb shell input swipe 40 260 280 330 500
+adb shell input swipe 60 420 160 330 500
+adb shell input swipe 160 330 260 420 500
+sleep 1
+shot 18-drawing
+dump
+if grep -q 'Draw or write here' "$OUT/ui.xml"; then echo "FAIL drawing still shows the empty hint" >> "$OUT/steps.txt"; else echo "PASS drawing has strokes (empty hint gone)" >> "$OUT/steps.txt"; fi
+tap_text "Back"
+sleep 2
+assert_home "after drawing"
+shot 19-home-with-drawing
+adb shell am force-stop $PKG
+sleep 2
+adb shell am start -n "$ACT"
+sleep 8
+tap_card "drawing"
+sleep 3
+assert_fg "reopened drawing"
+dump
+if grep -q 'Draw or write here' "$OUT/ui.xml"; then echo "FAIL reopened drawing is empty" >> "$OUT/steps.txt"; else echo "PASS reopened drawing still has its strokes" >> "$OUT/steps.txt"; fi
+shot 19b-drawing-reopened
+tap_text "Back"
+sleep 2
+
+tap_text "Create"
+sleep 1
+tap_text "Mind map"
+sleep 3
+assert_fg "mind map screen"
+tap_text "Edit text"
+sleep 1
+adb shell input text "Project"
+sleep 1
+hide_kb
+tap_text "Save"
+sleep 1
+tap_text "Add child"
+sleep 1
+adb shell input text "Alpha"
+sleep 1
+hide_kb
+tap_text "Save"
+sleep 1
+tap_text "Add sibling"
+sleep 1
+adb shell input text "Beta"
+sleep 1
+hide_kb
+tap_text "Save"
+sleep 1
+tap_text "Add child"
+sleep 1
+adb shell input text "Beta%sdetail"
+sleep 1
+hide_kb
+tap_text "Save"
+sleep 1
+shot 20-mindmap
+tap_text "Back"
+sleep 2
+assert_home "after mind map"
+shot 21-home-with-mindmap
+adb shell am force-stop $PKG
+sleep 2
+adb shell am start -n "$ACT"
+sleep 8
+tap_card "project"
+sleep 3
+assert_fg "reopened mind map"
+shot 22-mindmap-reopened
+dump
+for w in Project Alpha Beta "Beta detail"; do
+  if grep -q "$w" "$OUT/ui.xml"; then echo "PASS mind map shows '$w' after relaunch" >> "$OUT/steps.txt"; else echo "FAIL mind map lacks '$w' after relaunch" >> "$OUT/steps.txt"; fi
+done
+tap_text "Beta detail"
+sleep 1
+tap_text "Delete"
+sleep 1
+dump
+if grep -q "Beta detail" "$OUT/ui.xml"; then echo "FAIL node not deleted" >> "$OUT/steps.txt"; else echo "PASS selected node deleted" >> "$OUT/steps.txt"; fi
+shot 23-mindmap-after-delete
+tap_text "Back"
+sleep 2
+cat "$OUT/steps.txt" > "$OUT/steps-canvas.txt"
+
 # Wider phone size
 adb shell wm size 1080x2400
 adb shell wm density 420
