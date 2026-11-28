@@ -83,8 +83,9 @@ jobs:
     needs: build
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: omninote-debug-apk
@@ -94,35 +95,21 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run on emulator and capture screenshots
+      - name: Run on emulator (screenshots, recording, start-up timing)
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: false
-          script: |
-            adb install -r apk/app-debug.apk
-            adb shell monkey -p com.aistudio.omninote.hqbwr -c android.intent.category.LAUNCHER 1
-            sleep 20
-            adb exec-out screencap -p > shot-1-launch.png
-            adb shell input tap 292 56
-            sleep 2
-            adb exec-out screencap -p > shot-2-overflow-menu.png
-            adb shell input keyevent KEYCODE_BACK
-            sleep 1
-            adb shell input swipe 160 520 160 120 400
-            sleep 1
-            adb shell input swipe 160 520 160 120 400
-            sleep 2
-            adb exec-out screencap -p > shot-3-scrolled.png
-            adb logcat -d -s AndroidRuntime:E > crash-log.txt
+          script: bash .github/ci/emulator_flow.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: omninote-emulator-screenshots
           path: |
-            shot-*.png
-            crash-log.txt
+            ci-out/*.png
+            ci-out/*.mp4
+            ci-out/*.txt
           if-no-files-found: warn
           retention-days: 7
