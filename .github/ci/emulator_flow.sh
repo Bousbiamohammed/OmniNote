@@ -36,6 +36,13 @@ sleep 2
 adb shell input swipe 160 560 160 120 300
 sleep 2
 shot 00-launcher-drawer
+adb shell input tap 160 60
+sleep 1
+adb shell input text OmniNote
+sleep 2
+shot 00b-launcher-search
+adb shell input keyevent KEYCODE_HOME
+sleep 1
 
 # Cold start timings (CI emulator, not a phone)
 : > "$OUT/startup.txt"
@@ -91,9 +98,30 @@ sleep 1
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 shot 08-after-back
-tap_text "Typewriter"
+tap_text "Welcome to OmniNote"
 sleep 3
 shot 09-reopened-note
+adb shell uiautomator dump /sdcard/ui2.xml > /dev/null 2>&1
+adb pull /sdcard/ui2.xml "$OUT/ui2.xml" > /dev/null 2>&1
+{ echo -n "typed text persisted (reopened note contains 'carriage'): "; grep -c -i "carriage" "$OUT/ui2.xml"; } > "$OUT/persist-check.txt"
+cat "$OUT/persist-check.txt"
+adb shell cmd uimode night yes
+sleep 3
+shot 09b-dark-editor
+adb shell cmd uimode night no
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+
+# Overflow menu actions
+adb shell input tap 292 56
+sleep 1
+tap_text "Graph view"
+sleep 4
+shot 09c-graph-from-overflow
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 
 # Dark mode
 adb shell cmd uimode night yes
@@ -106,7 +134,7 @@ sleep 2
 adb pull /sdcard/demo.mp4 "$OUT/demo.mp4" || true
 
 # Wider phone size
-adb shell wm size 411x891
+adb shell wm size 1080x2400
 adb shell wm density 420
 adb shell am force-stop $PKG
 adb shell am start -n "$ACT"
@@ -116,5 +144,5 @@ adb shell wm size reset
 adb shell wm density reset
 
 adb logcat -d -s AndroidRuntime:E > "$OUT/crash-log.txt"
-rm -f "$OUT/ui.xml" "$OUT/tap.txt"
+rm -f "$OUT/ui.xml" "$OUT/ui2.xml" "$OUT/tap.txt"
 ls -l "$OUT"
