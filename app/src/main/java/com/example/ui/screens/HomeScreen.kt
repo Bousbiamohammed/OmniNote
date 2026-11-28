@@ -466,6 +466,7 @@ fun HomeScreen(
                 ) {
                     // Create: all four named choices together (Note, To-do list, Drawing, Mind map) plus Today's note
                     var createMenuOpen by remember { mutableStateOf(false) }
+                    val twContext = androidx.compose.ui.platform.LocalContext.current
                     Box {
                         FloatingActionButton(
                             onClick = { createMenuOpen = true },
@@ -503,6 +504,18 @@ fun HomeScreen(
                                 leadingIcon = { Icon(Icons.Default.Hub, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_MINDMAP) },
                                 modifier = Modifier.testTag("create_mindmap")
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Typewriter") },
+                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                onClick = {
+                                    createMenuOpen = false
+                                    // New note that opens on the typewriter paper with the drawn machine.
+                                    twContext.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE).edit()
+                                        .putBoolean("typewriter_mode", true).putBoolean("typewriter_machine", true).apply()
+                                    onCreateNote()
+                                },
+                                modifier = Modifier.testTag("create_typewriter")
                             )
                             DropdownMenuItem(
                                 text = { Text("Today's note") },
