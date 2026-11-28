@@ -197,6 +197,10 @@ sleep 2
 adb pull /sdcard/demo.mp4 "$OUT/demo.mp4" || true
 
 # ---- populated list (temporary test notes, CI emulator only), Colour menu, search states ----
+adb shell am force-stop $PKG
+sleep 2
+adb shell am start -n "$ACT"
+sleep 8
 assert_home "before populated list"
 add_note() {
   adb shell input tap 276 582
