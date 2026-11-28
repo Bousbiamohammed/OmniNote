@@ -50,6 +50,26 @@ jobs:
       - name: Run unit tests (FirestoreSyncRuleTest needs a Firebase emulator, so it is expected to fail here)
         continue-on-error: true
         run: gradle --no-daemon :app:testDebugUnitTest --continue
+      - name: Summarise JUnit XML totals
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t=f=e=sk=0
+          for p in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
+              r=ET.parse(p).getroot()
+              a=[int(r.get(k,0)) for k in ('tests','failures','errors','skipped')]
+              print(p.split('/')[-1],'tests=%d failures=%d errors=%d skipped=%d passed=%d'%(a[0],a[1],a[2],a[3],a[0]-a[1]-a[2]-a[3]))
+              t+=a[0];f+=a[1];e+=a[2];sk+=a[3]
+          print('TOTAL tests=%d failed=%d errors=%d skipped=%d passed=%d'%(t,f,e,sk,t-f-e-sk))
+          PY
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: omninote-unit-test-xml
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          retention-days: 7
       - name: Upload debug APK
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,6 +105,16 @@ jobs:
             adb shell monkey -p com.aistudio.omninote.hqbwr -c android.intent.category.LAUNCHER 1
             sleep 20
             adb exec-out screencap -p > shot-1-launch.png
+            adb shell input tap 292 56
+            sleep 2
+            adb exec-out screencap -p > shot-2-overflow-menu.png
+            adb shell input keyevent KEYCODE_BACK
+            sleep 1
+            adb shell input swipe 160 520 160 120 400
+            sleep 1
+            adb shell input swipe 160 520 160 120 400
+            sleep 2
+            adb exec-out screencap -p > shot-3-scrolled.png
             adb logcat -d -s AndroidRuntime:E > crash-log.txt
       - uses: actions/upload-artifact@v4
         if: always()
