@@ -1,5 +1,8 @@
 package com.example.data
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -10,7 +13,32 @@ import kotlinx.coroutines.sync.withLock
 class NewNoteSession {
     @Volatile
     internal var rowId: Long = 0L
+
+    private val lock = Any()
+    private var pending = 0
+    private val _status = MutableStateFlow(SaveStatus.Idle)
+
+    /** Follows real persistence of this editor's saves only; other notes cannot change it. */
+    val status: StateFlow<SaveStatus> = _status
+
+    /** Call when a save is queued. */
+    fun markQueued() = synchronized(lock) {
+        pending++
+        _status.value = SaveStatus.Saving
+    }
+
+    /** Call when a queued save finished. Stays Saving while newer saves are still queued. */
+    fun markFinished(success: Boolean) = synchronized(lock) {
+        if (pending > 0) pending--
+        _status.value = when {
+            pending > 0 -> SaveStatus.Saving
+            success -> SaveStatus.Saved
+            else -> SaveStatus.Failed
+        }
+    }
 }
+
+enum class SaveStatus { Idle, Saving, Saved, Failed }
 
 /**
  * Saves notes one at a time. The first save of a new note inserts a row; later saves from the
@@ -48,4 +76,21 @@ class NoteSaveCoordinator(private val repository: NoteRepository) {
             knownRowId
         }
     }
+
+    /**
+     * Saves and updates the session status from the real result. Returns the row id, or null if the
+     * local save failed. Cancellation is rethrown and leaves the status as Saving.
+     */
+    suspend fun saveAndTrack(note: NoteEntity, session: NewNoteSession?): Long? =
+        try {
+            val id = save(note, session)
+            session?.markFinished(true)
+            id
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e("NoteSaveCoordinator", "Saving a note failed", e)
+            session?.markFinished(false)
+            null
+        }
 }
