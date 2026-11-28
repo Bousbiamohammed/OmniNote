@@ -14,7 +14,7 @@ elif sys.argv[1] == 'texts':
     for i, n in enumerate(edits):
         print('EDIT', i, repr(n.get('text')))
     for n in nodes:
-        if 'Switch' in (n.get('class') or ''):
+        if n.get('checkable') == 'true':
             print('SWITCH checked=' + n.get('checked'))
 elif sys.argv[1] == 'card':
     q = sys.argv[2]
