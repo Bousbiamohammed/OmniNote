@@ -54,7 +54,7 @@ for i in 1 2 3; do
   sleep 4
 done
 
-adb shell screenrecord --time-limit 45 /sdcard/demo.mp4 &
+adb shell screenrecord --time-limit 170 /sdcard/demo.mp4 &
 REC=$!
 sleep 3
 adb shell am force-stop $PKG
@@ -64,53 +64,55 @@ shot 01-launch-animation-early
 sleep 8
 shot 02-home
 
-tap_text "Welcome to OmniNote"
+# Clean new note: tap the + button (bottom right on a 320dp screen)
+adb shell input tap 276 582
 sleep 3
-shot 03-editor-normal
+shot 03-new-note
+adb shell input tap 200 250
+sleep 1
+adb shell input text "Clean%sdemo%snote%sTITLE9Z"
+sleep 1
+shot 03b-title-typed
+adb shell input tap 160 420
+sleep 1
+adb shell input text "Normal%smode%sline%sBODY5Q"
+sleep 1
+shot 04-normal-body-typed
 
+# Turn on typewriter paper and keep typing
 tap_text "Typewriter paper"
 adb shell input tap 270 "$Y"
 sleep 2
-shot 04-typewriter-on
-
-tap_text "TITLE"
-sleep 1
-adb shell input text "Typewriter%stest"
-sleep 1
-shot 05-typewriter-title
-
-adb shell input tap 160 330
-sleep 1
-adb shell input text "First%sline%sof%stext%sto%ssee%sUNIQ7Q9X"
+shot 05-typewriter-on
+adb shell input text "Typewriter%sline%sUNIQ7Q9X"
 sleep 1
 adb shell input keyevent KEYCODE_ENTER
-sleep 1
-adb shell input text "Second%sline"
-sleep 1
-shot 06-typewriter-typed
 adb shell input text "A%svery%slong%sline%sthat%skeeps%sgoing%sand%sgoing%sto%scheck%sthe%scursor%sstays%svisible"
 sleep 2
-shot 07-typewriter-long-line
+shot 06-typewriter-typed-keyboard
 
-# Leave and reopen to check the text was saved
+# Leave and reopen, then assert on the UI text
 adb shell input keyevent KEYCODE_BACK
 sleep 1
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 shot 08-after-back
-tap_text "Welcome to OmniNote"
+tap_text "TITLE9Z"
 sleep 3
 shot 09-reopened-note
 adb shell uiautomator dump /sdcard/ui2.xml > /dev/null 2>&1
 adb pull /sdcard/ui2.xml "$OUT/ui2.xml" > /dev/null 2>&1
-{ echo -n "typed text persisted (reopened note contains UNIQ7Q9X): "; grep -c "UNIQ7Q9X" "$OUT/ui2.xml"; } > "$OUT/persist-check.txt"
+{
+  echo "title TITLE9Z present: $(grep -c 'TITLE9Z' "$OUT/ui2.xml")"
+  echo "body BODY5Q present: $(grep -c 'BODY5Q' "$OUT/ui2.xml")"
+  echo "typewriter text UNIQ7Q9X present: $(grep -c 'UNIQ7Q9X' "$OUT/ui2.xml")"
+  echo "switch checked (typewriter mode kept): $(grep -c 'checked="true"' "$OUT/ui2.xml")"
+} > "$OUT/persist-check.txt"
 cat "$OUT/persist-check.txt"
 adb shell cmd uimode night yes
 sleep 3
 shot 09b-dark-editor
 adb shell cmd uimode night no
-adb shell input keyevent KEYCODE_BACK
-sleep 2
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 
@@ -129,6 +131,8 @@ sleep 3
 shot 10-dark
 adb shell cmd uimode night no
 
+adb shell pkill -2 screenrecord || true
+sleep 3
 wait $REC 2>/dev/null || true
 sleep 2
 adb pull /sdcard/demo.mp4 "$OUT/demo.mp4" || true
@@ -140,6 +144,11 @@ adb shell am force-stop $PKG
 adb shell am start -n "$ACT"
 sleep 8
 shot 11-wide-phone
+tap_text "TITLE9Z"
+sleep 3
+adb shell input tap 540 1100
+sleep 2
+shot 12-tall-screen-editor-keyboard
 adb shell wm size reset
 adb shell wm density reset
 
