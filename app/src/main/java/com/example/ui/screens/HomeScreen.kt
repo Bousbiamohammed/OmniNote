@@ -127,6 +127,7 @@ fun HomeScreen(
     canvasDocs: List<com.example.data.CanvasDocEntity> = emptyList(),
     onOpenCanvas: (com.example.data.CanvasDocEntity) -> Unit = {},
     onCreateCanvas: (String) -> Unit = {},
+    onCreateFromTemplate: (String) -> Unit = {},
     onExportVault: () -> String,
     onImportVault: (String) -> Unit,
     currentUser: com.google.firebase.auth.FirebaseUser? = null,
@@ -467,6 +468,7 @@ fun HomeScreen(
                     // Create: all four named choices together (Note, To-do list, Drawing, Mind map) plus Today's note
                     var createMenuOpen by remember { mutableStateOf(false) }
                     val twContext = androidx.compose.ui.platform.LocalContext.current
+                    var showTemplates by remember { mutableStateOf(false) }
                     Box {
                         FloatingActionButton(
                             onClick = { createMenuOpen = true },
@@ -518,10 +520,22 @@ fun HomeScreen(
                                 modifier = Modifier.testTag("create_typewriter")
                             )
                             DropdownMenuItem(
+                                text = { Text("Templates") },
+                                leadingIcon = { Icon(Icons.Default.Hub, contentDescription = null) },
+                                onClick = { createMenuOpen = false; showTemplates = true },
+                                modifier = Modifier.testTag("create_templates")
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Today's note") },
                                 leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onCreateDailyNote() },
                                 modifier = Modifier.testTag("fab_daily_note")
+                            )
+                        }
+                        if (showTemplates) {
+                            com.example.ui.screens.TemplateGalleryDialog(
+                                onDismiss = { showTemplates = false },
+                                onPick = { showTemplates = false; onCreateFromTemplate(it) }
                             )
                         }
                     }
