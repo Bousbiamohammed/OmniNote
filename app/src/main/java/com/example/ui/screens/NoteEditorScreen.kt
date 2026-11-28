@@ -804,6 +804,17 @@ private fun TypewriterPaperView(
         previousLines = lineCount
     }
 
+    // Tiny "key strike": the paper dips a hair for each character typed.
+    val strike = remember { Animatable(0f) }
+    var previousLength by remember { mutableStateOf(text.length) }
+    LaunchedEffect(text.length) {
+        if (text.length > previousLength && !reduceMotion) {
+            strike.snapTo(1.5f)
+            strike.animateTo(0f, tween(durationMillis = 60))
+        }
+        previousLength = text.length
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -814,7 +825,7 @@ private fun TypewriterPaperView(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer(translationX = shift * density * directionSign, translationY = nudge.value * density)
+                .graphicsLayer(translationX = shift * density * directionSign, translationY = (nudge.value + strike.value) * density)
                 .shadow(6.dp, RoundedCornerShape(3.dp))
                 .background(
                     Brush.verticalGradient(listOf(Color(0xFFF4E8C8), Color(0xFFE8D5A6))),
