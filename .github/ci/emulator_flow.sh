@@ -81,7 +81,7 @@ shot 05-typewriter-title
 
 adb shell input tap 160 330
 sleep 1
-adb shell input text "First%sline%sof%stext%sto%ssee%sthe%scarriage"
+adb shell input text "First%sline%sof%stext%sto%ssee%sUNIQ7Q9X"
 sleep 1
 adb shell input keyevent KEYCODE_ENTER
 sleep 1
@@ -103,7 +103,7 @@ sleep 3
 shot 09-reopened-note
 adb shell uiautomator dump /sdcard/ui2.xml > /dev/null 2>&1
 adb pull /sdcard/ui2.xml "$OUT/ui2.xml" > /dev/null 2>&1
-{ echo -n "typed text persisted (reopened note contains 'carriage'): "; grep -c -i "carriage" "$OUT/ui2.xml"; } > "$OUT/persist-check.txt"
+{ echo -n "typed text persisted (reopened note contains UNIQ7Q9X): "; grep -c "UNIQ7Q9X" "$OUT/ui2.xml"; } > "$OUT/persist-check.txt"
 cat "$OUT/persist-check.txt"
 adb shell cmd uimode night yes
 sleep 3
