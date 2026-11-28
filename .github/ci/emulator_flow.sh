@@ -98,7 +98,7 @@ sleep 1
 shot 03b-title-typed
 hide_kb
 tap_edit 2
-adb shell input text "Normal%smode%sline%sBODY5Q"
+adb shell input text "Normal%smode%sline%sBODY5Q."
 sleep 1
 shot 04-normal-body-typed
 hide_kb
@@ -111,8 +111,9 @@ tap_text "Typewriter paper"
 adb shell input tap 270 "$Y"
 sleep 2
 shot 05-typewriter-on
-tap_edit 1
-adb shell input keycombination 113 123
+dump
+XY=$(python3 .github/ci/ui.py editend 1)
+adb shell input tap $XY
 sleep 1
 adb shell input keyevent KEYCODE_ENTER
 adb shell input text "Typewriter%sline%sUNIQ7Q9X"
