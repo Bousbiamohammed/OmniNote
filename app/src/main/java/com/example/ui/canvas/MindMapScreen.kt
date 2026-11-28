@@ -91,11 +91,8 @@ fun MindMapScreen(
     var panY by remember { mutableFloatStateOf(0f) }
     var placed by remember { mutableStateOf(false) }
     val density = LocalDensity.current
-    val nodeW = with(density) { NODE_W.toPx() }
     val nodeH = with(density) { NODE_H.toPx() }
-    val colW = with(density) { COL_W.toPx() }
     val rowH = with(density) { ROW_H.toPx() }
-    val rootW = with(density) { 96.dp.toPx() }
     val stroke = with(density) { 2.5.dp.toPx() }
 
     fun update(m: MindMapData) {
@@ -106,6 +103,15 @@ fun MindMapScreen(
     BackHandler(enabled = true) { onClose() }
 
     val pos = MindMapCodec.layout(map)
+    // Sizes adapt to the screen width so a three-level map fits a 320dp phone (deeper maps are panned).
+    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val nodeWdp = (screenW * 0.30f).coerceIn(88.dp, 120.dp)
+    val rootWdp = (nodeWdp - 8.dp).coerceAtLeast(80.dp)
+    val maxDepth = (pos.values.maxOfOrNull { it.depth } ?: 1).coerceAtLeast(1)
+    val colWdp = ((screenW - 16.dp - nodeWdp) / maxDepth).coerceIn(rootWdp + 16.dp, 150.dp)
+    val nodeW = with(density) { nodeWdp.toPx() }
+    val colW = with(density) { colWdp.toPx() }
+    val rootW = with(density) { rootWdp.toPx() }
     val selNode = map.nodes.firstOrNull { it.id == selected }
 
     Scaffold(
@@ -198,7 +204,7 @@ fun MindMapScreen(
                 if (y > viewH - margin - nodeH) panY -= y - (viewH - margin - nodeH)
             }
             if (!placed) {
-                panX = with(density) { 24.dp.toPx() }
+                panX = with(density) { 8.dp.toPx() }
                 panY = viewH / 2f - (pos[map.root.id]?.row ?: 0f) * rowH
                 placed = true
             }
@@ -243,7 +249,7 @@ fun MindMapScreen(
                         Box(
                             modifier = Modifier
                                 .offset { IntOffset(x.roundToInt(), (y - nodeH / 2f).roundToInt()) }
-                                .size(96.dp, NODE_H)
+                                .size(rootWdp, NODE_H)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(BRANCH)
                                 .then(if (isSel) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
@@ -262,7 +268,7 @@ fun MindMapScreen(
                         Box(
                             modifier = Modifier
                                 .offset { IntOffset(x.roundToInt(), (y - nodeH).roundToInt()) }
-                                .size(NODE_W, NODE_H)
+                                .size(nodeWdp, NODE_H)
                                 .clip(RoundedCornerShape(6.dp))
                                 .then(if (isSel) Modifier.background(BRANCH.copy(alpha = 0.18f)) else Modifier)
                                 .clickable { selected = n.id }
