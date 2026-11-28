@@ -126,7 +126,7 @@ fun KeepNoteCard(
                         IconButton(
                             onClick = onTogglePin,
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(48.dp)
                                 .testTag("pin_note_${note.id}")
                         ) {
                             Icon(
@@ -141,7 +141,7 @@ fun KeepNoteCard(
                             IconButton(
                                 onClick = { menuExpanded = true },
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(48.dp)
                                     .testTag("card_menu_${note.id}")
                             ) {
                                 Icon(
