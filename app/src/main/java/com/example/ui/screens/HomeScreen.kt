@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -122,6 +124,9 @@ fun HomeScreen(
     onToggleViewMode: () -> Unit,
     onOpenGraph: () -> Unit,
     onNavigateScreen: (Screen) -> Unit,
+    canvasDocs: List<com.example.data.CanvasDocEntity> = emptyList(),
+    onOpenCanvas: (com.example.data.CanvasDocEntity) -> Unit = {},
+    onCreateCanvas: (String) -> Unit = {},
     onExportVault: () -> String,
     onImportVault: (String) -> Unit,
     currentUser: com.google.firebase.auth.FirebaseUser? = null,
@@ -459,17 +464,46 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Daily Note Action Button (Obsidian)
-                    FloatingActionButton(
-                        onClick = onCreateDailyNote,
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.testTag("fab_daily_note")
-                    ) {
-                        Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.DateRange, contentDescription = "Daily Note", modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Today", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    // More: the other three entry points (the + button next to it is always a new note)
+                    var createMenuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        FloatingActionButton(
+                            onClick = { createMenuOpen = true },
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.testTag("fab_more_create")
+                        ) {
+                            Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("More", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        DropdownMenu(expanded = createMenuOpen, onDismissRequest = { createMenuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("To-do list") },
+                                leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+                                onClick = { createMenuOpen = false; onNavigateScreen(Screen.TodoList) },
+                                modifier = Modifier.testTag("create_todo")
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Drawing / handwriting") },
+                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_DRAWING) },
+                                modifier = Modifier.testTag("create_drawing")
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Mind map") },
+                                leadingIcon = { Icon(Icons.Default.Hub, contentDescription = null) },
+                                onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_MINDMAP) },
+                                modifier = Modifier.testTag("create_mindmap")
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Today's note") },
+                                leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null) },
+                                onClick = { createMenuOpen = false; onCreateDailyNote() },
+                                modifier = Modifier.testTag("fab_daily_note")
+                            )
                         }
                     }
 
@@ -564,8 +598,47 @@ fun HomeScreen(
                     }
                 }
 
+                val showCanvas = currentScreen is Screen.Home && canvasDocs.isNotEmpty() &&
+                    searchQuery.isEmpty() && selectedTag == null && selectedColor == null
+                val canvasSection: @Composable () -> Unit = {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "DRAWINGS AND MIND MAPS",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp)
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(canvasDocs, key = { it.id }) { doc ->
+                                val mind = doc.kind == com.example.data.CanvasDocEntity.KIND_MINDMAP
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier
+                                        .width(150.dp)
+                                        .heightIn(min = 72.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { onOpenCanvas(doc) }
+                                        .testTag("canvas_card_${doc.id}")
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(if (mind) "Mind map" else "Drawing", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = doc.title,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Notes List / Grid
-                if (notes.isEmpty()) {
+                if (notes.isEmpty() && !showCanvas) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -596,6 +669,7 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalItemSpacing = 10.dp
                         ) {
+                            if (showCanvas) item(span = StaggeredGridItemSpan.FullLine) { canvasSection() }
                             if (pinnedNotes.isNotEmpty()) {
                                 item(span = StaggeredGridItemSpan.FullLine) {
                                     Text(
@@ -651,6 +725,7 @@ fun HomeScreen(
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            if (showCanvas) item { canvasSection() }
                             if (pinnedNotes.isNotEmpty()) {
                                 item {
                                     Text(
