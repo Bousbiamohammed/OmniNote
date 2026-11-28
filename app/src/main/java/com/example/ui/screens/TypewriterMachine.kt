@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -101,7 +102,7 @@ fun TypewriterMachineView(
         // Everything below is laid out for a 124dp tall machine and scaled to the height given.
         val d = density
         val sc = size.height / (124 * d)
-        androidx.compose.ui.graphics.drawscope.scale(sc, sc, pivot = Offset.Zero) {
+        scale(sc, sc, pivot = Offset.Zero) {
         val w = size.width / sc
         // Housing (hood with the paper slot, then the front panel).
         drawRoundRect(body, Offset(6 * d, 20 * d), Size(w - 12 * d, 104 * d), CornerRadius(18 * d))
