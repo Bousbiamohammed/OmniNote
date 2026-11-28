@@ -118,7 +118,7 @@ fun EnhancedSearchBar(
                     placeholder = {
                         Text(
                             text = when (searchScope) {
-                                SearchScope.ALL -> "Search notes, tags, or links..."
+                                SearchScope.ALL -> "Search notes..."
                                 SearchScope.TITLE_ONLY -> "Search titles..."
                                 SearchScope.CHECKLISTS -> "Search checklists..."
                                 SearchScope.WIKILINKS -> "Search links..."
