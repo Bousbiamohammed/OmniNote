@@ -172,35 +172,9 @@ fun NoteEditorScreen(
             .testTag("note_editor_screen"),
         containerColor = currentSurfaceColor,
         topBar = {
+            Column {
             TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFF10B981).copy(alpha = 0.2f),
-                            modifier = Modifier.size(10.dp)
-                        ) {
-                            Box(modifier = Modifier.background(Color(0xFF10B981), CircleShape))
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        val statusColor = when (saveStatus) {
-                            com.example.data.SaveStatus.Failed -> Color(0xFFEF4444)
-                            com.example.data.SaveStatus.Saving -> Color(0xFFF59E0B)
-                            else -> Color(0xFF10B981)
-                        }
-                        Text(
-                            text = when (saveStatus) {
-                                com.example.data.SaveStatus.Saved -> "Saved on this device"
-                                com.example.data.SaveStatus.Saving -> "Saving..."
-                                com.example.data.SaveStatus.Failed -> "Not saved"
-                                com.example.data.SaveStatus.Idle -> "Local note"
-                            },
-                            modifier = Modifier.testTag("save_status_label"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = statusColor
-                        )
-                    }
-                },
+                title = {},
                 navigationIcon = {
                     IconButton(
                         onClick = {
@@ -290,6 +264,31 @@ fun NoteEditorScreen(
                     containerColor = currentSurfaceColor
                 )
             )
+            // Status sits on its own line so it stays readable next to many toolbar actions on narrow screens.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 20.dp, bottom = 4.dp)
+            ) {
+                val statusColor = when (saveStatus) {
+                    com.example.data.SaveStatus.Failed -> Color(0xFFEF4444)
+                    com.example.data.SaveStatus.Saving -> Color(0xFFF59E0B)
+                    else -> Color(0xFF10B981)
+                }
+                Box(modifier = Modifier.size(10.dp).background(statusColor, CircleShape))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = when (saveStatus) {
+                        com.example.data.SaveStatus.Saved -> "Saved on this device"
+                        com.example.data.SaveStatus.Saving -> "Saving..."
+                        com.example.data.SaveStatus.Failed -> "Not saved"
+                        com.example.data.SaveStatus.Idle -> "Local note"
+                    },
+                    modifier = Modifier.testTag("save_status_label"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = statusColor
+                )
+            }
+            }
         },
         bottomBar = {
             if (selectedTab != EditorTab.PREVIEW && !(typewriterMode && selectedTab == EditorTab.EDIT)) {
