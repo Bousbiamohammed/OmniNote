@@ -65,9 +65,9 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 private val BRANCH = Color(0xFFFFB300)
-private val NODE_W = 130.dp
+private val NODE_W = 120.dp
 private val NODE_H = 44.dp
-private val COL_W = 170.dp
+private val COL_W = 150.dp
 private val ROW_H = 64.dp
 
 /**
@@ -183,6 +183,20 @@ fun MindMapScreen(
                 .background(MaterialTheme.colorScheme.surface)
         ) {
             val viewH = with(density) { maxHeight.toPx() }
+            val viewW = with(density) { maxWidth.toPx() }
+            // Keep the selected node on screen (a new child at depth 2 would otherwise sit off a small screen).
+            LaunchedEffect(selected, map.nodes.size) {
+                val id = selected ?: return@LaunchedEffect
+                val p = pos[id] ?: return@LaunchedEffect
+                val w = if (id == map.root.id) rootW else nodeW
+                val margin = with(density) { 16.dp.toPx() }
+                val x = panX + p.depth * colW
+                if (x + w > viewW - margin) panX -= (x + w - (viewW - margin))
+                if (panX + p.depth * colW < margin) panX += margin - (panX + p.depth * colW)
+                val y = panY + p.row * rowH
+                if (y < margin + nodeH) panY += margin + nodeH - y
+                if (y > viewH - margin - nodeH) panY -= y - (viewH - margin - nodeH)
+            }
             if (!placed) {
                 panX = with(density) { 24.dp.toPx() }
                 panY = viewH / 2f - (pos[map.root.id]?.row ?: 0f) * rowH
