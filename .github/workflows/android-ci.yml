@@ -75,6 +75,14 @@ jobs:
           name: omninote-unit-test-xml
           path: app/build/test-results/testDebugUnitTest/*.xml
           retention-days: 7
+      - name: Upload Room schema (read-only record of the current database layout)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: omninote-room-schema
+          path: app/schemas/**
+          if-no-files-found: warn
+          retention-days: 7
       - name: Upload debug APK
         if: always()
         uses: actions/upload-artifact@v4
