@@ -49,7 +49,7 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - name: Run unit tests against local Firebase emulators (no real backend)
         run: |
-          npx -y firebase-tools@latest emulators:exec --only firestore,auth --project demo-no-project "gradle --no-daemon :app:testDebugUnitTest --continue"
+          npx -y firebase-tools@15.37.0 emulators:exec --only firestore,auth --project demo-no-project "gradle --no-daemon :app:testDebugUnitTest --continue"
       - name: Summarise JUnit XML totals
         if: always()
         run: |
