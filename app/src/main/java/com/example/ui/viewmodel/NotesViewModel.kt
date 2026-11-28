@@ -105,6 +105,84 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Creates ONE new editable item from a template (only when the user taps a template card).
+     * Existing notes, tasks and drawings are never touched.
+     */
+    fun createFromTemplate(templateId: String) {
+        when (templateId) {
+            "todo" -> {
+                addTask("Plan the week", TaskPriority.HIGH)
+                addTask("Reply to messages", TaskPriority.MEDIUM)
+                addTask("Buy groceries", TaskPriority.LOW)
+                navigateTo(Screen.TodoList)
+            }
+            "note" -> insertTemplateNote(
+                title = "Meeting note",
+                emoji = "📝",
+                content = "# Meeting note\n\n### Agenda\n- First topic\n- Second topic\n\n### Decisions\n- [ ] Action item\n- [ ] Another action item\n\n### Notes\nWrite here."
+            )
+            "typewriter" -> {
+                getApplication<Application>().getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE).edit()
+                    .putBoolean("typewriter_mode", true).putBoolean("typewriter_machine", true).apply()
+                insertTemplateNote(
+                    title = "Letter",
+                    emoji = "✉️",
+                    content = "Dear friend,\n\nThis page is typed on the typewriter paper.\nEvery key you press moves the machine below.\n\nYours,"
+                )
+            }
+            "drawing" -> viewModelScope.launch {
+                val strokes = listOf(
+                    com.example.ui.canvas.InkStroke(0, 0.008f, listOf(0.2f, 0.62f, 0.2f, 0.4f, 0.4f, 0.26f, 0.6f, 0.4f, 0.6f, 0.62f, 0.2f, 0.62f)),
+                    com.example.ui.canvas.InkStroke(0, 0.008f, listOf(0.32f, 0.62f, 0.32f, 0.5f, 0.48f, 0.5f, 0.48f, 0.62f)),
+                    com.example.ui.canvas.InkStroke(0xFFF5A623.toInt(), 0.008f, listOf(0.82f, 0.18f, 0.86f, 0.2f, 0.88f, 0.25f, 0.86f, 0.3f, 0.82f, 0.32f, 0.78f, 0.3f, 0.76f, 0.25f, 0.78f, 0.2f, 0.82f, 0.18f)),
+                    com.example.ui.canvas.InkStroke(0xFF2E7D32.toInt(), 0.008f, listOf(0.05f, 0.62f, 0.95f, 0.62f))
+                )
+                val id = canvasDao.insert(
+                    CanvasDocEntity(
+                        kind = CanvasDocEntity.KIND_DRAWING,
+                        title = "Sketch",
+                        content = com.example.ui.canvas.DrawingCodec.encode(strokes),
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+                navigateTo(Screen.Drawing(id))
+            }
+            "mindmap" -> viewModelScope.launch {
+                val m = com.example.ui.canvas.MindMapData(
+                    listOf(
+                        com.example.ui.canvas.MapNode(0, -1, "Project plan"),
+                        com.example.ui.canvas.MapNode(1, 0, "Goals"),
+                        com.example.ui.canvas.MapNode(2, 0, "Tasks"),
+                        com.example.ui.canvas.MapNode(3, 0, "People"),
+                        com.example.ui.canvas.MapNode(4, 0, "Deadlines")
+                    ),
+                    5
+                )
+                val id = canvasDao.insert(
+                    CanvasDocEntity(
+                        kind = CanvasDocEntity.KIND_MINDMAP,
+                        title = "Project plan",
+                        content = MindMapCodec.encode(m),
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+                navigateTo(Screen.MindMap(id))
+            }
+        }
+    }
+
+    private fun insertTemplateNote(title: String, emoji: String, content: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val id = repository.insert(NoteEntity(title = title, content = content, emoji = emoji, colorHex = "#202124"))
+            if (firestoreSyncRepository.isUserSignedIn()) {
+                val saved = repository.getNoteById(id)
+                if (saved != null) firestoreSyncRepository.uploadNote(saved)
+            }
+            viewModelScope.launch(Dispatchers.Main) { navigateTo(Screen.Editor(noteId = id)) }
+        }
+    }
+
     fun openCanvas(doc: CanvasDocEntity) {
         navigateTo(if (doc.kind == CanvasDocEntity.KIND_MINDMAP) Screen.MindMap(doc.id) else Screen.Drawing(doc.id))
     }
