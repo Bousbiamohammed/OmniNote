@@ -31,6 +31,20 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - name: Create throwaway debug keystore (CI only, not a secret)
         run: keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Create placeholder google-services.json (CI compile only, dummy values, not committed)
+        run: |
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": {"project_number": "000000000000", "project_id": "ci-placeholder"},
+            "client": [{
+              "client_info": {"mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": {"package_name": "com.aistudio.omninote.hqbwr"}},
+              "oauth_client": [{"client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3}],
+              "api_key": [{"current_key": "ci-placeholder-not-a-real-key"}],
+              "services": {"appinvite_service": {"other_platform_oauth_client": [{"client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3}]}}
+            }],
+            "configuration_version": "1"
+          }
+          JSON
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Run unit tests
