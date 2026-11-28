@@ -111,6 +111,7 @@ fun NoteEditorScreen(
     allNotes: List<NoteEntity>,
     backlinks: List<com.example.data.BacklinkItem>,
     onSaveNote: (NoteEntity) -> Unit,
+    saveStatus: com.example.data.SaveStatus = com.example.data.SaveStatus.Idle,
     onDeleteNote: (NoteEntity) -> Unit,
     onTogglePin: (NoteEntity) -> Unit,
     onToggleArchive: (NoteEntity) -> Unit,
@@ -182,10 +183,21 @@ fun NoteEditorScreen(
                             Box(modifier = Modifier.background(Color(0xFF10B981), CircleShape))
                         }
                         Spacer(modifier = Modifier.width(8.dp))
+                        val statusColor = when (saveStatus) {
+                            com.example.data.SaveStatus.Failed -> Color(0xFFEF4444)
+                            com.example.data.SaveStatus.Saving -> Color(0xFFF59E0B)
+                            else -> Color(0xFF10B981)
+                        }
                         Text(
-                            text = "Saved on this device",
+                            text = when (saveStatus) {
+                                com.example.data.SaveStatus.Saved -> "Saved on this device"
+                                com.example.data.SaveStatus.Saving -> "Saving..."
+                                com.example.data.SaveStatus.Failed -> "Not saved"
+                                com.example.data.SaveStatus.Idle -> "Local note"
+                            },
+                            modifier = Modifier.testTag("save_status_label"),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF10B981)
+                            color = statusColor
                         )
                     }
                 },
