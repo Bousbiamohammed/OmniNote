@@ -464,7 +464,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // More: the other three entry points (the + button next to it is always a new note)
+                    // Create: all four named choices together (Note, To-do list, Drawing, Mind map) plus Today's note
                     var createMenuOpen by remember { mutableStateOf(false) }
                     Box {
                         FloatingActionButton(
@@ -474,12 +474,18 @@ fun HomeScreen(
                             modifier = Modifier.testTag("fab_more_create")
                         ) {
                             Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("More", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("Create", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Spacer(modifier = Modifier.width(2.dp))
                                 Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                         }
                         DropdownMenu(expanded = createMenuOpen, onDismissRequest = { createMenuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Note") },
+                                leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                                onClick = { createMenuOpen = false; onCreateNote() },
+                                modifier = Modifier.testTag("create_note")
+                            )
                             DropdownMenuItem(
                                 text = { Text("To-do list") },
                                 leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = null) },
