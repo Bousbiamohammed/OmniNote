@@ -385,6 +385,11 @@ sleep 1
 for c in W o r l d; do adb shell input text "$c"; sleep 0.4; done
 sleep 1
 shot 24c-typewriter-machine-typed
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-machine-typed.txt"
+cat "$OUT/texts-machine-typed.txt"
+grep -qx "EDIT 0 'Machine test'" "$OUT/texts-machine-typed.txt" && echo "PASS typewriter title field is exactly 'Machine test'" >> "$OUT/steps.txt" || echo "FAIL typewriter title field is not exactly 'Machine test'" >> "$OUT/steps.txt"
+grep -q "^EDIT 1 'Hello.*World'" "$OUT/texts-machine-typed.txt" && echo "PASS typewriter body field holds Hello / World (own field)" >> "$OUT/steps.txt" || echo "FAIL typewriter body field is not Hello / World" >> "$OUT/steps.txt"
 wait $TWREC 2>/dev/null || true
 sleep 2
 adb pull /sdcard/tw.mp4 "$OUT/typewriter-machine.mp4" || true
@@ -400,7 +405,10 @@ sleep 3
 assert_fg "reopened typewriter note"
 shot 24d-typewriter-reopened
 dump
-if grep -q "Hello" "$OUT/ui.xml" && grep -q "World" "$OUT/ui.xml"; then echo "PASS typewriter note text persisted (Hello / World)" >> "$OUT/steps.txt"; else echo "FAIL typewriter note text missing after relaunch" >> "$OUT/steps.txt"; fi
+python3 .github/ci/ui.py texts > "$OUT/texts-machine-reopened.txt"
+cat "$OUT/texts-machine-reopened.txt"
+grep -qx "EDIT 0 'Machine test'" "$OUT/texts-machine-reopened.txt" && echo "PASS reopened title is exactly 'Machine test'" >> "$OUT/steps.txt" || echo "FAIL reopened title is not exactly 'Machine test'" >> "$OUT/steps.txt"
+grep -q "^EDIT 1 'Hello.*World'" "$OUT/texts-machine-reopened.txt" && echo "PASS reopened body holds Hello / World in the body field" >> "$OUT/steps.txt" || echo "FAIL reopened body is not Hello / World" >> "$OUT/steps.txt"
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 cat "$OUT/steps.txt" > "$OUT/steps-typewriter.txt"
@@ -470,3 +478,8 @@ adb shell wm density reset
 adb logcat -d -s AndroidRuntime:E > "$OUT/crash-log.txt"
 rm -f "$OUT/ui.xml" "$OUT/ui2.xml" "$OUT/tap.txt"
 ls -l "$OUT"
+if grep -q '^FAIL' "$OUT/steps.txt"; then
+  echo "FLOW FAILED: these checks failed:"
+  grep '^FAIL' "$OUT/steps.txt"
+  exit 1
+fi
