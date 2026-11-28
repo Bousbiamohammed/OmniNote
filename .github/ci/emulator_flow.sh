@@ -64,58 +64,99 @@ shot 01-launch-animation-early
 sleep 8
 shot 02-home
 
-# Clean new note: tap the + button (bottom right on a 320dp screen)
+# ---- helpers for the clean-note walkthrough (UI-dump based, with assertions) ----
+dump() {
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null 2>&1
+}
+fg() { adb shell dumpsys window | grep -m1 mCurrentFocus; }
+assert_fg() {
+  if fg | grep -q "$PKG"; then echo "PASS foreground is OmniNote ($1)" >> "$OUT/steps.txt"; else echo "FAIL foreground is NOT OmniNote ($1): $(fg)" >> "$OUT/steps.txt"; fi
+}
+kb_shown() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
+hide_kb() { if kb_shown; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi; }
+tap_edit() {
+  dump
+  XY=$(python3 .github/ci/ui.py edit "$1")
+  if [ -n "$XY" ]; then adb shell input tap $XY; echo "tapped EditText $1 at $XY" >> "$OUT/steps.txt"; else echo "FAIL EditText $1 not found" >> "$OUT/steps.txt"; fi
+  sleep 1
+}
+: > "$OUT/steps.txt"
+# Is this the home screen (search bar visible)?
+assert_home() { dump; if grep -q 'Search notes' "$OUT/ui.xml"; then echo "PASS home screen ($1)" >> "$OUT/steps.txt"; else echo "FAIL not on home screen ($1)" >> "$OUT/steps.txt"; fi; }
+
+assert_fg "home before new note"
+assert_home "before new note"
+# New note with the + button (bottom right on a 320dp screen)
 adb shell input tap 276 582
 sleep 3
+assert_fg "new note editor"
 shot 03-new-note
-adb shell input tap 200 250
-sleep 1
+tap_edit 0
 adb shell input text "Clean%sdemo%snote%sTITLE9Z"
 sleep 1
 shot 03b-title-typed
-adb shell input keyevent KEYCODE_TAB
-sleep 1
-adb shell input keyevent KEYCODE_TAB
-sleep 1
+tap_edit 2
 adb shell input text "Normal%smode%sline%sBODY5Q"
 sleep 1
 shot 04-normal-body-typed
+hide_kb
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-normal-before.txt"
+cat "$OUT/texts-normal-before.txt"
 
-# Turn on typewriter paper and keep typing
+# Turn on typewriter paper
 tap_text "Typewriter paper"
 adb shell input tap 270 "$Y"
 sleep 2
 shot 05-typewriter-on
+tap_edit 1
 adb shell input text "Typewriter%sline%sUNIQ7Q9X"
-sleep 1
 adb shell input keyevent KEYCODE_ENTER
 adb shell input text "A%svery%slong%sline%sthat%skeeps%sgoing%sand%sgoing%sto%scheck%sthe%scursor%sstays%svisible"
 sleep 2
 shot 06-typewriter-typed-keyboard
-
-# Leave and reopen, then assert on the UI text (first BACK only closes the keyboard)
-adb shell input keyevent KEYCODE_BACK
-sleep 1
+hide_kb
 shot 07-keyboard-closed-typewriter
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-typewriter-before.txt"
+cat "$OUT/texts-typewriter-before.txt"
+assert_fg "typewriter editor before leaving"
+# Leave the note (one BACK) and check home
 adb shell input keyevent KEYCODE_BACK
 sleep 2
+assert_fg "after leaving note"
+assert_home "after leaving note"
 shot 08-after-back
+
+# Kill the process and relaunch, then reopen the same note
+adb shell am force-stop $PKG
+sleep 2
+adb shell am start -n "$ACT"
+sleep 8
+assert_fg "after relaunch"
+assert_home "after relaunch"
 tap_text "TITLE9Z"
 sleep 3
+assert_fg "reopened note"
 shot 09-reopened-note
-adb shell uiautomator dump /sdcard/ui2.xml > /dev/null 2>&1
-adb pull /sdcard/ui2.xml "$OUT/ui2.xml" > /dev/null 2>&1
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-after-relaunch.txt"
+cat "$OUT/texts-after-relaunch.txt"
 {
-  echo "title TITLE9Z present: $(grep -c 'TITLE9Z' "$OUT/ui2.xml")"
-  echo "body BODY5Q present: $(grep -c 'BODY5Q' "$OUT/ui2.xml")"
-  echo "typewriter text UNIQ7Q9X present: $(grep -c 'UNIQ7Q9X' "$OUT/ui2.xml")"
-  echo "switch checked (typewriter mode kept): $(grep -c 'checked="true"' "$OUT/ui2.xml")"
-} > "$OUT/persist-check.txt"
+  echo "--- persistence after force-stop and relaunch (same note, from UI dump) ---"
+  grep -q "EDIT 0 .*TITLE9Z" "$OUT/texts-after-relaunch.txt" && echo "PASS title field contains TITLE9Z" || echo "FAIL title field lacks TITLE9Z"
+  grep -q "EDIT 1 .*BODY5Q" "$OUT/texts-after-relaunch.txt" && echo "PASS body field contains BODY5Q" || echo "FAIL body field lacks BODY5Q"
+  grep -q "EDIT 1 .*UNIQ7Q9X" "$OUT/texts-after-relaunch.txt" && echo "PASS same body field contains UNIQ7Q9X" || echo "FAIL body field lacks UNIQ7Q9X"
+  grep -q "SWITCH checked=true" "$OUT/texts-after-relaunch.txt" && echo "PASS typewriter mode preference kept (switch on)" || echo "FAIL typewriter switch not on after relaunch"
+} >> "$OUT/steps.txt"
+cat "$OUT/steps.txt" > "$OUT/persist-check.txt"
 cat "$OUT/persist-check.txt"
 adb shell cmd uimode night yes
 sleep 3
 shot 09b-dark-editor
 adb shell cmd uimode night no
+hide_kb
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 
