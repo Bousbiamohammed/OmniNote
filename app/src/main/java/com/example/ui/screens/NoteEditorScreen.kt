@@ -183,7 +183,7 @@ fun NoteEditorScreen(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Offline Synced",
+                            text = "Saved on this device",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFF10B981)
                         )
