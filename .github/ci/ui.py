@@ -16,3 +16,9 @@ elif sys.argv[1] == 'texts':
     for n in nodes:
         if 'Switch' in (n.get('class') or ''):
             print('SWITCH checked=' + n.get('checked'))
+elif sys.argv[1] == 'card':
+    q = sys.argv[2]
+    for n in nodes:
+        if n.get('class') != 'android.widget.EditText' and q in ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')):
+            print(*centre(n))
+            break
