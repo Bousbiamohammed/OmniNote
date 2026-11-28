@@ -2,7 +2,7 @@
 # CI-only API 23 (Android 6.0) smoke test: install, cold start, screenshots, crash log.
 # Debug build with a dummy Firebase config. Not a release build and not production.
 set -u
-PKG=com.aistudio.omninote.hqbwr
+PKG=com.aistudio.omninote.hqbwr.test
 ACT=$PKG/com.example.MainActivity
 OUT=ci-out-api23
 mkdir -p "$OUT"
