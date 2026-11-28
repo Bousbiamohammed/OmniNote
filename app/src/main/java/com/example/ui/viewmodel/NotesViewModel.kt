@@ -6,6 +6,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.auth.AuthManager
 import com.example.data.AppDatabase
+import com.example.data.CanvasDatabase
+import com.example.data.CanvasDocEntity
+import com.example.ui.canvas.MindMapCodec
 import com.example.data.NoteChecklistItem
 import com.example.data.NewNoteSession
 import com.example.data.NoteEntity
@@ -68,6 +71,8 @@ sealed class Screen {
     object TodoList : Screen()
     object Archive : Screen()
     object Trash : Screen()
+    data class Drawing(val id: Long) : Screen()
+    data class MindMap(val id: Long) : Screen()
 }
 
 class NotesViewModel(application: Application) : AndroidViewModel(application) {
@@ -78,6 +83,39 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     val taskRepository = TaskRepository(database.taskDao(), database.noteDao())
 
     val currentUser: StateFlow<FirebaseUser?> = authManager.currentUser
+
+    // Drawings and mind maps live in their own database file (notes and tasks are not touched).
+    private val canvasDao = CanvasDatabase.get(application).dao()
+    val canvasDocs: StateFlow<List<CanvasDocEntity>> = canvasDao.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun createCanvas(kind: String) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val mind = kind == CanvasDocEntity.KIND_MINDMAP
+            val id = canvasDao.insert(
+                CanvasDocEntity(
+                    kind = kind,
+                    title = if (mind) "Mind map" else "Drawing",
+                    content = if (mind) MindMapCodec.encode(MindMapCodec.newMap("")) else "",
+                    updatedAt = now
+                )
+            )
+            navigateTo(if (mind) Screen.MindMap(id) else Screen.Drawing(id))
+        }
+    }
+
+    fun openCanvas(doc: CanvasDocEntity) {
+        navigateTo(if (doc.kind == CanvasDocEntity.KIND_MINDMAP) Screen.MindMap(doc.id) else Screen.Drawing(doc.id))
+    }
+
+    fun saveCanvas(id: Long, title: String, content: String) {
+        viewModelScope.launch(Dispatchers.IO) { canvasDao.update(id, title, content, System.currentTimeMillis()) }
+    }
+
+    fun deleteCanvas(id: Long) {
+        viewModelScope.launch(Dispatchers.IO) { canvasDao.delete(id) }
+    }
 
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
