@@ -26,6 +26,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -179,7 +180,13 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
                 val saved = repository.getNoteById(id)
                 if (saved != null) firestoreSyncRepository.uploadNote(saved)
             }
-            viewModelScope.launch(Dispatchers.Main) { navigateTo(Screen.Editor(noteId = id)) }
+            viewModelScope.launch(Dispatchers.Main) {
+                // Wait until the new note is visible to the editor, otherwise it opens blank.
+                kotlinx.coroutines.withTimeoutOrNull(4000L) {
+                    allActiveNotes.first { list -> list.any { it.id == id } }
+                }
+                navigateTo(Screen.Editor(noteId = id))
+            }
         }
     }
 
