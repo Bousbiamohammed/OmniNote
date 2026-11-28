@@ -7,6 +7,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Switch
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.shadow
@@ -135,7 +139,7 @@ fun NoteEditorScreen(
     var showColorPicker by remember { mutableStateOf(false) }
     var showWikiLinkDialog by remember { mutableStateOf(false) }
     var showBacklinks by remember { mutableStateOf(false) }
-    var typewriterMode by remember { mutableStateOf(false) }
+    var typewriterMode by rememberSaveable { mutableStateOf(false) }
 
     val isDark = isSystemInDarkTheme()
     val currentSurfaceColor = NoteColors.getColorForHex(colorHex, isDark)
@@ -376,6 +380,7 @@ fun NoteEditorScreen(
                     if (typewriterMode) {
                         TypewriterPaperView(
                             title = title,
+                            onTitleChange = { title = it; persistCurrentState() },
                             contentValue = contentValue,
                             onContentChange = { contentValue = it; persistCurrentState() }
                         )
@@ -743,6 +748,7 @@ private fun PreviewContentView(
 @Composable
 private fun TypewriterPaperView(
     title: String,
+    onTitleChange: (String) -> Unit,
     contentValue: TextFieldValue,
     onContentChange: (TextFieldValue) -> Unit
 ) {
@@ -752,9 +758,19 @@ private fun TypewriterPaperView(
     val cursor = contentValue.selection.start.coerceIn(0, text.length)
     val column = cursor - (text.lastIndexOf('\n', cursor - 1) + 1)
     val lineCount = text.count { it == '\n' }
+    val context = LocalContext.current
+    // Respect the system "remove animations" setting: no paper movement when it is off.
+    val reduceMotion = remember {
+        android.provider.Settings.Global.getFloat(
+            context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) == 0f
+    }
+    val directionSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
 
     val shift by animateFloatAsState(
-        targetValue = -(minOf(column, 40) * 0.5f),
+        targetValue = if (reduceMotion) 0f else -(minOf(column, 24) * 0.5f),
         animationSpec = if (column == 0) {
             spring(dampingRatio = 0.4f, stiffness = 300f)
         } else {
@@ -765,7 +781,7 @@ private fun TypewriterPaperView(
     val nudge = remember { Animatable(0f) }
     var previousLines by remember { mutableStateOf(lineCount) }
     LaunchedEffect(lineCount) {
-        if (lineCount > previousLines) {
+        if (lineCount > previousLines && !reduceMotion) {
             nudge.snapTo(8f)
             nudge.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 400f))
         }
@@ -782,7 +798,7 @@ private fun TypewriterPaperView(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer(translationX = shift * density, translationY = nudge.value * density)
+                .graphicsLayer(translationX = shift * density * directionSign, translationY = nudge.value * density)
                 .shadow(6.dp, RoundedCornerShape(3.dp))
                 .background(
                     Brush.verticalGradient(listOf(Color(0xFFF4E8C8), Color(0xFFE8D5A6))),
@@ -791,19 +807,38 @@ private fun TypewriterPaperView(
                 .padding(horizontal = 18.dp, vertical = 16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            if (title.isNotEmpty()) {
-                Text(
-                    text = title.uppercase(),
-                    style = TextStyle(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = ink,
-                        shadow = Shadow(ink.copy(alpha = 0.35f), blurRadius = 1.5f)
-                    )
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-            }
+            BasicTextField(
+                value = title,
+                onValueChange = onTitleChange,
+                textStyle = TextStyle(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = ink,
+                    shadow = Shadow(ink.copy(alpha = 0.35f), blurRadius = 1.5f)
+                ),
+                cursorBrush = SolidColor(ink),
+                decorationBox = { inner ->
+                    Box {
+                        if (title.isEmpty()) {
+                            Text(
+                                text = "TITLE",
+                                style = TextStyle(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = ink.copy(alpha = 0.35f)
+                                )
+                            )
+                        }
+                        inner()
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("typewriter_title_input")
+            )
+            Spacer(modifier = Modifier.height(12.dp))
             BasicTextField(
                 value = contentValue,
                 onValueChange = onContentChange,
