@@ -502,16 +502,16 @@ fun HomeScreen(
                     onClearAllFilters = onClearAllFilters
                 )
 
-                // Tag Chips Filter (Horizontal Row)
-                if (availableTags.isNotEmpty()) {
-                    LazyRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                // One compact filter row: tags first, then the colour dots, so notes start higher on the screen.
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (availableTags.isNotEmpty()) {
                         item {
                             FilterTagChip(
                                 label = "All",
@@ -526,34 +526,31 @@ fun HomeScreen(
                                 onClick = { onSelectTag(tag) }
                             )
                         }
-                    }
-                }
-
-                // Keep Color Filter Bar (Optional)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Reset color
-                    Surface(
-                        shape = CircleShape,
-                        color = if (selectedColor == null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedColor == null) MaterialTheme.colorScheme.primary else Color.Transparent),
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .clickable { onSelectColor(null) }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("All", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(20.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant)
+                            )
                         }
                     }
-
-                    NoteColors.PALETTE.take(8).forEach { colorItem ->
+                    item {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (selectedColor == null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedColor == null) MaterialTheme.colorScheme.primary else Color.Transparent),
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .clickable { onSelectColor(null) }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("All", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    items(NoteColors.PALETTE.take(8)) { colorItem ->
                         val isSelected = selectedColor.equals(colorItem.hex, ignoreCase = true)
                         Box(
                             modifier = Modifier
@@ -588,12 +585,12 @@ fun HomeScreen(
                             Text(text = "📝", fontSize = 48.sp)
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = if (searchQuery.isNotEmpty()) "No notes match \"$searchQuery\"" else "No notes in this view",
+                                text = if (searchQuery.isNotEmpty()) "No notes match \"$searchQuery\"" else if (selectedTag != null || selectedColor != null) "No notes in this view" else "No notes yet",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Tap the + button to create a markdown note with checklists & wikilinks",
+                                text = "Tap + to write your first note. Everything is saved on this device.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
