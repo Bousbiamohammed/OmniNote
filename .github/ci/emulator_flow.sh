@@ -73,7 +73,9 @@ sleep 1
 adb shell input text "Clean%sdemo%snote%sTITLE9Z"
 sleep 1
 shot 03b-title-typed
-adb shell input tap 160 420
+adb shell input keyevent KEYCODE_TAB
+sleep 1
+adb shell input keyevent KEYCODE_TAB
 sleep 1
 adb shell input text "Normal%smode%sline%sBODY5Q"
 sleep 1
@@ -91,9 +93,10 @@ adb shell input text "A%svery%slong%sline%sthat%skeeps%sgoing%sand%sgoing%sto%sc
 sleep 2
 shot 06-typewriter-typed-keyboard
 
-# Leave and reopen, then assert on the UI text
+# Leave and reopen, then assert on the UI text (first BACK only closes the keyboard)
 adb shell input keyevent KEYCODE_BACK
 sleep 1
+shot 07-keyboard-closed-typewriter
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 shot 08-after-back
