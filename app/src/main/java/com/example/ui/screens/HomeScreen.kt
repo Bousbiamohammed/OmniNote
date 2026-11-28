@@ -373,7 +373,7 @@ fun HomeScreen(
                         // To-Do List shortcut
                         IconButton(
                             onClick = { onNavigateScreen(Screen.TodoList) },
-                            modifier = Modifier.testTag("top_todo_button")
+                            modifier = Modifier.size(36.dp).testTag("top_todo_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Checklist,
@@ -385,7 +385,7 @@ fun HomeScreen(
                         // Obsidian Graph View shortcut
                         IconButton(
                             onClick = onOpenGraph,
-                            modifier = Modifier.testTag("top_graph_button")
+                            modifier = Modifier.size(36.dp).testTag("top_graph_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Hub,
@@ -397,7 +397,7 @@ fun HomeScreen(
                         // Staggered grid vs Single list toggle (Google Keep style)
                         IconButton(
                             onClick = onToggleViewMode,
-                            modifier = Modifier.testTag("toggle_view_mode")
+                            modifier = Modifier.size(36.dp).testTag("toggle_view_mode")
                         ) {
                             Icon(
                                 imageVector = if (viewMode == ViewMode.STAGGERED_GRID) Icons.Default.ViewAgenda else Icons.Default.GridView,
