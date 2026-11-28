@@ -3,6 +3,7 @@ package com.example
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
@@ -256,6 +257,7 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                     onSaveNote = { noteToSave ->
                         viewModel.saveNote(noteToSave, newNoteSession)
                     },
+                    saveStatus = newNoteSession.status.collectAsState().value,
                     onDeleteNote = { noteToDelete ->
                         viewModel.moveToTrash(noteToDelete)
                     },
