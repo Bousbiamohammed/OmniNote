@@ -15,6 +15,7 @@ android {
 
   defaultConfig {
     applicationId = "com.aistudio.omninote.hqbwr"
+    manifestPlaceholders["appLabel"] = "@string/app_name"
     minSdk = 23
     targetSdk = 36
     versionCode = 1
@@ -54,6 +55,7 @@ android {
       // Test builds install next to the real app: different package, different name, same code.
       applicationIdSuffix = ".test"
       versionNameSuffix = "-test"
+      manifestPlaceholders["appLabel"] = "@string/debug_app_name"
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
