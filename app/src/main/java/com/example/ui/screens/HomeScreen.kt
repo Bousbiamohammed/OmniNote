@@ -73,6 +73,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.NoteEntity
@@ -320,7 +321,12 @@ fun HomeScreen(
                                 is Screen.Trash -> "Trash Bin"
                                 else -> "OmniNote"
                             },
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     },
                     navigationIcon = {
@@ -345,18 +351,18 @@ fun HomeScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(7.dp)
+                                        .size(6.dp)
                                         .background(if (currentUser != null) Color(0xFF10B981) else Color(0xFF818CF8), CircleShape)
                                 )
-                                Spacer(modifier = Modifier.width(5.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
                                 Text(
                                     text = if (isSyncing) "Syncing..." else if (currentUser != null) "Synced" else "Sync",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (currentUser != null) Color(0xFF10B981) else MaterialTheme.colorScheme.primary
                                     )
@@ -500,7 +506,7 @@ fun HomeScreen(
                             .clickable { onSelectColor(null) }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("All", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("All", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 

@@ -118,11 +118,11 @@ fun EnhancedSearchBar(
                     placeholder = {
                         Text(
                             text = when (searchScope) {
-                                SearchScope.ALL -> "Search notes, #tags, or [[links]]..."
-                                SearchScope.TITLE_ONLY -> "Search note titles..."
-                                SearchScope.CHECKLISTS -> "Search notes with to-do tasks..."
-                                SearchScope.WIKILINKS -> "Search notes with [[wikilinks]]..."
-                                SearchScope.CODE_BLOCKS -> "Search code snippets..."
+                                SearchScope.ALL -> "Search notes, tags, or links..."
+                                SearchScope.TITLE_ONLY -> "Search titles..."
+                                SearchScope.CHECKLISTS -> "Search checklists..."
+                                SearchScope.WIKILINKS -> "Search links..."
+                                SearchScope.CODE_BLOCKS -> "Search code..."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),

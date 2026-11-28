@@ -108,88 +108,85 @@ fun KeepNoteCard(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Top Header: Emoji + Title + Pin Button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            // Header actions stay separate from the full-width title.
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     if (note.emoji.isNotEmpty()) {
                         Text(
                             text = note.emoji,
                             fontSize = 20.sp,
-                            modifier = Modifier.padding(end = 8.dp)
+                            modifier = Modifier.align(Alignment.CenterStart)
                         )
                     }
-                    Text(
-                        text = note.title.ifEmpty { "Untitled" },
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        color = if (isDark) Color.White else Color(0xFF0F172A)
-                    )
-                }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onTogglePin,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .testTag("pin_note_${note.id}")
+                    Row(
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = if (note.isPinned) "Unpin note" else "Pin note",
-                            tint = if (note.isPinned) accentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    Box {
                         IconButton(
-                            onClick = { menuExpanded = true },
+                            onClick = onTogglePin,
                             modifier = Modifier
                                 .size(32.dp)
-                                .testTag("card_menu_${note.id}")
+                                .testTag("pin_note_${note.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "More actions",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = if (note.isPinned) "Unpin note" else "Pin note",
+                                tint = if (note.isPinned) accentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(if (note.isArchived) "Unarchive" else "Archive") },
-                                onClick = {
-                                    menuExpanded = false
-                                    onToggleArchive()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Archive, contentDescription = null)
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Move to Trash") },
-                                onClick = {
-                                    menuExpanded = false
-                                    onDelete()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                }
-                            )
+
+                        Box {
+                            IconButton(
+                                onClick = { menuExpanded = true },
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .testTag("card_menu_${note.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = "More actions",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (note.isArchived) "Unarchive" else "Archive") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onToggleArchive()
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Archive, contentDescription = null)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Move to Trash") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onDelete()
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
+
+                Text(
+                    text = note.title.ifEmpty { "Untitled" },
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (isDark) Color.White else Color(0xFF0F172A)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
