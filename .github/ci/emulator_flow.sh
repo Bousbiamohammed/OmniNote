@@ -252,6 +252,7 @@ sleep 8
 
 # ---- Drawing / handwriting and Mind map: create, edit, leave, relaunch, reopen ----
 tap_card() {  # tap a home card whose text contains $1, skipping the section header
+  for _try in 1 2 3 4 5 6; do
   dump
   python3 - "$1" <<'PY' > "$OUT/tap.txt"
 import re,sys,xml.etree.ElementTree as ET
@@ -262,7 +263,10 @@ for n in ET.parse('ci-out/ui.xml').iter('node'):
         x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
         print((x1+x2)//2,(y1+y2)//2); break
 PY
-  read -r CX CY < "$OUT/tap.txt" || true
+  CX=""; read -r CX CY < "$OUT/tap.txt" || true
+  [ -n "${CX:-}" ] && break
+  sleep 3
+  done
   if [ -n "${CX:-}" ]; then adb shell input tap "$CX" "$CY"; echo "tapped card '$1' at $CX,$CY" >> "$OUT/steps.txt"; else echo "FAIL card '$1' not found" >> "$OUT/steps.txt"; fi
 }
 assert_home "before drawing"
