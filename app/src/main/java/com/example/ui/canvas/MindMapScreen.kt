@@ -5,7 +5,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -89,6 +100,7 @@ fun MindMapScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
+    var scale by remember { mutableFloatStateOf(1f) }
     var placed by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val nodeH = with(density) { NODE_H.toPx() }
@@ -196,27 +208,61 @@ fun MindMapScreen(
                 val p = pos[id] ?: return@LaunchedEffect
                 val w = if (id == map.root.id) rootW else nodeW
                 val margin = with(density) { 16.dp.toPx() }
+                val vW = viewW / scale
+                val vH = viewH / scale
                 val x = panX + p.depth * colW
-                if (x + w > viewW - margin) panX -= (x + w - (viewW - margin))
+                if (x + w > vW - margin) panX -= (x + w - (vW - margin))
                 if (panX + p.depth * colW < margin) panX += margin - (panX + p.depth * colW)
                 val y = panY + p.row * rowH
                 if (y < margin + nodeH) panY += margin + nodeH - y
-                if (y > viewH - margin - nodeH) panY -= y - (viewH - margin - nodeH)
+                if (y > vH - margin - nodeH) panY -= y - (vH - margin - nodeH)
             }
             if (!placed) {
                 panX = with(density) { 8.dp.toPx() }
                 panY = viewH / 2f - (pos[map.root.id]?.row ?: 0f) * rowH
                 placed = true
             }
+            fun zoomAround(cx: Float, cy: Float, factor: Float) {
+                val ns = (scale * factor).coerceIn(0.2f, 3f)
+                panX += cx / ns - cx / scale
+                panY += cy / ns - cy / scale
+                scale = ns
+            }
+            fun fitWholeMap() {
+                val rows = pos.values.map { it.row }
+                val minRow = rows.minOrNull() ?: 0f
+                val maxRow = rows.maxOrNull() ?: 0f
+                val contentW = maxDepth * colW + nodeW
+                val top = minRow * rowH - nodeH
+                val contentH = (maxRow * rowH + nodeH / 2f) - top
+                val m = with(density) { 24.dp.toPx() }
+                val s = minOf((viewW - 2 * m) / contentW, (viewH - 2 * m - with(density) { 56.dp.toPx() }) / contentH)
+                    .coerceIn(0.2f, 1.5f)
+                scale = s
+                panX = (viewW / s - contentW) / 2f
+                panY = ((viewH - with(density) { 56.dp.toPx() }) / s - contentH) / 2f - top
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
-                        detectDragGestures { change, drag ->
-                            change.consume()
-                            panX += drag.x
-                            panY += drag.y
+                        detectTransformGestures { centroid, pan, zoom, _ ->
+                            val ns = (scale * zoom).coerceIn(0.2f, 3f)
+                            panX += centroid.x / ns - centroid.x / scale + pan.x / ns
+                            panY += centroid.y / ns - centroid.y / scale + pan.y / ns
+                            scale = ns
                         }
+                    }
+                    .layout { measurable, c ->
+                        val w = (c.maxWidth / scale).roundToInt()
+                        val h = (c.maxHeight / scale).roundToInt()
+                        val placeable = measurable.measure(Constraints.fixed(w, h))
+                        layout(c.maxWidth, c.maxHeight) { placeable.place(0, 0) }
+                    }
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0f)
                     }
                     .testTag("mindmap_canvas")
             ) {
@@ -285,6 +331,36 @@ fun MindMapScreen(
                         }
                     }
                 }
+            }
+            Column(
+                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "${(scale * 100).roundToInt()}%", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("mindmap_zoom_level")
+                )
+                val fabColors = Color(0xFF1E293B)
+                FloatingActionButton(
+                    onClick = { zoomAround(viewW / 2f, viewH / 2f, 1.3f) },
+                    containerColor = fabColors, contentColor = Color.White, shape = CircleShape,
+                    elevation = FloatingActionButtonDefaults.elevation(4.dp),
+                    modifier = Modifier.size(44.dp).testTag("mindmap_zoom_in")
+                ) { Icon(Icons.Default.Add, contentDescription = "Zoom in", modifier = Modifier.size(20.dp)) }
+                FloatingActionButton(
+                    onClick = { zoomAround(viewW / 2f, viewH / 2f, 1f / 1.3f) },
+                    containerColor = fabColors, contentColor = Color.White, shape = CircleShape,
+                    elevation = FloatingActionButtonDefaults.elevation(4.dp),
+                    modifier = Modifier.size(44.dp).testTag("mindmap_zoom_out")
+                ) { Icon(Icons.Default.Remove, contentDescription = "Zoom out", modifier = Modifier.size(20.dp)) }
+                FloatingActionButton(
+                    onClick = { fitWholeMap() },
+                    containerColor = fabColors, contentColor = Color.White, shape = CircleShape,
+                    elevation = FloatingActionButtonDefaults.elevation(4.dp),
+                    modifier = Modifier.size(44.dp).testTag("mindmap_fit")
+                ) { Icon(Icons.Default.Fullscreen, contentDescription = "Fit whole map", modifier = Modifier.size(20.dp)) }
             }
         }
     }
