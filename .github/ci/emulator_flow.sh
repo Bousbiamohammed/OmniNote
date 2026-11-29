@@ -181,8 +181,10 @@ dump
 python3 .github/ci/ui.py texts > "$OUT/texts-typewriter-tap.txt"
 cat "$OUT/texts-typewriter-tap.txt"
 grep -qE "S.{0,8}TT.{0,16}paper" "$OUT/texts-typewriter-tap.txt" && grep -q "Third line feeds up" "$OUT/texts-typewriter-tap.txt" && ! grep -q "feeds upTT" "$OUT/texts-typewriter-tap.txt" && echo "PASS typewriter finger tap placed the cursor in the earlier line (tap $TX,$TYY)" >> "$OUT/steps.txt" || echo "FAIL typewriter finger tap did not place the cursor in Second line of paper (tap $TX,$TYY)" >> "$OUT/steps.txt"
-# Cursor up once from there, type, check nothing was lost
+# Cursor up once, then to the start of that line (deterministic), type, check the text landed exactly there
 adb shell input keyevent KEYCODE_DPAD_UP
+sleep 1
+adb shell input keyevent KEYCODE_MOVE_HOME  # deterministic column: start of the line above the tapped one
 sleep 1
 adb shell input text "ZZ"
 sleep 2
@@ -190,7 +192,7 @@ shot 07c2-typewriter-edit-earlier-line
 dump
 python3 .github/ci/ui.py texts > "$OUT/texts-typewriter-edit.txt"
 cat "$OUT/texts-typewriter-edit.txt"
-grep -qE "T.{0,8}ZZ.{0,8}smooth" "$OUT/texts-typewriter-edit.txt" && grep -q "Third line feeds up" "$OUT/texts-typewriter-edit.txt" && grep -q "Normal mode line BODY5Q" "$OUT/texts-typewriter-edit.txt" && echo "PASS typewriter edit of an earlier line kept all text" >> "$OUT/steps.txt" || echo "FAIL typewriter edit of an earlier line lost or misplaced text" >> "$OUT/steps.txt"
+grep -qE "ZZThis app is smooth" "$OUT/texts-typewriter-edit.txt" && grep -q "Third line feeds up" "$OUT/texts-typewriter-edit.txt" && grep -q "Normal mode line BODY5Q" "$OUT/texts-typewriter-edit.txt" && echo "PASS typewriter edit of an earlier line kept all text" >> "$OUT/steps.txt" || echo "FAIL typewriter edit of an earlier line lost or misplaced text" >> "$OUT/steps.txt"
 # Size and density change with the keyboard open: same note, same text, same cursor
 cp "$OUT/texts-typewriter-edit.txt" "$OUT/tw-before-resize.txt"
 adb shell wm size 720x1520
@@ -319,9 +321,12 @@ sleep 3
 shot 09d-settings
 dump
 if grep -q 'Cloud backup' "$OUT/ui.xml" && grep -q 'About' "$OUT/ui.xml"; then echo "PASS Settings screen opens with Cloud backup and About sections" >> "$OUT/steps.txt"; else echo "FAIL Settings screen sections missing" >> "$OUT/steps.txt"; fi
-adb shell input swipe 540 1800 540 600 300
+SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); SW=${SZ%x*}; SH=${SZ#*x}
+adb shell input swipe $((SW/2)) $((SH*3/4)) $((SW/2)) $((SH/5)) 400
 sleep 1
 shot 09e-settings-scrolled
+dump
+if grep -q 'Import notes from files' "$OUT/ui.xml" || grep -q 'Delete Trash after 30 days' "$OUT/ui.xml"; then echo "PASS Settings Import and trash controls are visible" >> "$OUT/steps.txt"; else echo "FAIL Settings Import and trash controls missing" >> "$OUT/steps.txt"; fi
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 
@@ -508,28 +513,28 @@ sleep 1
 tap_text "Mind map"
 sleep 3
 assert_fg "mind map screen"
-tap_text "Edit text"
+tap_text "Enter text"
 sleep 1
 adb shell input text "Project"
 sleep 1
 hide_kb
 tap_text "Save"
 sleep 1
-tap_text "Add child"
+tap_text "Add subtopic"
 sleep 1
 adb shell input text "Alpha"
 sleep 1
 hide_kb
 tap_text "Save"
 sleep 1
-tap_text "Add sibling"
+tap_text "Add same-level topic"
 sleep 1
 adb shell input text "Beta"
 sleep 1
 hide_kb
 tap_text "Save"
 sleep 1
-tap_text "Add child"
+tap_text "Add subtopic"
 sleep 1
 adb shell input text "Beta%sdetail"
 sleep 1
