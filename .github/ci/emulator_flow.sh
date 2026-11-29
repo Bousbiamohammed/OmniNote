@@ -773,6 +773,64 @@ else
   echo "UNVERIFIED arabic: this emulator image cannot set the clipboard (cmd clipboard output: $(head -c 120 "$OUT/clip-set.txt" | tr '\n' ' '))" >> "$OUT/steps.txt"
 fi
 
+# ---- Text style (size, colour, font) kept in the note, and drawing preview on the home card ----
+hide_kb
+assert_home "before style note"
+dump
+if grep -q 'canvas_preview\|Drawing' "$OUT/ui.xml"; then echo "PASS home shows a drawing card" >> "$OUT/steps.txt"; fi
+adb shell input tap 276 582
+sleep 3
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-style-open.txt"
+TWWAS=0
+if grep -q "SWITCH checked=true" "$OUT/texts-style-open.txt"; then TWWAS=1; tap_text "Typewriter paper"; sleep 2; fi
+tap_edit 0
+adb shell input text "STYLE8W"
+sleep 1
+hide_kb
+tap_text "Huge"
+sleep 1
+tap_text "Colour Red"
+sleep 1
+tap_text "Serif"
+sleep 1
+tap_edit 2
+adb shell input text "Styled%sbody%sline"
+sleep 1
+shot 40-style-set
+dump
+if grep -q 'text="Huge"' "$OUT/ui.xml" && grep -q 'text="Serif"' "$OUT/ui.xml" && grep -q 'text="Large"' "$OUT/ui.xml"; then echo "PASS style bar shows sizes and fonts in the editor" >> "$OUT/steps.txt"; else echo "FAIL style bar missing in the editor" >> "$OUT/steps.txt"; fi
+hide_kb
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+assert_home "after style note"
+adb shell am force-stop $PKG
+sleep 2
+adb shell am start -n "$ACT"
+sleep 8
+shot 40b-home-style-card
+dump
+if grep -q 'omni-style' "$OUT/ui.xml"; then echo "FAIL style marker leaked into the home card" >> "$OUT/steps.txt"; else echo "PASS style marker is hidden on the home card" >> "$OUT/steps.txt"; fi
+for f in omninote_database omninote_database-wal omninote_database-shm; do adb exec-out run-as $PKG cat databases/$f > "$OUT/notes-$f" 2>/dev/null || true; done
+python3 - "$OUT/notes-omninote_database" > "$OUT/style-db.txt" 2>&1 <<'PY' || true
+import sqlite3,sys
+c=sqlite3.connect(sys.argv[1])
+for r in c.execute("select title, substr(content,1,60) from notes where title like 'STYLE8W%'"): print(repr(r))
+PY
+cat "$OUT/style-db.txt"
+if grep -q "omni-style:3,1,1" "$OUT/style-db.txt"; then echo "PASS style (Huge, Red, Serif) saved with the note" >> "$OUT/steps.txt"; else echo "FAIL style not saved with the note" >> "$OUT/steps.txt"; fi
+tap_card "STYLE8W"
+sleep 3
+shot 41-style-reopened
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-style-reopened.txt"
+cat "$OUT/texts-style-reopened.txt"
+if grep -q "EDIT 2 .*Styled body line" "$OUT/texts-style-reopened.txt" && ! grep -q "omni-style" "$OUT/texts-style-reopened.txt"; then echo "PASS styled note reopens with its text and no marker text" >> "$OUT/steps.txt"; else echo "FAIL styled note text wrong after reopen" >> "$OUT/steps.txt"; fi
+if [ "$TWWAS" = "1" ]; then tap_text "Typewriter paper"; sleep 2; fi
+hide_kb
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+
 # Wider phone size
 adb shell wm size 1080x2400
 adb shell wm density 420
