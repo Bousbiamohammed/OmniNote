@@ -48,6 +48,7 @@ class ArabicInputTest {
   fun arabicTypedSavedRecreatedAndReopened() {
     waitFor(25000) { rule.onAllNodesWithTag("fab_new_note").fetchSemanticsNodes().isNotEmpty() }
     shot("arabic-0-home")
+    val untitledBefore = rule.onAllNodesWithText("Untitled", substring = true).fetchSemanticsNodes().size
     rule.onNodeWithTag("fab_new_note").performClick()
     waitFor(15000) { rule.onAllNodesWithTag("note_title_input").fetchSemanticsNodes().isNotEmpty() }
     rule.onNodeWithTag("note_title_input").performTextInput(title)
@@ -76,7 +77,8 @@ class ArabicInputTest {
     val untitled = rule.onAllNodesWithText("Untitled", substring = true).fetchSemanticsNodes().size
     val titleCards = rule.onAllNodesWithText(title, substring = true).fetchSemanticsNodes().size
     Log.i("ArabicTest", "home after recreate+back: untitled=$untitled titleCards=$titleCards")
-    check("no extra Untitled note after recreate", untitled == 0)
+    Log.i("ArabicTest", "untitled before=$untitledBefore after=$untitled")
+    check("no extra Untitled note after recreate", untitled == untitledBefore)
     check("exactly one Arabic note card", titleCards == 1)
     if (rule.onAllNodesWithText(title, substring = true).fetchSemanticsNodes().isNotEmpty()) {
       rule.onAllNodesWithText(title, substring = true)[0].performClick()
