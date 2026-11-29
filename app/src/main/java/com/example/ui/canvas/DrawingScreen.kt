@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,11 +64,26 @@ private val PEN_COLORS = listOf(
     0 to "Auto ink",
     0xFFE53935.toInt() to "Red",
     0xFFFB8C00.toInt() to "Orange",
+    0xFFFDD835.toInt() to "Yellow",
     0xFF43A047.toInt() to "Green",
+    0xFF00897B.toInt() to "Teal",
     0xFF1E88E5.toInt() to "Blue",
-    0xFF8E24AA.toInt() to "Purple"
+    0xFF8E24AA.toInt() to "Purple",
+    0xFFEC407A.toInt() to "Pink",
+    0xFF6D4C41.toInt() to "Brown",
+    0xFF757575.toInt() to "Gray",
+    0xFFFFFFFF.toInt() to "White"
 )
-private val PEN_WIDTHS = listOf(0.004f to "Thin", 0.009f to "Medium", 0.018f to "Thick")
+private val PEN_WIDTHS = listOf(
+    0.0025f to "Fine", 0.004f to "Thin", 0.009f to "Medium", 0.018f to "Thick", 0.03f to "Jumbo"
+)
+
+/** The tool decides how a new stroke looks: the marker is wide and translucent, the pencil fine and soft. */
+private fun strokeParams(tool: InkTool, width: Float): Pair<Float, Float> = when (tool) {
+    InkTool.PEN -> width to 1f
+    InkTool.MARKER -> (width * 2.4f) to 0.45f
+    InkTool.PENCIL -> (width * 0.6f) to 0.7f
+}
 
 /**
  * Freehand drawing and handwriting with finger or stylus. Strokes are saved after every stroke, so
@@ -85,7 +101,8 @@ fun DrawingScreen(
     val redo = remember { mutableStateListOf<InkStroke>() }
     val live = remember { mutableStateListOf<Offset>() }
     var penColor by remember { mutableStateOf(0) }
-    var penWidth by remember { mutableStateOf(PEN_WIDTHS[1].first) }
+    var penWidth by remember { mutableStateOf(PEN_WIDTHS[2].first) }
+    var tool by remember { mutableStateOf(InkTool.PEN) }
     var eraser by remember { mutableStateOf(false) }
     var widthPx by remember { mutableStateOf(1f) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -162,6 +179,19 @@ fun DrawingScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    ToolChip(tr("Pen"), selected = !eraser && tool == InkTool.PEN) { tool = InkTool.PEN; eraser = false }
+                    ToolChip(tr("Marker"), selected = !eraser && tool == InkTool.MARKER) { tool = InkTool.MARKER; eraser = false }
+                    ToolChip(tr("Pencil"), selected = !eraser && tool == InkTool.PENCIL) { tool = InkTool.PENCIL; eraser = false }
+                    ToolChip(tr("Eraser"), selected = eraser) { eraser = true }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     PEN_COLORS.forEach { (c, name) ->
                         val shown = if (c == 0) ink else Color(c)
                         Box(
@@ -191,7 +221,6 @@ fun DrawingScreen(
                     PEN_WIDTHS.forEach { (w, name) ->
                         ToolChip(tr(name), selected = !eraser && penWidth == w) { penWidth = w; eraser = false }
                     }
-                    ToolChip(tr("Eraser"), selected = eraser) { eraser = true }
                 }
             }
         }
@@ -207,7 +236,7 @@ fun DrawingScreen(
                     .fillMaxSize()
                     .testTag("drawing_canvas")
                     .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
-                    .pointerInput(eraser, penColor, penWidth) {
+                    .pointerInput(eraser, penColor, penWidth, tool) {
                         detectDragGestures(
                             onDragStart = { start ->
                                 live.clear()
@@ -239,7 +268,8 @@ fun DrawingScreen(
                                 } else if (live.size >= 2) {
                                     val pts = ArrayList<Float>(live.size * 2)
                                     for (o in live) { pts.add(o.x / widthPx); pts.add(o.y / widthPx) }
-                                    strokes.add(InkStroke(penColor, penWidth, pts))
+                                    val (w, a) = strokeParams(tool, penWidth)
+                                    strokes.add(InkStroke(penColor, w, pts, tool, a))
                                     redo.clear()
                                     persist()
                                 }
@@ -251,7 +281,7 @@ fun DrawingScreen(
                     .semantics { contentDescription = tr("Drawing page") }
             ) {
                 fun colorOf(c: Int) = if (c == 0) ink else Color(c)
-                for (s in strokes) {
+                fun render(s: InkStroke) {
                     val path = Path()
                     var i = 0
                     while (i + 1 < s.points.size) {
@@ -262,17 +292,27 @@ fun DrawingScreen(
                     }
                     drawPath(
                         path,
-                        colorOf(s.color),
-                        style = Stroke(width = s.width * size.width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        colorOf(s.color).copy(alpha = s.alpha),
+                        style = Stroke(
+                            width = s.width * size.width,
+                            cap = if (s.tool == InkTool.MARKER) StrokeCap.Square else StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
                     )
                 }
+                for (s in strokes) render(s)
                 if (!eraser && live.size >= 2) {
+                    val (w, a) = strokeParams(tool, penWidth)
                     val path = Path()
                     live.forEachIndexed { idx, o -> if (idx == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
                     drawPath(
                         path,
-                        colorOf(penColor),
-                        style = Stroke(width = penWidth * size.width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        colorOf(penColor).copy(alpha = a),
+                        style = Stroke(
+                            width = w * size.width,
+                            cap = if (tool == InkTool.MARKER) StrokeCap.Square else StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
                     )
                 }
             }
