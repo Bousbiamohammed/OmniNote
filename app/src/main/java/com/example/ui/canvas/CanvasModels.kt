@@ -3,8 +3,21 @@ package com.example.ui.canvas
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One pen stroke. Points are x,y pairs divided by the canvas width, so strokes scale to any screen. */
-data class InkStroke(val color: Int, val width: Float, val points: List<Float>)
+/** The drawing tool a stroke was made with. Stored by name so old saves keep working. */
+enum class InkTool { PEN, MARKER, PENCIL }
+
+/**
+ * One ink stroke. Points are x,y pairs divided by the canvas width, so strokes scale to any screen.
+ * [tool] and [alpha] were added in format v2; strokes saved by older versions decode as opaque pen
+ * strokes, so old drawings open unchanged.
+ */
+data class InkStroke(
+    val color: Int,
+    val width: Float,
+    val points: List<Float>,
+    val tool: InkTool = InkTool.PEN,
+    val alpha: Float = 1f
+)
 
 object DrawingCodec {
     fun encode(strokes: List<InkStroke>): String {
@@ -12,9 +25,16 @@ object DrawingCodec {
         for (s in strokes) {
             val p = JSONArray()
             for (v in s.points) p.put(v.toDouble())
-            arr.put(JSONObject().put("c", s.color).put("w", s.width.toDouble()).put("p", p))
+            arr.put(
+                JSONObject()
+                    .put("c", s.color)
+                    .put("w", s.width.toDouble())
+                    .put("t", s.tool.name)
+                    .put("a", s.alpha.toDouble())
+                    .put("p", p)
+            )
         }
-        return JSONObject().put("v", 1).put("strokes", arr).toString()
+        return JSONObject().put("v", 2).put("strokes", arr).toString()
     }
 
     fun decode(json: String): List<InkStroke> {
@@ -27,7 +47,10 @@ object DrawingCodec {
                 InkStroke(
                     color = o.getInt("c"),
                     width = o.getDouble("w").toFloat(),
-                    points = (0 until p.length()).map { p.getDouble(it).toFloat() }
+                    points = (0 until p.length()).map { p.getDouble(it).toFloat() },
+                    tool = runCatching { InkTool.valueOf(o.optString("t", "PEN")) }
+                        .getOrDefault(InkTool.PEN),
+                    alpha = o.optDouble("a", 1.0).toFloat().coerceIn(0.05f, 1f)
                 )
             }
         } catch (e: Exception) {
@@ -36,16 +59,27 @@ object DrawingCodec {
     }
 }
 
-data class MapNode(val id: Int, val parent: Int, val text: String)
+/** [color] is 0 for the default ink, or an ARGB colour the user picked for this node's text. */
+data class MapNode(val id: Int, val parent: Int, val text: String, val color: Int = 0)
 
-data class MindMapData(val nodes: List<MapNode>, val next: Int) {
+/**
+ * A mind map. [collapsed] holds the ids of nodes whose children are hidden (Xiaomi Notes style:
+ * a collapsed node shows how many subtopics it hides). It was added in format v2; maps saved by
+ * older versions decode with nothing collapsed.
+ */
+data class MindMapData(
+    val nodes: List<MapNode>,
+    val next: Int,
+    val collapsed: Set<Int> = emptySet()
+) {
     val root: MapNode get() = nodes.first { it.parent == -1 }
 
     fun children(id: Int): List<MapNode> = nodes.filter { it.parent == id }
 
     fun addChild(parentId: Int): Pair<MindMapData, Int> {
         val n = MapNode(next, parentId, "")
-        return MindMapData(nodes + n, next + 1) to n.id
+        // Adding under a collapsed parent opens it, so the new node is visible right away.
+        return copy(nodes = nodes + n, next = next + 1, collapsed = collapsed - parentId) to n.id
     }
 
     /** A sibling shares the parent. The root has no sibling, so a child is added instead. */
@@ -55,19 +89,107 @@ data class MindMapData(val nodes: List<MapNode>, val next: Int) {
     }
 
     fun rename(id: Int, text: String): MindMapData =
-        MindMapData(nodes.map { if (it.id == id) it.copy(text = text) else it }, next)
+        copy(nodes = nodes.map { if (it.id == id) it.copy(text = text) else it })
+
+    /** Sets the node's text colour; 0 restores the default. */
+    fun recolor(id: Int, color: Int): MindMapData =
+        copy(nodes = nodes.map { if (it.id == id) it.copy(color = color) else it })
+
+    /** All nodes under [id], not including [id] itself. */
+    fun descendants(id: Int): Set<Int> {
+        val out = mutableSetOf<Int>()
+        var frontier = listOf(id)
+        while (frontier.isNotEmpty()) {
+            val nextF = nodes.filter { it.parent in frontier }.map { it.id }
+            out.addAll(nextF)
+            frontier = nextF
+        }
+        return out
+    }
 
     /** Removes the node and everything under it. The root cannot be deleted. */
     fun delete(id: Int): MindMapData {
         val node = nodes.firstOrNull { it.id == id } ?: return this
         if (node.parent == -1) return this
-        val gone = mutableSetOf(id)
-        var grew = true
-        while (grew) {
-            grew = false
-            for (n in nodes) if (n.parent in gone && gone.add(n.id)) grew = true
+        val gone = descendants(id) + id
+        return copy(nodes = nodes.filter { it.id !in gone }, collapsed = collapsed - gone)
+    }
+
+    /** True when no ancestor of the node is collapsed. The root is always visible. */
+    fun isVisible(id: Int): Boolean {
+        var cur = nodes.firstOrNull { it.id == id } ?: return false
+        while (cur.parent != -1) {
+            if (cur.parent in collapsed) return false
+            cur = nodes.firstOrNull { it.id == cur.parent } ?: return false
         }
-        return MindMapData(nodes.filter { it.id !in gone }, next)
+        return true
+    }
+
+    fun visibleNodes(): List<MapNode> = nodes.filter { isVisible(it.id) }
+
+    /** The map with hidden subtrees removed; lay this out to place only what is on screen. */
+    fun visible(): MindMapData = copy(nodes = visibleNodes())
+
+    /** Collapse or expand a node. Only nodes with children can collapse. */
+    fun toggleCollapsed(id: Int): MindMapData {
+        if (children(id).isEmpty()) return this
+        return copy(collapsed = if (id in collapsed) collapsed - id else collapsed + id)
+    }
+
+    /** How many subtopics sit under [id] (used for the collapsed badge). */
+    fun hiddenCount(id: Int): Int = descendants(id).size
+
+    /**
+     * Re-parents [id] under [newParent] (Xiaomi Notes style drag to rearrange). Refused, returning
+     * the same map, when the node is the root, the target is missing, the target is the node
+     * itself or inside its own subtree, or the node is already there. Collapsed nodes on the path
+     * to the new parent open so the moved branch stays visible.
+     */
+    fun move(id: Int, newParent: Int): MindMapData {
+        val node = nodes.firstOrNull { it.id == id } ?: return this
+        if (node.parent == -1 || node.parent == newParent) return this
+        if (nodes.none { it.id == newParent }) return this
+        if (newParent == id || newParent in descendants(id)) return this
+        var open = collapsed - newParent
+        var cur = nodes.first { it.id == newParent }
+        while (cur.parent != -1) {
+            open = open - cur.parent
+            cur = nodes.firstOrNull { it.id == cur.parent } ?: break
+        }
+        // Re-append the node so it becomes the last child of its new parent, like addChild does.
+        val entry = node.copy(parent = newParent)
+        return copy(
+            nodes = nodes.filter { it.id != id } + entry,
+            collapsed = open
+        )
+    }
+
+    /**
+     * Index of the node's top-level branch: the position of its depth-1 ancestor among the root's
+     * children, or -1 for the root itself. Drives the per-branch colours.
+     */
+    fun branchIndex(id: Int): Int {
+        var cur = nodes.firstOrNull { it.id == id } ?: return -1
+        if (cur.parent == -1) return -1
+        while (true) {
+            val p = nodes.firstOrNull { it.id == cur.parent } ?: return -1
+            if (p.parent == -1) break
+            cur = p
+        }
+        return children(root.id).indexOfFirst { it.id == cur.id }
+    }
+
+    /** Depth-first list of the visible nodes, skipping collapsed subtrees. Drives the outline view. */
+    fun outlineOrder(): List<MapNode> {
+        val out = ArrayList<MapNode>(nodes.size)
+        fun walk(id: Int) {
+            val n = nodes.firstOrNull { it.id == id } ?: return
+            out.add(n)
+            if (n.id in collapsed) return
+            for (c in children(n.id)) walk(c.id)
+        }
+        walk(root.id)
+        return out
     }
 }
 
@@ -78,8 +200,10 @@ object MindMapCodec {
 
     fun encode(m: MindMapData): String {
         val arr = JSONArray()
-        for (n in m.nodes) arr.put(JSONObject().put("i", n.id).put("p", n.parent).put("t", n.text))
-        return JSONObject().put("v", 1).put("next", m.next).put("nodes", arr).toString()
+        for (n in m.nodes) arr.put(JSONObject().put("i", n.id).put("p", n.parent).put("t", n.text).put("c", n.color))
+        val col = JSONArray()
+        for (c in m.collapsed) col.put(c)
+        return JSONObject().put("v", 2).put("next", m.next).put("nodes", arr).put("collapsed", col).toString()
     }
 
     fun decode(json: String): MindMapData {
@@ -88,9 +212,18 @@ object MindMapCodec {
             val arr = o.getJSONArray("nodes")
             val nodes = (0 until arr.length()).map {
                 val n = arr.getJSONObject(it)
-                MapNode(n.getInt("i"), n.getInt("p"), n.getString("t"))
+                MapNode(n.getInt("i"), n.getInt("p"), n.getString("t"), n.optInt("c", 0))
             }
-            if (nodes.none { it.parent == -1 }) newMap("") else MindMapData(nodes, o.getInt("next"))
+            if (nodes.none { it.parent == -1 }) newMap("") else {
+                val ids = nodes.map { it.id }.toSet()
+                val colArr = o.optJSONArray("collapsed")
+                val collapsed = if (colArr == null) {
+                    emptySet()
+                } else {
+                    (0 until colArr.length()).map { colArr.getInt(it) }.filter { it in ids }.toSet()
+                }
+                MindMapData(nodes, o.getInt("next"), collapsed)
+            }
         } catch (e: Exception) {
             newMap("")
         }
