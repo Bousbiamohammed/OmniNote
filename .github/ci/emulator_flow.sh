@@ -565,6 +565,54 @@ AX2=$(node_x "Alpha")
 # The root may leave the UI dump while partly off-screen, so the pan is judged on the visible node Alpha, and the root must be back after dragging back.
 if [ -n "$AX0" ] && [ -n "$AX1" ] && [ "$AX1" -le $((AX0-60)) ]; then echo "PASS mind map pans when dragging the canvas (Alpha left edge x $AX0 to $AX1; see 22b-mindmap-panned.png)" >> "$OUT/steps.txt"; else echo "FAIL mind map did not pan (Alpha x $AX0 to $AX1)" >> "$OUT/steps.txt"; fi
 if [ -n "$PX0" ] && [ -n "$PX2" ] && [ "$PX2" -ge $((PX0-10)) ] && [ "$PX2" -le $((PX0+10)) ] && [ -n "$AX2" ] && [ "$AX2" -ge $((AX0-10)) ] && [ "$AX2" -le $((AX0+10)) ]; then echo "PASS dragging back restores both nodes (Project x $PX2, Alpha x $AX2)" >> "$OUT/steps.txt"; else echo "FAIL drag back did not restore the nodes (Project $PX0 to $PX2, Alpha $AX0 to $AX2)" >> "$OUT/steps.txt"; fi
+node_w() {  # width in px of the node whose text is exactly $1 (empty if absent)
+  dump
+  python3 - "$1" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+for n in ET.parse('ci-out/ui.xml').iter('node'):
+    if (n.get('text') or '')==sys.argv[1]:
+        b=list(map(int,re.findall(r'\d+',n.get('bounds')))); print(b[2]-b[0]); break
+PY
+}
+W0=$(node_w "Alpha")
+tap_text "Zoom in"
+sleep 1
+tap_text "Zoom in"
+sleep 1
+W1=$(node_w "Alpha")
+shot 22c-mindmap-zoomed-in
+if [ -n "$W0" ] && [ -n "$W1" ] && [ "$W1" -ge $((W0+W0/3)) ]; then echo "PASS mind map zoom in button enlarges nodes (Alpha width $W0 to $W1; see 22c-mindmap-zoomed-in.png)" >> "$OUT/steps.txt"; else echo "FAIL mind map zoom in did not enlarge nodes (Alpha width $W0 to $W1)" >> "$OUT/steps.txt"; fi
+tap_text "Zoom out"
+sleep 1
+tap_text "Zoom out"
+sleep 1
+tap_text "Zoom out"
+sleep 1
+tap_text "Zoom out"
+sleep 1
+W2=$(node_w "Alpha")
+shot 22d-mindmap-zoomed-out
+if [ -n "$W2" ] && [ -n "$W0" ] && [ "$W2" -lt "$W0" ]; then echo "PASS mind map zoom out button shrinks nodes (Alpha width $W0 to $W2; see 22d-mindmap-zoomed-out.png)" >> "$OUT/steps.txt"; else echo "FAIL mind map zoom out did not shrink nodes (Alpha width $W0 to $W2)" >> "$OUT/steps.txt"; fi
+adb shell input swipe 300 700 100 500 400
+sleep 1
+tap_text "Fit whole map"
+sleep 1
+shot 22e-mindmap-fit-whole
+dump
+SCREENW=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1)
+FITOK=1
+for w in Project Alpha Beta "Beta detail"; do
+  python3 - "$w" "$SCREENW" <<'PY' || FITOK=0
+import re,sys,xml.etree.ElementTree as ET
+sw=int(sys.argv[2])
+for n in ET.parse('ci-out/ui.xml').iter('node'):
+    if (n.get('text') or '')==sys.argv[1]:
+        b=list(map(int,re.findall(r'\d+',n.get('bounds'))))
+        sys.exit(0 if b[0]>=0 and b[2]<=sw and b[1]>=0 else 1)
+sys.exit(1)
+PY
+done
+if [ "$FITOK" = 1 ]; then echo "PASS fit whole map shows every node inside the screen (see 22e-mindmap-fit-whole.png)" >> "$OUT/steps.txt"; else echo "FAIL fit whole map left a node off screen (see 22e-mindmap-fit-whole.png)" >> "$OUT/steps.txt"; fi
 tap_text "Beta detail"
 sleep 1
 tap_text "Delete"
