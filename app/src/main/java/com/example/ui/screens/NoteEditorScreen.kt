@@ -143,6 +143,9 @@ fun NoteEditorScreen(
     val uiPrefs = LocalContext.current.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE)
     var typewriterMode by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_mode", false)) }
     var typewriterMachine by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_machine", false)) }
+    // With the keyboard open in typewriter mode, hide the tabs and switches so the paper keeps several lines.
+    val imeOpen = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val compactTyping = imeOpen && typewriterMode && selectedTab == EditorTab.EDIT
 
     val isDark = isSystemInDarkTheme()
     val currentSurfaceColor = NoteColors.getColorForHex(colorHex, isDark)
@@ -266,7 +269,7 @@ fun NoteEditorScreen(
                 )
             )
             // Status sits on its own line so it stays readable next to many toolbar actions on narrow screens.
-            Row(
+            if (!compactTyping || saveStatus == com.example.data.SaveStatus.Failed) Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(start = 20.dp, bottom = 4.dp)
             ) {
@@ -335,6 +338,7 @@ fun NoteEditorScreen(
             }
 
             // Mode Tabs: Edit | Preview | Split
+            if (!compactTyping) {
             TabRow(
                 selectedTabIndex = selectedTab.ordinal,
                 containerColor = currentSurfaceColor,
@@ -413,6 +417,7 @@ fun NoteEditorScreen(
                 }
             }
 
+            }
             // Main Editor Body
             when (selectedTab) {
                 EditorTab.EDIT -> {
