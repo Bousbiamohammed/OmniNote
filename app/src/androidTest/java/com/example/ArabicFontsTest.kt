@@ -69,6 +69,9 @@ class ArabicFontsTest {
     return n.toDouble() / (w * h)
   }
 
+  // Compose captureToImage uses PixelCopy and fails to load on API < 26: pixel comparisons are API 26+ only, everything else runs everywhere.
+  private val pixels = android.os.Build.VERSION.SDK_INT >= 26
+
   private fun body(): Bitmap = rule.onNodeWithTag("note_content_input").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
 
   /** Opens the Text style sheet, picks a font chip, closes the sheet (so the note is measured unobscured). */
@@ -103,17 +106,16 @@ class ArabicFontsTest {
     rule.waitForIdle(); Thread.sleep(1500)
     shot("font-0-default")
     val images = mutableListOf<Bitmap>()
-    images.add(body()); save("fontbody-0-default", images[0])
+    if (pixels) { images.add(body()); save("fontbody-0-default", images[0]) } else Log.i("FontsTest", "pixel capture unavailable below API 26: font pixel comparisons not run")
     val names = listOf("default", "serif", "mono", "cursive", "tajawal", "amiri", "aref_ruqaa", "reem_kufi")
     for (i in 4..7) {
       pickFont(i)
       rule.waitForIdle(); Thread.sleep(900)
       shot("font-$i-${names[i]}")
-      val b = body(); save("fontbody-$i-${names[i]}", b)
-      images.add(b)
+      if (pixels) { val b = body(); save("fontbody-$i-${names[i]}", b); images.add(b) }
     }
     // each Arabic font must look different from default and from each other
-    for (i in 1..4) {
+    if (pixels) for (i in 1..4) {
       val d = diff(images[0], images[i])
       Log.i("FontsTest", "diff default vs ${names[i + 3]} = $d")
       check("${names[i + 3]} renders differently from default", d > 0.004)
@@ -125,7 +127,7 @@ class ArabicFontsTest {
     }
     // last choice stays aref_ruqaa? choose index 6 as final before closing
     pickFont(6)
-    val before = body(); save("fontbody-final-before-close", before)
+    val before = if (pixels) body().also { save("fontbody-final-before-close", it) } else null
     try { Espresso.pressBack() } catch (e: Throwable) { Log.i("FontsTest", "pressBack: $e") }
     rule.waitUntil(8000) { rule.onAllNodesWithText(title, substring = true).fetchSemanticsNodes().isNotEmpty() }
     Thread.sleep(800)
@@ -134,13 +136,15 @@ class ArabicFontsTest {
     rule.waitUntil(8000) { rule.onAllNodesWithTag("note_title_input").fetchSemanticsNodes().isNotEmpty() }
     rule.waitForIdle(); Thread.sleep(1200)
     shot("font-reopened")
-    val after = body(); save("fontbody-final-after-reopen", after)
-    val same = diff(before, after)
-    val vsRuqaa = diff(images[3], after)
-    val vsTajawal = diff(images[1], after)
-    Log.i("FontsTest", "after reopen: vs before-close=$same vs aref_ruqaa=$vsRuqaa vs tajawal=$vsTajawal")
-    check("reopened note keeps the chosen Arabic font (pixels near-identical to before close)", same < 0.002)
-    check("reopened note is not the default or another font", vsTajawal > 0.004)
+    if (pixels && before != null) {
+      val after = body(); save("fontbody-final-after-reopen", after)
+      val same = diff(before, after)
+      val vsRuqaa = diff(images[3], after)
+      val vsTajawal = diff(images[1], after)
+      Log.i("FontsTest", "after reopen: vs before-close=$same vs aref_ruqaa=$vsRuqaa vs tajawal=$vsTajawal")
+      check("reopened note keeps the chosen Arabic font (pixels near-identical to before close)", same < 0.002)
+      check("reopened note is not the default or another font", vsTajawal > 0.004)
+    }
     check("title and body kept after reopen", rule.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty())
     if (failures.isNotEmpty()) fail("Font checks failed: $failures")
   }
