@@ -224,4 +224,117 @@ class TypewriterPixelTest {
         val bmp = snap("task_progress_mixed.png")
         assertTrue("card rendered with content", bmp.width > 0)
     }
+
+    @Test
+    fun machineShowsRibbonChromeKeysAndLetters() {
+        rule.setContent {
+            TypewriterMachineView(
+                charCount = 10,
+                lastChar = 'E',
+                lineCount = 2,
+                column = 5,
+                reduceMotion = true
+            )
+        }
+        rule.waitForIdle()
+        val root = snap("tw_machine_detail.png")
+        val m = cropOf(root, "typewriter_machine")
+        // Ribbon band sits around 25-34% of the 124dp design height.
+        val ribbonY0 = (m.height * 0.25f).toInt()
+        val ribbonY1 = (m.height * 0.34f).toInt()
+        var red = 0
+        var darkBand = 0
+        for (y in ribbonY0 until ribbonY1) {
+            for (x in 0 until m.width step 2) {
+                val px = m.getPixel(x, y)
+                if (close(px, 0xFF8E1F1F.toInt(), 60)) red++
+                if (close(px, 0xFF191214.toInt(), 40)) darkBand++
+            }
+        }
+        assertTrue("red half of the ribbon visible (red=$red)", red > 30)
+        assertTrue("black half of the ribbon visible (dark=$darkBand)", darkBand > 30)
+        // Key rows live below ~40% of the machine height: chrome rings, dark faces, cream letters.
+        var chrome = 0
+        var face = 0
+        var letter = 0
+        for (y in (m.height * 0.4f).toInt() until m.height step 1) {
+            for (x in 0 until m.width step 1) {
+                val px = m.getPixel(x, y)
+                if (close(px, 0xFFB9BEC4.toInt(), 40)) chrome++
+                if (close(px, 0xFF1A1512.toInt(), 30)) face++
+                if (close(px, 0xFFEDE4D3.toInt(), 60)) letter++
+            }
+        }
+        assertTrue("chrome key rings visible (chrome=$chrome)", chrome > 40)
+        assertTrue("dark key faces visible (face=$face)", face > 40)
+        assertTrue("cream key letters visible (letter=$letter)", letter > 10)
+    }
+
+    @Test
+    fun ribbonFeedsWhileTyping() {
+        rule.mainClock.autoAdvance = false
+        val chars = mutableStateOf(0)
+        rule.setContent {
+            TypewriterMachineView(
+                charCount = chars.value,
+                lastChar = 'E',
+                lineCount = 1,
+                column = chars.value,
+                reduceMotion = false
+            )
+        }
+        rule.mainClock.advanceTimeByFrame()
+        val first = snap("tw_ribbon_f0.png")
+        val m0 = cropOf(first, "typewriter_machine")
+        repeat(12) {
+            chars.value += 1
+            rule.mainClock.advanceTimeBy(150)
+            rule.waitForIdle()
+        }
+        val second = snap("tw_ribbon_f1.png")
+        val m1 = cropOf(second, "typewriter_machine")
+        // The ribbon band region must change as the ribbon feeds and the spools turn.
+        val y0 = (m0.height * 0.25f).toInt()
+        val y1 = (m0.height * 0.34f).toInt()
+        var changed = 0
+        for (y in y0 until y1) {
+            for (x in 0 until m0.width step 2) {
+                if (!close(m0.getPixel(x, y), m1.getPixel(x, y), 25)) changed++
+            }
+        }
+        assertTrue("ribbon region changes while typing (changed=$changed)", changed > 5)
+    }
+
+    @Test
+    fun agedPaperHasFiberTexture() {
+        rule.setContent {
+            TypewriterPaperView(
+                title = "",
+                onTitleChange = {},
+                contentValue = TextFieldValue(""),
+                onContentChange = {},
+                machine = false,
+                lamp = false,
+                paperIdx = 5,
+                sound = false,
+                dark = false,
+                onToggleDark = {}
+            )
+        }
+        rule.waitForIdle()
+        val root = snap("tw_paper_aged.png")
+        // Page 0xFFF4E8CE; fibers sit a few steps darker. Count mid-tone pixels in an empty band.
+        val pageR = 0xF4
+        var fibers = 0
+        var pageish = 0
+        for (y in (root.height * 0.4f).toInt() until (root.height * 0.6f).toInt()) {
+            for (x in 0 until root.width) {
+                val px = root.getPixel(x, y)
+                val r = (px shr 16) and 0xFF
+                if (pageR - r in 2..20) fibers++ else if (kotlin.math.abs(pageR - r) <= 2) pageish++
+            }
+        }
+        assertTrue("aged page colour present (pageish=$pageish)", pageish > 5000)
+        assertTrue("fiber texture pixels present (fibers=$fibers)", fibers > 50)
+    }
 }
