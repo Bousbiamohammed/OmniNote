@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -1012,7 +1013,36 @@ internal fun TypewriterPaperView(
     val lineHeightPx = with(LocalDensity.current) { lineHeightDp.toPx() }
 
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageColor)) {
-        val machineHeight = (maxHeight * 0.30f).coerceIn(44.dp, 124.dp)
+        // Machine share grounded in JR's reference clip: its keys/ribbon occupy ~45% of the visible
+        // screen there. With the system keyboard open (adjustResize shrinks maxHeight) that lands near
+        // 40% of the remaining app area; when the keyboard is closed the cap keeps more paper visible.
+        val machineHeight = (maxHeight * 0.42f).coerceIn(120.dp, 210.dp)
+        if (paper.texture) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                // Deterministic fiber texture so the aged sheet does not shimmer between frames.
+                val rng = kotlin.random.Random(42)
+                val fiber = Color(0xFF8B6B3A)
+                repeat(110) {
+                    val x = rng.nextFloat() * size.width
+                    val y = rng.nextFloat() * size.height
+                    val len = 6f + rng.nextFloat() * 16f
+                    val a = rng.nextFloat() * 6.2832f
+                    drawLine(
+                        fiber.copy(alpha = 0.05f),
+                        Offset(x, y),
+                        Offset(x + len * Math.cos(a.toDouble()).toFloat(), y + len * Math.sin(a.toDouble()).toFloat()),
+                        strokeWidth = 1f
+                    )
+                }
+                repeat(45) {
+                    drawCircle(
+                        fiber.copy(alpha = 0.045f),
+                        1f + rng.nextFloat() * 2.2f,
+                        Offset(rng.nextFloat() * size.width, rng.nextFloat() * size.height)
+                    )
+                }
+            }
+        }
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
@@ -1145,14 +1175,15 @@ internal fun TypewriterPaperView(
 }
 
 /** Paper colours for the typewriter page. The last entry of the dark set is used by the Dark switch. */
-private data class TwPaper(val name: String, val page: Color, val ink: Color, val bar: Color, val pill: Color)
+private data class TwPaper(val name: String, val page: Color, val ink: Color, val bar: Color, val pill: Color, val texture: Boolean = false)
 
 private val TW_PAPERS = listOf(
     TwPaper("Pink", Color(0xFFF2D9E6), Color(0xFF3A2A3F), Color(0xFF2B2230), Color(0xFFF7EAF1)),
     TwPaper("Cream", Color(0xFFF6EBD0), Color(0xFF3B3020), Color(0xFF2F2619), Color(0xFFFBF3E0)),
     TwPaper("Mint", Color(0xFFD9EFE0), Color(0xFF1F3A2C), Color(0xFF1B2F25), Color(0xFFEAF8EE)),
     TwPaper("Sky", Color(0xFFD8E8F7), Color(0xFF1F3350), Color(0xFF1A2940), Color(0xFFEAF3FC)),
-    TwPaper("Lavender", Color(0xFFE3D8F3), Color(0xFF30224A), Color(0xFF261C3A), Color(0xFFF1EAFB))
+    TwPaper("Lavender", Color(0xFFE3D8F3), Color(0xFF30224A), Color(0xFF261C3A), Color(0xFFF1EAFB)),
+    TwPaper("Aged", Color(0xFFF4E8CE), Color(0xFF3B3020), Color(0xFF2F2619), Color(0xFFFAF1DC), texture = true)
 )
 private val TW_DARK = TwPaper("Night", Color(0xFF211A2E), Color(0xFFE6DDF2), Color(0xFF0C0813), Color(0xFF8E7BB0))
 
