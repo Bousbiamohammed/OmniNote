@@ -312,8 +312,55 @@ assert_fg "reopened drawing"
 dump
 if grep -q 'Draw or write here' "$OUT/ui.xml"; then echo "FAIL reopened drawing is empty" >> "$OUT/steps.txt"; else echo "PASS reopened drawing still has its strokes" >> "$OUT/steps.txt"; fi
 shot 19b-drawing-reopened
+# Drawing: edit (one more stroke), undo, delete, each checked against the saved database
+stroke_count() {  # strokes in canvas row id=$2 from the pulled database copy $1
+  python3 - "$OUT/canvas-$1-omninote_canvas" "$2" <<'PY'
+import sqlite3,sys
+c=sqlite3.connect(sys.argv[1])
+r=c.execute("select content from canvas_docs where id=?",(int(sys.argv[2]),)).fetchone()
+print(-1 if r is None else r[0].count('"p":['))
+PY
+}
+tap_exact() {  # tap a node whose text is exactly $1
+  dump
+  python3 - "$1" <<'PY' > "$OUT/tap.txt"
+import re,sys,xml.etree.ElementTree as ET
+for n in ET.parse('ci-out/ui.xml').iter('node'):
+    if (n.get('text') or '')==sys.argv[1]:
+        x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds'))); print((x1+x2)//2,(y1+y2)//2); break
+PY
+  EX=""; read -r EX EY < "$OUT/tap.txt" || true
+  if [ -n "${EX:-}" ]; then adb shell input tap "$EX" "$EY"; else echo "FAIL button '$1' not found" >> "$OUT/steps.txt"; fi
+}
+pull_canvas draw-0; S0=$(stroke_count draw-0 1)
+adb shell input swipe 60 330 260 330 400
+sleep 2
 tap_text "Back"
 sleep 2
+pull_canvas draw-1; S1=$(stroke_count draw-1 1)
+if [ "$S1" -eq $((S0+1)) ]; then echo "PASS drawing edit saved (strokes $S0 to $S1)" >> "$OUT/steps.txt"; else echo "FAIL drawing edit not saved (strokes $S0 to $S1)" >> "$OUT/steps.txt"; fi
+tap_card "drawing"
+sleep 3
+tap_exact "Undo"
+sleep 2
+tap_text "Back"
+sleep 2
+pull_canvas draw-2; S2=$(stroke_count draw-2 1)
+if [ "$S2" -eq "$S0" ]; then echo "PASS drawing undo removed the new stroke and saved (strokes $S1 to $S2)" >> "$OUT/steps.txt"; else echo "FAIL drawing undo not saved (strokes $S1 to $S2, expected $S0)" >> "$OUT/steps.txt"; fi
+tap_card "drawing"
+sleep 3
+assert_fg "drawing before delete"
+tap_text "More actions"
+sleep 1
+tap_text "Delete drawing"
+sleep 1
+shot 19c-delete-confirm
+tap_exact "Delete"
+sleep 3
+assert_home "after deleting the drawing"
+pull_canvas draw-3; S3=$(stroke_count draw-3 1)
+if [ "$S3" -eq -1 ]; then echo "PASS deleted drawing is gone from the database" >> "$OUT/steps.txt"; else echo "FAIL deleted drawing still in the database" >> "$OUT/steps.txt"; fi
+shot 19d-home-after-delete
 
 tap_text "Create"
 sleep 1
