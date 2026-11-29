@@ -3,6 +3,8 @@ package com.example.ui.screens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.text.BasicTextField
@@ -1176,7 +1178,7 @@ private fun TypewriterLamp(reduceMotion: Boolean) {
     androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize().testTag("typewriter_lamp")) {
         val w = size.width
         val cx = w * 0.8f
-        androidx.compose.ui.graphics.drawscope.rotate(degrees = angle, pivot = Offset(cx, 0f)) {
+        rotate(degrees = angle, pivot = Offset(cx, 0f)) {
             val shadeY = 22.dp.toPx()
             drawLine(Color(0xFF2B2230), Offset(cx, 0f), Offset(cx, 12.dp.toPx()), 2.dp.toPx())
             val cone = androidx.compose.ui.graphics.Path().apply {
