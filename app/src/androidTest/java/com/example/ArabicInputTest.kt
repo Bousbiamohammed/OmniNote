@@ -73,6 +73,11 @@ class ArabicInputTest {
     try { waitFor(8000) { rule.onAllNodesWithText(title, substring = true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { Log.i("ArabicTest", "no title on screen after back: $e") }
     Thread.sleep(800)
     shot("arabic-3-home-card")
+    val untitled = rule.onAllNodesWithText("Untitled", substring = true).fetchSemanticsNodes().size
+    val titleCards = rule.onAllNodesWithText(title, substring = true).fetchSemanticsNodes().size
+    Log.i("ArabicTest", "home after recreate+back: untitled=$untitled titleCards=$titleCards")
+    check("no extra Untitled note after recreate", untitled == 0)
+    check("exactly one Arabic note card", titleCards == 1)
     if (rule.onAllNodesWithText(title, substring = true).fetchSemanticsNodes().isNotEmpty()) {
       rule.onAllNodesWithText(title, substring = true)[0].performClick()
       try { waitFor(8000) { rule.onAllNodesWithTag("note_title_input").fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { }
