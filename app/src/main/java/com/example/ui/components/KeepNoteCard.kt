@@ -76,7 +76,7 @@ fun KeepNoteCard(
 
     // Parse checklist preview if present
     val checklistItems = remember(note.content) {
-        val lines = com.example.ui.components.NoteStyle.strip(note.content).lines()
+        val lines = note.content.lines() // full content: indexes must match toggleChecklistLine
         val regex = Regex("""^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$""")
         lines.mapNotNull { line ->
             regex.find(line)?.let { match ->
