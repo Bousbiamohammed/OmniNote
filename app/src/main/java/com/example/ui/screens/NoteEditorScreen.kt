@@ -437,14 +437,26 @@ fun NoteEditorScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = if (twOptionsOpen) tr("Hide") else tr("Show"),
+                            text = tr("Show"),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
                 if (typewriterMode && twOptionsOpen && !twLandscape) {
-                    Column(modifier = Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.34f).dp).verticalScroll(rememberScrollState())) {
+                    androidx.compose.material3.ModalBottomSheet(
+                        onDismissRequest = { twOptionsOpen = false },
+                        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(tr("Typewriter options (machine, sound, paper, lamp)"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = { twOptionsOpen = false }, modifier = Modifier.testTag("typewriter_options_done")) { Text(tr("Done")) }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -540,6 +552,7 @@ fun NoteEditorScreen(
                             },
                             modifier = Modifier.testTag("typewriter_lamp_toggle")
                         )
+                    }
                     }
                     }
                 }
@@ -1092,23 +1105,18 @@ private fun TypewriterPaperView(
                         .height(14.dp)
                         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pageColor, pageColor.copy(alpha = 0f))))
                 )
-                // Fixed guide bar at the typing line. It never scrolls.
-                Box(
+                // Guide marks at the typing line. They sit in the page margins (the text column has 22dp side padding),
+                // so they never cover a letter, and they do not scroll. No handle is drawn over the text.
+                Row(
                     modifier = Modifier
-                        .padding(top = barY + 3.dp)
+                        .padding(top = barY - lineHeightDp / 2 - 1.5.dp, start = 3.dp, end = 3.dp)
                         .fillMaxWidth()
-                        .height(7.dp)
-                        .background(barColor, RoundedCornerShape(4.dp))
-                        .testTag("typewriter_guide_bar")
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = barY + 3.dp, end = 28.dp)
-                        .background(barColor, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 2.dp)
+                        .height(3.dp)
+                        .testTag("typewriter_guide_bar"),
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(text = "...", style = TextStyle(fontSize = 11.sp, color = pillColor))
+                    Box(modifier = Modifier.width(14.dp).height(3.dp).background(barColor, RoundedCornerShape(2.dp)))
+                    Box(modifier = Modifier.width(14.dp).height(3.dp).background(barColor, RoundedCornerShape(2.dp)))
                 }
             }
             if (machine) {
