@@ -10,6 +10,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -206,6 +208,54 @@ fun NoteStyleBar(style: NoteStyle, onChange: (NoteStyle) -> Unit, modifier: Modi
         ) {
             NoteStyle.FONTS.forEachIndexed { i, (name, f) ->
                 StyleChip(name, style.font == i, "style_font_$i", f) { onChange(style.copy(font = i)) }
+            }
+        }
+    }
+}
+
+/**
+ * Compact entry for the writing style. One row in the editor opens the full size, colour, background and font
+ * controls in a bottom sheet, so the style chips never sit half cut off at the top of a scrolled page when the
+ * keyboard is open. The sheet content is the unchanged NoteStyleBar (same test tags, same stored style).
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun NoteStyleEntry(style: NoteStyle, onChange: (NoteStyle) -> Unit, modifier: Modifier = Modifier) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    Row(
+        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        androidx.compose.material3.OutlinedButton(
+            onClick = { open = true },
+            modifier = Modifier.testTag("style_open").semantics { contentDescription = tr("Text style") }
+        ) { Text(tr("Text style")) }
+        // Live sample in the note's own size, colour and font. No words, so it cannot be mistaken for a choice label.
+        Text(
+            text = "Aa",
+            fontSize = style.fontSizeSp.sp.coerceAtMost(28.sp),
+            fontFamily = style.fontFamily,
+            color = style.textColor ?: MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag("style_sample")
+        )
+    }
+    if (open) {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { open = false },
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Text style"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = { open = false }, modifier = Modifier.testTag("style_done")) { Text(tr("Done")) }
+                }
+                NoteStyleBar(style = style, onChange = onChange)
             }
         }
     }
