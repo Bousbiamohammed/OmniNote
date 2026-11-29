@@ -24,6 +24,7 @@ jobs:
         run: |
           echo "BASE_HEAD=$(git rev-parse HEAD)"; sha256sum .github/workflows/import-sync-trash-v4.patch
           git apply --index .github/workflows/import-sync-trash-v4.patch && git status --short | head -40
+          sed -i 's/failFast = true/failFast = false/' app/build.gradle.kts  # CI harness only: see every failing test, not just the first class
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -70,6 +71,9 @@ jobs:
               a=[int(r.get(k,0)) for k in ('tests','failures','errors','skipped')]
               print(p.split('/')[-1],'tests=%d failures=%d errors=%d skipped=%d passed=%d'%(a[0],a[1],a[2],a[3],a[0]-a[1]-a[2]-a[3]))
               t+=a[0];f+=a[1];e+=a[2];sk+=a[3]
+              for tc in r.iter('testcase'):
+                  for fl in list(tc.findall('failure'))+list(tc.findall('error')):
+                      print('  FAILURE in',tc.get('classname'),tc.get('name'));print('\n'.join((fl.text or fl.get('message') or '').splitlines()[:40]))
           print('TOTAL tests=%d failed=%d errors=%d skipped=%d passed=%d'%(t,f,e,sk,t-f-e-sk))
           PY
       - name: Upload test reports
