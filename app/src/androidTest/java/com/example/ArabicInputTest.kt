@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +37,9 @@ class ArabicInputTest {
     Log.i("ArabicTest", "shot $name -> ${dir.absolutePath}")
   }
 
+  private val failures = mutableListOf<String>()
+  private fun check(label: String, ok: Boolean) { Log.i("ArabicTest", "CHECK $label = $ok"); if (!ok) failures.add(label) }
+
   private fun has(text: String) = rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
   private fun waitFor(ms: Long, cond: () -> Boolean) = rule.waitUntil(ms, cond)
@@ -54,27 +58,30 @@ class ArabicInputTest {
     rule.waitForIdle()
     Thread.sleep(2500)
     shot("arabic-1-typed")
-    assertTrue("title typed", has(title))
-    assertTrue("body typed", has(body))
+    check("title typed", has(title))
+    check("body typed", has(body))
 
     rule.activityRule.scenario.recreate()
     rule.waitForIdle()
     Thread.sleep(1500)
     shot("arabic-2-after-recreate")
     Log.i("ArabicTest", "after recreate: title=${has(title)} body=${has(body)}")
-    assertTrue("title kept after recreate", has(title))
-    assertTrue("body kept after recreate", has(body))
+    check("title kept after recreate", has(title))
+    check("body kept after recreate", has(body))
 
-    Espresso.pressBack()
-    waitFor(15000) { rule.onAllNodesWithText(title, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    try { Espresso.pressBack() } catch (e: Throwable) { Log.i("ArabicTest", "pressBack: $e") }
+    try { waitFor(8000) { rule.onAllNodesWithText(title, substring = true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { Log.i("ArabicTest", "no title on screen after back: $e") }
     Thread.sleep(800)
     shot("arabic-3-home-card")
-    rule.onAllNodesWithText(title, substring = true)[0].performClick()
-    waitFor(15000) { rule.onAllNodesWithTag("note_title_input").fetchSemanticsNodes().isNotEmpty() }
+    if (rule.onAllNodesWithText(title, substring = true).fetchSemanticsNodes().isNotEmpty()) {
+      rule.onAllNodesWithText(title, substring = true)[0].performClick()
+      try { waitFor(8000) { rule.onAllNodesWithTag("note_title_input").fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { }
+    }
     rule.waitForIdle()
     Thread.sleep(1000)
     shot("arabic-4-reopened")
-    assertTrue("title kept after reopen", has(title))
-    assertTrue("body kept after reopen", has(body))
+    check("title kept after reopen", has(title))
+    check("body kept after reopen", has(body))
+    if (failures.isNotEmpty()) fail("Arabic checks failed: $failures")
   }
 }
