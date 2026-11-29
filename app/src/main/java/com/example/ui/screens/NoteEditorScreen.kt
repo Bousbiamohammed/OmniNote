@@ -747,7 +747,7 @@ private fun EditContentView(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
                 },
-                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, textDirection = androidx.compose.ui.text.style.TextDirection.Content, textAlign = androidx.compose.ui.text.style.TextAlign.Start),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
@@ -808,6 +808,7 @@ private fun EditContentView(
             textStyle = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = noteStyle.fontFamily ?: FontFamily.Monospace,
                 lineHeight = (noteStyle.fontSizeSp * 1.5f).sp,
+                textDirection = androidx.compose.ui.text.style.TextDirection.Content,
                 fontSize = noteStyle.fontSizeSp.sp,
                 color = noteStyle.textColor ?: MaterialTheme.colorScheme.onSurface
             ),
