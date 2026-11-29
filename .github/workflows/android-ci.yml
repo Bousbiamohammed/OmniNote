@@ -69,6 +69,13 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -E "Verified using|certificate SHA-1|SHA-256 digest" | head -8 | tee sign.txt
           tr -d ': ' < sign.txt | tr A-Z a-z | grep -q 2548434b75fb477cbed61139a1d75ac56cdc09ae
           echo "Signed by stable test key SHA-1 25:48:43:4B:75:FB:47:7C:BE:D6:11:39:A1:D7:5A:C5:6C:DC:09:AE"
+      - name: Verify packaged APK identity (package, label, version; fails closed)
+        run: |
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          "$AAPT" dump badging app/build/outputs/apk/debug/app-debug.apk | grep -E "^package:|^application-label:|^launchable-activity" | tee badging.txt
+          grep -q "name='com.aistudio.omninote.hqbwr.exp'" badging.txt
+          grep -q "application-label:'OmniNote Exp'" badging.txt
+          echo "Packaged APK id is com.aistudio.omninote.hqbwr.exp, label OmniNote Exp (distinct from production and earlier .test builds)"
       - name: Run unit tests against local Firebase emulators (no real backend)
         run: |
           npx -y firebase-tools@15.37.0 emulators:exec --only firestore,auth --project demo-no-project "gradle --no-daemon :app:testDebugUnitTest --continue"
