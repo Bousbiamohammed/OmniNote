@@ -53,12 +53,15 @@ data class NoteStyle(val size: Int = 1, val color: Int = 0, val font: Int = 0, v
     val isDefault: Boolean get() = size == 1 && color == 0 && font == 0 && bg == 0 && tw == 0
     val background: NoteBg? get() = if (bg <= 0) null else BACKGROUNDS[bg.coerceIn(0, BACKGROUNDS.lastIndex)]
     val fontSizeSp: Float get() = SIZES[size.coerceIn(0, SIZES.lastIndex)].second
+    /** The title always reads bigger than the body, and grows with the chosen text size. */
+    val titleSizeSp: Float get() = (fontSizeSp * 1.7f).coerceAtLeast(24f)
     val fontFamily: FontFamily? get() = if (font in 0..FONTS.lastIndex) FONTS[font].second else null // unknown index (e.g. from a newer app): default font, never another choice
     /** Chosen colour, else a readable ink for the chosen page background, else null (theme colour). */
     val textColor: Color? get() = if (color > 0) COLORS[color.coerceIn(0, COLORS.lastIndex)].second else background?.ink
 
     companion object {
-        val SIZES = listOf("Small" to 13f, "Normal" to 15f, "Large" to 19f, "Huge" to 25f)
+        // Indexes are stored inside notes: only append, never reorder or remove.
+        val SIZES = listOf("Small" to 13f, "Normal" to 15f, "Large" to 19f, "Huge" to 25f, "Giant" to 32f)
         val FONTS: List<Pair<String, FontFamily?>> = listOf(
             "Default" to null,
             "Serif" to FontFamily.Serif,
@@ -69,7 +72,10 @@ data class NoteStyle(val size: Int = 1, val color: Int = 0, val font: Int = 0, v
             "تجوال" to FontFamily(Font(R.font.tajawal_regular)),
             "أميري" to FontFamily(Font(R.font.amiri_regular)),
             "رقعة" to FontFamily(Font(R.font.aref_ruqaa_regular)),
-            "كوفي" to FontFamily(Font(R.font.reem_kufi))
+            "كوفي" to FontFamily(Font(R.font.reem_kufi)),
+            // Indexes 8..9 are stored inside notes: never reorder or remove.
+            "Typewriter" to FontFamily(Font(R.font.special_elite_regular)),
+            "شهرزاد" to FontFamily(Font(R.font.scheherazade_new_regular))
         )
         val COLORS = listOf(
             "Auto" to Color.Unspecified,
@@ -79,7 +85,11 @@ data class NoteStyle(val size: Int = 1, val color: Int = 0, val font: Int = 0, v
             "Blue" to Color(0xFF1E88E5),
             "Purple" to Color(0xFF8E24AA),
             "Pink" to Color(0xFFD81B60),
-            "Brown" to Color(0xFF795548)
+            "Brown" to Color(0xFF795548),
+            // Appended later; indexes are stored inside notes: only append, never reorder.
+            "Teal" to Color(0xFF00897B),
+            "Indigo" to Color(0xFF3949AB),
+            "Slate" to Color(0xFF546E7A)
         )
         val BACKGROUNDS = listOf(
             NoteBg("None", Color.Transparent, 0, Color.Unspecified),
@@ -92,7 +102,10 @@ data class NoteStyle(val size: Int = 1, val color: Int = 0, val font: Int = 0, v
             NoteBg("Grid paper", Color(0xFFF4FAFF), 2, Color(0xFF222222)),
             NoteBg("Dotted paper", Color(0xFFFFF8F0), 3, Color(0xFF222222)),
             NoteBg("Night", Color(0xFF161B2E), 0, Color(0xFFE8ECF8)),
-            NoteBg("Night grid", Color(0xFF14202B), 2, Color(0xFFE6F2F8))
+            NoteBg("Night grid", Color(0xFF14202B), 2, Color(0xFFE6F2F8)),
+            // Appended later; indexes are stored inside notes: only append, never reorder.
+            NoteBg("Pink paper", Color(0xFFF2D9E6), 0, Color(0xFF3A2A3F)),
+            NoteBg("Parchment", Color(0xFFF1E3C2), 0, Color(0xFF3A2E1A))
         )
         private val MARK = Regex("""^<!--omni-style:(\d+),(\d+),(\d+)(?:,(\d+))?(?:,(\d+))?-->\n?""")
 
