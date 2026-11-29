@@ -148,6 +148,12 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
         viewModel.navigateBack()
     }
 
+    val seedSettled by viewModel.seedSettled.collectAsStateWithLifecycle()
+    if (!seedSettled) {
+        Box(modifier = androidx.compose.ui.Modifier.fillMaxSize())
+        return
+    }
+
     Crossfade(targetState = currentScreen, label = "ScreenTransition") { screen ->
         when (screen) {
             is Screen.Home, is Screen.Archive, is Screen.Trash -> {
