@@ -38,7 +38,10 @@ import com.google.firebase.auth.FirebaseUser
 @Composable
 fun ImportTrashSection(currentUser: FirebaseUser?) {
     val context = LocalContext.current
-    val activity = context as? androidx.activity.ComponentActivity ?: return
+    // Unwrap themed contexts (dialogs can wrap the activity) before giving up.
+    var base: android.content.Context = context
+    while (base is android.content.ContextWrapper && base !is androidx.activity.ComponentActivity) base = base.baseContext
+    val activity = base as? androidx.activity.ComponentActivity ?: return
     val vm = ViewModelProvider(activity)[NotesViewModel::class.java]
     val autoDelete by vm.trashAutoDelete.collectAsState()
     val consentNeeded by vm.syncConsentNeeded.collectAsState()
