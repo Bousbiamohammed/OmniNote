@@ -1109,7 +1109,7 @@ private fun TypewriterPaperView(
                 // so they never cover a letter, and they do not scroll. No handle is drawn over the text.
                 Row(
                     modifier = Modifier
-                        .padding(top = barY - lineHeightDp / 2 - 1.5.dp, start = 3.dp, end = 3.dp)
+                        .padding(top = (barY - lineHeightDp / 2 - 1.5.dp).coerceAtLeast(0.dp), start = 3.dp, end = 3.dp)
                         .fillMaxWidth()
                         .height(3.dp)
                         .testTag("typewriter_guide_bar"),
