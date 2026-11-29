@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.tr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -42,11 +43,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppLang.init(this)
         setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides (if (AppLang.isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr)
+            ) {
             MyApplicationTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     LaunchAnimation { OmniNoteApp() }
                 }
+            }
             }
         }
     }
@@ -371,7 +377,7 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                     },
                     onImportAllChecklists = {
                         viewModel.importAllNoteChecklists { count ->
-                            android.widget.Toast.makeText(context, "Imported $count task(s) from notes", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, tr("Imported $count task(s) from notes"), android.widget.Toast.LENGTH_SHORT).show()
                         }
                     },
                     onOpenNote = { noteId ->
