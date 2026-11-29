@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -24,6 +25,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import com.example.ui.components.noteBackground
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +46,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -131,7 +137,6 @@ fun NoteEditorScreen(
     var id by remember { mutableStateOf(initialNote?.id ?: 0L) }
     var title by remember { mutableStateOf(initialNote?.title ?: "") }
     val initialSplit = remember { com.example.ui.components.NoteStyle.split(initialNote?.content ?: "") }
-    var noteStyle by remember { mutableStateOf(initialSplit.first) }
     var contentValue by remember {
         mutableStateOf(TextFieldValue(initialSplit.second))
     }
@@ -147,9 +152,19 @@ fun NoteEditorScreen(
     var showWikiLinkDialog by remember { mutableStateOf(false) }
     var showBacklinks by remember { mutableStateOf(false) }
     val uiPrefs = LocalContext.current.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE)
-    var typewriterMode by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_mode", false)) }
+    // Typewriter is a per-note choice: set only when the note was made with Create > Typewriter, or toggled on in this note.
+    val startTypewriter = remember {
+        val fresh = (initialNote?.id ?: 0L) == 0L && (initialNote?.content ?: "").isBlank()
+        val flag = uiPrefs.getBoolean("typewriter_new_note", false)
+        if (flag) uiPrefs.edit().remove("typewriter_new_note").apply()
+        fresh && flag
+    }
+    var noteStyle by remember { mutableStateOf(if (startTypewriter && initialSplit.first.tw == 0) initialSplit.first.copy(tw = 1) else initialSplit.first) }
+    var typewriterMode by rememberSaveable { mutableStateOf(initialSplit.first.tw > 0 || startTypewriter) }
     var typewriterMachine by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_machine", false)) }
     var typewriterDark by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_dark", false)) }
+    var typewriterPaper by rememberSaveable { mutableStateOf(uiPrefs.getInt("typewriter_paper", 0)) }
+    var typewriterSound by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_sound", true)) }
     // With the keyboard open in typewriter mode, hide the tabs and switches so the paper keeps several lines.
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val compactTyping = imeOpen && typewriterMode && selectedTab == EditorTab.EDIT
@@ -177,7 +192,7 @@ fun NoteEditorScreen(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .background(if (typewriterMode && selectedTab == EditorTab.EDIT) (if (typewriterDark) Color(0xFF211A2E) else Color(0xFFF2D9E6)) else Color.Transparent)
+            .background(if (typewriterMode && selectedTab == EditorTab.EDIT) twPaperFor(typewriterDark, typewriterPaper).page else Color.Transparent)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -395,7 +410,8 @@ fun NoteEditorScreen(
                         checked = typewriterMode,
                         onCheckedChange = {
                             typewriterMode = it
-                            uiPrefs.edit().putBoolean("typewriter_mode", it).apply()
+                            noteStyle = noteStyle.copy(tw = if (it) 1 else 0)
+                            persistCurrentState()
                         },
                         modifier = Modifier.testTag("typewriter_toggle")
                     )
@@ -422,6 +438,77 @@ fun NoteEditorScreen(
                             modifier = Modifier.testTag("typewriter_machine_toggle")
                         )
                     }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Typing sound",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Switch(
+                            checked = typewriterSound,
+                            onCheckedChange = {
+                                typewriterSound = it
+                                uiPrefs.edit().putBoolean("typewriter_sound", it).apply()
+                            },
+                            modifier = Modifier.testTag("typewriter_sound_toggle")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Paper",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TW_PAPERS.forEachIndexed { i, p ->
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(p.page)
+                                    .border(if (!typewriterDark && typewriterPaper == i) 3.dp else 1.dp, if (!typewriterDark && typewriterPaper == i) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+                                    .clickable {
+                                        typewriterPaper = i
+                                        typewriterDark = false
+                                        uiPrefs.edit().putInt("typewriter_paper", i).putBoolean("typewriter_dark", false).apply()
+                                    }
+                                    .semantics { contentDescription = "Paper ${p.name}" }
+                                    .testTag("typewriter_paper_$i")
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Swinging lamp",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Switch(
+                            checked = noteStyle.tw == 2,
+                            onCheckedChange = {
+                                noteStyle = noteStyle.copy(tw = if (it) 2 else 1)
+                                persistCurrentState()
+                            },
+                            modifier = Modifier.testTag("typewriter_lamp_toggle")
+                        )
+                    }
                 }
             }
 
@@ -436,6 +523,9 @@ fun NoteEditorScreen(
                             contentValue = contentValue,
                             onContentChange = { contentValue = it; persistCurrentState() },
                             machine = typewriterMachine,
+                            lamp = noteStyle.tw == 2,
+                            paperIdx = typewriterPaper,
+                            sound = typewriterSound,
                     dark = typewriterDark,
                     onToggleDark = {
                         typewriterDark = !typewriterDark
@@ -690,7 +780,14 @@ private fun EditContentView(
 
         com.example.ui.components.NoteStyleBar(style = noteStyle, onChange = onStyleChange)
         Spacer(modifier = Modifier.height(6.dp))
-        // Raw Markdown text editor
+        // Raw Markdown text editor, on the chosen page background
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 320.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .noteBackground(noteStyle.background)
+        ) {
         TextField(
             value = contentValue,
             onValueChange = onContentChange,
@@ -716,9 +813,10 @@ private fun EditContentView(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false)
+                .fillMaxWidth()
                 .testTag("note_content_input")
         )
+        }
 
         if (showBacklinks) {
             Spacer(modifier = Modifier.height(24.dp))
@@ -820,13 +918,25 @@ private fun TypewriterPaperView(
     contentValue: TextFieldValue,
     onContentChange: (TextFieldValue) -> Unit,
     machine: Boolean = false,
+    lamp: Boolean = false,
+    paperIdx: Int = 0,
+    sound: Boolean = false,
     dark: Boolean = false,
     onToggleDark: () -> Unit = {}
 ) {
-    val pageColor = if (dark) Color(0xFF211A2E) else Color(0xFFF2D9E6)
-    val ink = if (dark) Color(0xFFE6DDF2) else Color(0xFF3A2A3F)
-    val barColor = if (dark) Color(0xFF0C0813) else Color(0xFF2B2230)
-    val pillColor = if (dark) Color(0xFF8E7BB0) else Color(0xFFF7EAF1)
+    val paper = twPaperFor(dark, paperIdx)
+    val pageColor = paper.page
+    val ink = paper.ink
+    val barColor = paper.bar
+    val pillColor = paper.pill
+    val sounds = remember { TypeSounds() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { sounds.release() } }
+    val onTyped: (TextFieldValue) -> Unit = { nv ->
+        if (sound && nv.text.length > contentValue.text.length) {
+            if (nv.text.getOrNull(nv.selection.start - 1) == '\n') sounds.ding() else sounds.click()
+        }
+        onContentChange(nv)
+    }
     val text = contentValue.text
     val cursor = contentValue.selection.start.coerceIn(0, text.length)
     val lineCount = text.count { it == '\n' }
@@ -925,7 +1035,7 @@ private fun TypewriterPaperView(
                     Spacer(modifier = Modifier.height(topPad))
                     BasicTextField(
                         value = contentValue,
-                        onValueChange = onContentChange,
+                        onValueChange = onTyped,
                         onTextLayout = { layoutResult = it },
                         textStyle = TextStyle(
                             fontFamily = FontFamily.Monospace,
@@ -970,6 +1080,128 @@ private fun TypewriterPaperView(
                     height = machineHeight
                 )
             }
+        }
+        if (lamp) TypewriterLamp(reduceMotion = reduceMotion)
+    }
+}
+
+/** Paper colours for the typewriter page. The last entry of the dark set is used by the Dark switch. */
+private data class TwPaper(val name: String, val page: Color, val ink: Color, val bar: Color, val pill: Color)
+
+private val TW_PAPERS = listOf(
+    TwPaper("Pink", Color(0xFFF2D9E6), Color(0xFF3A2A3F), Color(0xFF2B2230), Color(0xFFF7EAF1)),
+    TwPaper("Cream", Color(0xFFF6EBD0), Color(0xFF3B3020), Color(0xFF2F2619), Color(0xFFFBF3E0)),
+    TwPaper("Mint", Color(0xFFD9EFE0), Color(0xFF1F3A2C), Color(0xFF1B2F25), Color(0xFFEAF8EE)),
+    TwPaper("Sky", Color(0xFFD8E8F7), Color(0xFF1F3350), Color(0xFF1A2940), Color(0xFFEAF3FC)),
+    TwPaper("Lavender", Color(0xFFE3D8F3), Color(0xFF30224A), Color(0xFF261C3A), Color(0xFFF1EAFB))
+)
+private val TW_DARK = TwPaper("Night", Color(0xFF211A2E), Color(0xFFE6DDF2), Color(0xFF0C0813), Color(0xFF8E7BB0))
+
+private fun twPaperFor(dark: Boolean, idx: Int): TwPaper = if (dark) TW_DARK else TW_PAPERS[idx.coerceIn(0, TW_PAPERS.lastIndex)]
+
+/** Typing sounds made in code (no audio files): a short key click and a bell for a new line. Silent if audio is unavailable. */
+private class TypeSounds {
+    private val click = build(clickPcm())
+    private val ding = build(dingPcm())
+    private fun clickPcm(): ShortArray {
+        val rate = 22050
+        val n = rate * 35 / 1000
+        val rnd = java.util.Random(7)
+        return ShortArray(n) { i ->
+            val t = i / rate.toFloat()
+            val noise = (rnd.nextFloat() * 2f - 1f) * Math.exp((-t / 0.004f).toDouble()).toFloat()
+            val thump = Math.sin(2.0 * Math.PI * 160.0 * t).toFloat() * Math.exp((-t / 0.012f).toDouble()).toFloat()
+            ((noise * 0.6f + thump * 0.5f) * 20000f).toInt().coerceIn(-32000, 32000).toShort()
+        }
+    }
+    private fun dingPcm(): ShortArray {
+        val rate = 22050
+        val n = rate * 600 / 1000
+        return ShortArray(n) { i ->
+            val t = i / rate.toFloat()
+            val env = Math.exp((-t / 0.18f).toDouble()).toFloat()
+            val v = (Math.sin(2.0 * Math.PI * 2350.0 * t) + 0.4 * Math.sin(2.0 * Math.PI * 4700.0 * t)).toFloat() * env
+            (v * 9000f).toInt().coerceIn(-32000, 32000).toShort()
+        }
+    }
+    private fun build(pcm: ShortArray): android.media.AudioTrack? = try {
+        android.media.AudioTrack.Builder()
+            .setAudioAttributes(
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .setAudioFormat(
+                android.media.AudioFormat.Builder()
+                    .setSampleRate(22050)
+                    .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                    .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setBufferSizeInBytes(pcm.size * 2)
+            .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+            .build().also { it.write(pcm, 0, pcm.size) }
+    } catch (e: Throwable) { null }
+    private fun play(t: android.media.AudioTrack?) {
+        try { t?.let { it.stop(); it.reloadStaticData(); it.play() } } catch (e: Throwable) { }
+    }
+    fun click() = play(click)
+    fun ding() = play(ding)
+    fun release() { try { click?.release(); ding?.release() } catch (e: Throwable) { } }
+}
+
+/** A lamp hanging from the top that swings gently and flickers; the warm light cone follows it. Still when animations are off. */
+@Composable
+private fun TypewriterLamp(reduceMotion: Boolean) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "lamp")
+    val sway = t.animateFloat(
+        initialValue = -1f, targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            tween(3200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "sway"
+    )
+    val flick = t.animateFloat(
+        initialValue = 0.9f, targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            tween(2600, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "flick"
+    )
+    val angle = if (reduceMotion) 0f else sway.value * 5f
+    val glow = if (reduceMotion) 0.9f else flick.value
+    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize().testTag("typewriter_lamp")) {
+        val w = size.width
+        val cx = w * 0.8f
+        androidx.compose.ui.graphics.drawscope.rotate(degrees = angle, pivot = Offset(cx, 0f)) {
+            val shadeY = 22.dp.toPx()
+            drawLine(Color(0xFF2B2230), Offset(cx, 0f), Offset(cx, 12.dp.toPx()), 2.dp.toPx())
+            val cone = androidx.compose.ui.graphics.Path().apply {
+                moveTo(cx - 18.dp.toPx(), shadeY)
+                lineTo(cx + 18.dp.toPx(), shadeY)
+                lineTo(cx + w * 0.5f, size.height * 0.85f)
+                lineTo(cx - w * 0.5f, size.height * 0.85f)
+                close()
+            }
+            drawPath(
+                cone,
+                Brush.verticalGradient(
+                    listOf(Color(0xFFFFD27A).copy(alpha = 0.26f * glow), Color.Transparent),
+                    startY = shadeY, endY = size.height * 0.85f
+                )
+            )
+            val shade = androidx.compose.ui.graphics.Path().apply {
+                moveTo(cx - 8.dp.toPx(), 12.dp.toPx())
+                lineTo(cx + 8.dp.toPx(), 12.dp.toPx())
+                lineTo(cx + 20.dp.toPx(), shadeY)
+                lineTo(cx - 20.dp.toPx(), shadeY)
+                close()
+            }
+            drawPath(shade, Color(0xFF3A2A3F))
+            drawCircle(Color(0xFFFFE9A8).copy(alpha = glow), 5.dp.toPx(), Offset(cx, shadeY))
         }
     }
 }
