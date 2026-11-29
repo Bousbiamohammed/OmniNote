@@ -111,6 +111,7 @@ fun LaunchAnimation(content: @Composable () -> Unit) {
 @Composable
 fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
     val currentScreen by viewModel.currentScreen.collectAsStateWithLifecycle()
+    LaunchedEffect(currentScreen) { if (currentScreen !is Screen.Editor) com.example.data.EditorSessionStore.clear() }
     val allActiveNotes by viewModel.allActiveNotes.collectAsStateWithLifecycle()
     val filteredNotes by viewModel.filteredNotes.collectAsStateWithLifecycle()
     val archivedNotes by viewModel.archivedNotes.collectAsStateWithLifecycle()
@@ -239,11 +240,15 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
             }
 
             is Screen.Editor -> {
-                val note = remember(screen.noteId, allActiveNotes, archivedNotes, trashedNotes) {
-                    if (screen.noteId != null) {
-                        allActiveNotes.find { it.id == screen.noteId }
-                            ?: archivedNotes.find { it.id == screen.noteId }
-                            ?: trashedNotes.find { it.id == screen.noteId }
+                // A new note keeps its save session across an activity recreate, so the editor reopens the row it saved.
+                val newNoteSession = remember(screen) { com.example.data.EditorSessionStore.sessionFor(screen) }
+                val restoredRowId = remember(screen) { if (screen.noteId == null) newNoteSession.rowId else 0L }
+                val note = remember(screen.noteId, restoredRowId, allActiveNotes, archivedNotes, trashedNotes) {
+                    val wanted = screen.noteId ?: restoredRowId.takeIf { it != 0L }
+                    if (wanted != null) {
+                        allActiveNotes.find { it.id == wanted }
+                            ?: archivedNotes.find { it.id == wanted }
+                            ?: trashedNotes.find { it.id == wanted }
                     } else null
                 }
 
@@ -252,8 +257,6 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                         viewModel.getBacklinksFor(note.title)
                     } else emptyList()
                 }
-
-                val newNoteSession = remember(screen) { com.example.data.NewNoteSession() }
 
                 NoteEditorScreen(
                     initialNote = note,
