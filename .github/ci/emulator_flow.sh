@@ -123,6 +123,33 @@ sleep 2
 shot 06-typewriter-typed-keyboard
 hide_kb
 shot 07-keyboard-closed-typewriter
+# Reel-style dark page: toggle, record typing with line feeds, then back to light
+tap_text "Dark"
+sleep 2
+shot 07b-typewriter-dark-empty-keyboard-closed
+XY=$(python3 .github/ci/ui.py editend 1)
+adb shell input tap $XY
+sleep 1
+adb shell screenrecord --time-limit 22 /sdcard/twd.mp4 &
+TWDREC=$!
+sleep 1
+adb shell input keyevent KEYCODE_ENTER
+for w in This%sapp%sis%ssmooth; do adb shell input text "$w"; sleep 0.5; done
+adb shell input keyevent KEYCODE_ENTER
+sleep 1
+for w in Second%sline%sof%spaper; do adb shell input text "$w"; sleep 0.5; done
+adb shell input keyevent KEYCODE_ENTER
+sleep 1
+for w in Third%sline%sfeeds%sup; do adb shell input text "$w"; sleep 0.5; done
+sleep 1
+shot 07c-typewriter-dark-typed
+wait $TWDREC 2>/dev/null || true
+sleep 2
+adb pull /sdcard/twd.mp4 "$OUT/typewriter-dark.mp4" || true
+hide_kb
+tap_text "Light"
+sleep 1
+shot 07d-typewriter-light-again
 dump
 python3 .github/ci/ui.py texts > "$OUT/texts-typewriter-before.txt"
 cat "$OUT/texts-typewriter-before.txt"
