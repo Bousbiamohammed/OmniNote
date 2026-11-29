@@ -9,6 +9,7 @@ adb pull /sdcard/Android/media/com.aistudio.omninote.hqbwr.test/additional_test_
 mkdir -p ci-out-instr/pngs
 find app/build/outputs -name '*.png' -exec cp -n {} ci-out-instr/pngs/ \; 2>/dev/null || true
 adb logcat -d -t 1500 > ci-out-instr/logcat-tail.txt || true
+adb logcat -d -s FontsTest:I > ci-out-instr/fonts-test-log.txt 2>&1 || true
 echo "PNG files staged for the artifact (ci-out-instr): $(find ci-out-instr -name '*.png' 2>/dev/null | wc -l)"
 find ci-out-instr -name '*.png' 2>/dev/null | head -50
 python3 - <<'PY'
