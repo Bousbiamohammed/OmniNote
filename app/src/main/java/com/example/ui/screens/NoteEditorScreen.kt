@@ -175,6 +175,7 @@ fun NoteEditorScreen(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
+            .background(if (typewriterMode && selectedTab == EditorTab.EDIT) (if (typewriterDark) Color(0xFF211A2E) else Color(0xFFF2D9E6)) else Color.Transparent)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -928,7 +929,7 @@ private fun TypewriterPaperView(
                             .fillMaxWidth()
                             .testTag("typewriter_input")
                     )
-                    Spacer(modifier = Modifier.height(boxHeight - barY + 40.dp))
+                    Spacer(modifier = Modifier.height((boxHeight - barY + 40.dp).coerceAtLeast(0.dp)))
                 }
                 // Fixed guide bar at the typing line. It never scrolls.
                 Box(
@@ -942,7 +943,7 @@ private fun TypewriterPaperView(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = barY - 3.dp, end = 28.dp)
+                        .padding(top = (barY - 3.dp).coerceAtLeast(0.dp), end = 28.dp)
                         .background(barColor, RoundedCornerShape(10.dp))
                         .padding(horizontal = 10.dp, vertical = 2.dp)
                 ) {
