@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -111,9 +112,9 @@ import com.example.ui.components.MarkdownToolbar
 import com.example.ui.components.WikiLinkPickerDialog
 
 enum class EditorTab(val label: String) {
-    EDIT("Edit"),
-    PREVIEW("Preview"),
-    SPLIT("Live Split")
+    EDIT(tr("Edit")),
+    PREVIEW(tr("Preview")),
+    SPLIT(tr("Live Split"))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -169,7 +170,9 @@ fun NoteEditorScreen(
     var typewriterSound by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_sound", true)) }
     // With the keyboard open in typewriter mode, hide the tabs and switches so the paper keeps several lines.
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val compactTyping = imeOpen && typewriterMode && selectedTab == EditorTab.EDIT
+    val twLandscape = typewriterMode && androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    var twOptionsOpen by rememberSaveable { mutableStateOf(false) }
+    val compactTyping = (imeOpen || twLandscape) && typewriterMode && selectedTab == EditorTab.EDIT
 
     val isDark = isSystemInDarkTheme()
     val currentSurfaceColor = NoteColors.getColorForHex(colorHex, isDark)
@@ -214,7 +217,7 @@ fun NoteEditorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = tr("Back"),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -230,7 +233,7 @@ fun NoteEditorScreen(
                     ) {
                         Icon(
                             imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = if (isPinned) "Unpin" else "Pin",
+                            contentDescription = if (isPinned) tr("Unpin") else tr("Pin"),
                             tint = if (isPinned) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -241,7 +244,7 @@ fun NoteEditorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Palette,
-                            contentDescription = "Change color",
+                            contentDescription = tr("Change color"),
                             tint = accentColor
                         )
                     }
@@ -252,7 +255,7 @@ fun NoteEditorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Link,
-                            contentDescription = "Obsidian Backlinks",
+                            contentDescription = tr("Obsidian Backlinks"),
                             tint = if (backlinks.isNotEmpty()) Color(0xFF818CF8) else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -267,7 +270,7 @@ fun NoteEditorScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Hub,
-                                contentDescription = "View in Graph",
+                                contentDescription = tr("View in Graph"),
                                 tint = Color(0xFF818CF8)
                             )
                         }
@@ -283,7 +286,7 @@ fun NoteEditorScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
-                                contentDescription = "Move to Trash",
+                                contentDescription = tr("Move to Trash"),
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }
@@ -307,10 +310,10 @@ fun NoteEditorScreen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = when (saveStatus) {
-                        com.example.data.SaveStatus.Saved -> "Saved on this device"
-                        com.example.data.SaveStatus.Saving -> "Saving..."
-                        com.example.data.SaveStatus.Failed -> "Not saved"
-                        com.example.data.SaveStatus.Idle -> "Local note"
+                        com.example.data.SaveStatus.Saved -> tr("Saved on this device")
+                        com.example.data.SaveStatus.Saving -> tr("Saving...")
+                        com.example.data.SaveStatus.Failed -> tr("Not saved")
+                        com.example.data.SaveStatus.Idle -> tr("Local note")
                     },
                     modifier = Modifier.testTag("save_status_label"),
                     style = MaterialTheme.typography.labelSmall,
@@ -378,7 +381,7 @@ fun NoteEditorScreen(
                         },
                         text = {
                             Text(
-                                text = tab.label,
+                                text = tr(tab.label),
                                 fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Normal
                             )
                         },
@@ -396,7 +399,7 @@ fun NoteEditorScreen(
 
             // Optional typewriter writing mode (normal markdown editing stays the default).
             if (selectedTab == EditorTab.EDIT) {
-                Row(
+                if (!twLandscape) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
@@ -404,7 +407,7 @@ fun NoteEditorScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Typewriter paper",
+                        text = tr("Typewriter paper"),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -418,7 +421,29 @@ fun NoteEditorScreen(
                         modifier = Modifier.testTag("typewriter_toggle")
                     )
                 }
-                if (typewriterMode && androidx.compose.ui.platform.LocalConfiguration.current.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+                if (typewriterMode && !twLandscape) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { twOptionsOpen = !twOptionsOpen }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .testTag("typewriter_options_header"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = tr("Typewriter options (machine, sound, paper, lamp)"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = if (twOptionsOpen) tr("Hide") else tr("Show"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                if (typewriterMode && twOptionsOpen && !twLandscape) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -427,7 +452,7 @@ fun NoteEditorScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Typewriter machine",
+                            text = tr("Typewriter machine"),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -448,7 +473,7 @@ fun NoteEditorScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Typing sound",
+                            text = tr("Typing sound"),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -469,7 +494,7 @@ fun NoteEditorScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Paper",
+                            text = tr("Paper"),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -485,7 +510,7 @@ fun NoteEditorScreen(
                                         typewriterDark = false
                                         uiPrefs.edit().putInt("typewriter_paper", i).putBoolean("typewriter_dark", false).apply()
                                     }
-                                    .semantics { contentDescription = "Paper ${p.name}" }
+                                    .semantics { contentDescription = tr("Paper ${p.name}") }
                                     .testTag("typewriter_paper_$i")
                             )
                         }
@@ -502,7 +527,7 @@ fun NoteEditorScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Swinging lamp",
+                            text = tr("Swinging lamp"),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -742,12 +767,12 @@ private fun EditContentView(
                 onValueChange = onTitleChange,
                 placeholder = {
                     Text(
-                        "Note Title...",
+                        tr("Note Title..."),
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
                 },
-                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, textDirection = androidx.compose.ui.text.style.TextDirection.Content, textAlign = androidx.compose.ui.text.style.TextAlign.Start),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
@@ -766,7 +791,7 @@ private fun EditContentView(
         TextField(
             value = tagsText,
             onValueChange = onTagsChange,
-            placeholder = { Text("Tags (e.g. work, ideas, obsidian)", fontSize = 13.sp) },
+            placeholder = { Text(tr("Tags (e.g. work, ideas, obsidian)"), fontSize = 13.sp) },
             textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.secondary),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
@@ -808,6 +833,7 @@ private fun EditContentView(
             textStyle = MaterialTheme.typography.bodyMedium.copy(
                 fontFamily = noteStyle.fontFamily ?: FontFamily.Monospace,
                 lineHeight = (noteStyle.fontSizeSp * 1.5f).sp,
+                textDirection = androidx.compose.ui.text.style.TextDirection.Content,
                 fontSize = noteStyle.fontSizeSp.sp,
                 color = noteStyle.textColor ?: MaterialTheme.colorScheme.onSurface
             ),
@@ -983,7 +1009,7 @@ private fun TypewriterPaperView(
                         Box {
                             if (title.isEmpty()) {
                                 Text(
-                                    text = "TITLE",
+                                    text = tr("TITLE"),
                                     style = TextStyle(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
@@ -1005,7 +1031,7 @@ private fun TypewriterPaperView(
                     modifier = Modifier.padding(horizontal = 10.dp).testTag("typewriter_counter")
                 )
                 Text(
-                    text = if (dark) "Light" else "Dark",
+                    text = if (dark) tr("Light") else tr("Dark"),
                     style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = ink),
                     modifier = Modifier
                         .background(ink.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
@@ -1056,6 +1082,13 @@ private fun TypewriterPaperView(
                     )
                     Spacer(modifier = Modifier.height((boxHeight - barY + 40.dp).coerceAtLeast(0.dp)))
                 }
+                // Soft fade so a line scrolled under the title is never cut in half.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(26.dp)
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pageColor, pageColor.copy(alpha = 0f))))
+                )
                 // Fixed guide bar at the typing line. It never scrolls.
                 Box(
                     modifier = Modifier
@@ -1177,14 +1210,15 @@ private fun TypewriterLamp(reduceMotion: Boolean) {
         ),
         label = "flick"
     )
-    val angle = if (reduceMotion) 0f else sway.value * 5f
+    val angle = if (reduceMotion) 0f else sway.value * 9f
     val glow = if (reduceMotion) 0.9f else flick.value
-    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize().testTag("typewriter_lamp")) {
+    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize().padding(top = 44.dp).testTag("typewriter_lamp")) {
         val w = size.width
         val cx = w * 0.8f
         rotate(degrees = angle, pivot = Offset(cx, 0f)) {
-            val shadeY = 22.dp.toPx()
-            drawLine(Color(0xFF2B2230), Offset(cx, 0f), Offset(cx, 12.dp.toPx()), 2.dp.toPx())
+            val cord = 40.dp.toPx()
+            val shadeY = cord + 10.dp.toPx()
+            drawLine(Color(0xFF2B2230), Offset(cx, 0f), Offset(cx, cord), 2.dp.toPx())
             val cone = androidx.compose.ui.graphics.Path().apply {
                 moveTo(cx - 18.dp.toPx(), shadeY)
                 lineTo(cx + 18.dp.toPx(), shadeY)
@@ -1200,8 +1234,8 @@ private fun TypewriterLamp(reduceMotion: Boolean) {
                 )
             )
             val shade = androidx.compose.ui.graphics.Path().apply {
-                moveTo(cx - 8.dp.toPx(), 12.dp.toPx())
-                lineTo(cx + 8.dp.toPx(), 12.dp.toPx())
+                moveTo(cx - 8.dp.toPx(), cord)
+                lineTo(cx + 8.dp.toPx(), cord)
                 lineTo(cx + 20.dp.toPx(), shadeY)
                 lineTo(cx - 20.dp.toPx(), shadeY)
                 close()

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -58,7 +59,7 @@ fun BacklinksPanel(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Obsidian Backlinks (${backlinks.size})",
+                    text = tr("Obsidian Backlinks (${backlinks.size})"),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = Color(0xFF818CF8)
                 )
@@ -66,7 +67,7 @@ fun BacklinksPanel(
 
             if (backlinks.isEmpty()) {
                 Text(
-                    text = "No other notes currently link to [[$currentNoteTitle]]. Type [[$currentNoteTitle]] in any markdown note to create a bidirectional reference!",
+                    text = tr("No other notes currently link to [[$currentNoteTitle]]. Type [[$currentNoteTitle]] in any markdown note to create a bidirectional reference!"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     modifier = Modifier.padding(vertical = 4.dp)

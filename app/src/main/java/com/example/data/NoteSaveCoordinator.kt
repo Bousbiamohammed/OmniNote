@@ -66,6 +66,8 @@ class NoteSaveCoordinator(private val repository: NoteRepository) {
                     createdAt = existing.createdAt,
                     isArchived = existing.isArchived,
                     isTrashed = existing.isTrashed,
+                    trashedAt = existing.trashedAt,
+                    syncId = existing.syncId,
                     folder = existing.folder,
                     updatedAt = now
                 )

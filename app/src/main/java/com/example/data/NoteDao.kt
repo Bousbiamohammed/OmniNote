@@ -65,6 +65,13 @@ interface NoteDao {
     @Query("SELECT * FROM notes")
     suspend fun getAllNotesForExport(): List<NoteEntity>
 
+    @Query("SELECT * FROM note_links")
+    suspend fun getAllLinksForBackup(): List<NoteLinkEntity>
+
+    /** Never replaces an existing row: returns -1 when the id or the unique syncId already exists. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertNoteIgnore(note: NoteEntity): Long
+
     @Query("SELECT COUNT(*) FROM notes WHERE isTrashed = 0")
     fun getActiveNotesCount(): Flow<Int>
 
@@ -108,10 +115,10 @@ interface NoteDao {
     @Query("UPDATE notes SET isArchived = :isArchived, isPinned = 0, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateArchiveStatus(id: Long, isArchived: Boolean, updatedAt: Long = System.currentTimeMillis())
 
-    @Query("UPDATE notes SET isTrashed = 1, isArchived = 0, updatedAt = :updatedAt WHERE id = :id")
+    @Query("UPDATE notes SET isTrashed = 1, isArchived = 0, trashedAt = :updatedAt, updatedAt = :updatedAt WHERE id = :id")
     suspend fun moveToTrash(id: Long, updatedAt: Long = System.currentTimeMillis())
 
-    @Query("UPDATE notes SET isTrashed = 0, updatedAt = :updatedAt WHERE id = :id")
+    @Query("UPDATE notes SET isTrashed = 0, trashedAt = NULL, updatedAt = :updatedAt WHERE id = :id")
     suspend fun restoreFromTrash(id: Long, updatedAt: Long = System.currentTimeMillis())
 
     // ==========================================
@@ -126,6 +133,19 @@ interface NoteDao {
 
     @Query("DELETE FROM notes WHERE isTrashed = 1")
     suspend fun emptyTrash()
+
+    /** Gives trashed notes with an unknown trash time the time `now`. Never deletes. */
+    @Query("UPDATE notes SET trashedAt = :now WHERE isTrashed = 1 AND trashedAt IS NULL")
+    suspend fun stampUnknownTrashTimes(now: Long): Int
+
+    @Query("SELECT id, syncId FROM notes WHERE isTrashed = 1 AND trashedAt IS NOT NULL AND :now - trashedAt >= :retentionMs")
+    suspend fun getExpiredTrashed(now: Long, retentionMs: Long): List<TrashedRef>
+
+    @Query("SELECT * FROM notes")
+    suspend fun getEverything(): List<NoteEntity>
+
+    @Query("SELECT * FROM notes WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBySyncId(syncId: String): NoteEntity?
 
     // ==========================================
     // 5. Obsidian Bidirectional Linking Queries
@@ -302,3 +322,6 @@ interface NoteDao {
         return noteId
     }
 }
+
+/** Small projection used by the trash cleanup. */
+data class TrashedRef(val id: Long, val syncId: String)

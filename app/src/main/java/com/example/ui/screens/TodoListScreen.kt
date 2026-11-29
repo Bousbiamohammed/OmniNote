@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -150,7 +151,7 @@ fun TodoListScreen(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "To-Do List",
+                            text = tr("To-Do List"),
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                         )
                         if (pendingTasksCount > 0) {
@@ -161,7 +162,7 @@ fun TodoListScreen(
                                 modifier = Modifier.testTag("pending_count_badge")
                             ) {
                                 Text(
-                                    text = "$pendingTasksCount pending",
+                                    text = tr("$pendingTasksCount pending"),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                         fontWeight = FontWeight.Bold
@@ -177,7 +178,7 @@ fun TodoListScreen(
                         onClick = onOpenDrawer,
                         modifier = Modifier.testTag("todo_menu_drawer")
                     ) {
-                        Icon(Icons.Default.Menu, contentDescription = "Open Drawer")
+                        Icon(Icons.Default.Menu, contentDescription = tr("Open Drawer"))
                     }
                 },
                 actions = {
@@ -188,7 +189,7 @@ fun TodoListScreen(
                     ) {
                         Icon(
                             Icons.Default.Download,
-                            contentDescription = "Import Checklists From Notes",
+                            contentDescription = tr("Import Checklists From Notes"),
                             tint = Color(0xFF6366F1)
                         )
                     }
@@ -201,7 +202,7 @@ fun TodoListScreen(
                         ) {
                             Icon(
                                 Icons.Default.DeleteSweep,
-                                contentDescription = "Clear Completed Tasks",
+                                contentDescription = tr("Clear Completed Tasks"),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -223,9 +224,9 @@ fun TodoListScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Task")
+                    Icon(Icons.Default.Add, contentDescription = tr("Add Task"))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("New Task", fontWeight = FontWeight.Bold)
+                    Text(tr("New Task"), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -254,7 +255,7 @@ fun TodoListScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Checklist, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Vault Tasks ($allTasksCount)", fontWeight = FontWeight.SemiBold)
+                            Text(tr("Vault Tasks ($allTasksCount)"), fontWeight = FontWeight.SemiBold)
                         }
                     },
                     modifier = Modifier.testTag("tab_vault_tasks")
@@ -266,7 +267,7 @@ fun TodoListScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("From Notes (${noteChecklists.size})", fontWeight = FontWeight.SemiBold)
+                            Text(tr("From Notes (${noteChecklists.size})"), fontWeight = FontWeight.SemiBold)
                         }
                     },
                     modifier = Modifier.testTag("tab_note_checklists")
@@ -366,18 +367,18 @@ private fun VaultTasksContent(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text("Search tasks, tags, or [[linked notes]]...") },
+                placeholder = { Text(tr("Search tasks, tags, or [[linked notes]]...")) },
                 leadingIcon = {
                     Icon(
                         Icons.Default.Search,
-                        contentDescription = "Search",
+                        contentDescription = tr("Search"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { onSearchChange("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Clear Search")
+                            Icon(Icons.Default.Clear, contentDescription = tr("Clear Search"))
                         }
                     }
                 },
@@ -406,7 +407,7 @@ private fun VaultTasksContent(
                         FilterChip(
                             selected = currentFilter == filter,
                             onClick = { onSetFilter(filter) },
-                            label = { Text("${filter.iconEmoji} ${filter.label}") },
+                            label = { Text("${filter.iconEmoji} ${tr(filter.label)}") },
                             leadingIcon = if (currentFilter == filter) {
                                 { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                             } else null,
@@ -498,11 +499,11 @@ private fun ProgressStatsCard(
             ) {
                 Column {
                     Text(
-                        text = "Task Progress",
+                        text = tr("Task Progress"),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                     Text(
-                        text = if (allTasksCount == 0) "No tasks yet" else "$completedCount of $allTasksCount completed",
+                        text = if (allTasksCount == 0) tr("No tasks yet") else tr("$completedCount of $allTasksCount completed"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -540,7 +541,7 @@ private fun ProgressStatsCard(
             if (allTasksCount > 0 && completionPercentage >= 1.0f) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "🎉 Outstanding! All tasks completed!",
+                    text = tr("🎉 Outstanding! All tasks completed!"),
                     style = MaterialTheme.typography.labelSmall.copy(
                         color = Color(0xFF10B981),
                         fontWeight = FontWeight.SemiBold
@@ -627,7 +628,7 @@ private fun TaskItemCard(
                         color = priorityBg
                     ) {
                         Text(
-                            text = task.priority.label,
+                            text = tr(task.priority.label),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
@@ -725,7 +726,7 @@ private fun TaskItemCard(
             ) {
                 Icon(
                     Icons.Default.Delete,
-                    contentDescription = "Delete Task",
+                    contentDescription = tr("Delete Task"),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
@@ -752,12 +753,12 @@ private fun NoteChecklistsContent(
                 Text(text = "📝", fontSize = 48.sp)
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "No Checklist Items Found in Notes",
+                    text = tr("No Checklist Items Found in Notes"),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Add checklist lines like '- [ ] My task' to your markdown notes, and they will automatically show up here!",
+                    text = tr("Add checklist lines like '- [ ] My task' to your markdown notes, and they will automatically show up here!"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -791,12 +792,12 @@ private fun NoteChecklistsContent(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Synced Note Checklists",
+                                text = tr("Synced Note Checklists"),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                             Text(
-                                text = "Toggling these checkboxes updates your markdown notes instantly in offline SQLite.",
+                                text = tr("Toggling these checkboxes updates your markdown notes instantly in offline SQLite."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                             )
@@ -809,7 +810,7 @@ private fun NoteChecklistsContent(
                             ),
                             modifier = Modifier.testTag("import_all_note_tasks_button")
                         ) {
-                            Text("Import", fontSize = 12.sp)
+                            Text(tr("Import"), fontSize = 12.sp)
                         }
                     }
                 }
@@ -844,7 +845,7 @@ private fun NoteChecklistsContent(
                                 }
                                 Icon(
                                     Icons.Default.OpenInNew,
-                                    contentDescription = "Open Note",
+                                    contentDescription = tr("Open Note"),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -914,7 +915,7 @@ private fun TaskEmptyState(
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = if (searchQuery.isNotEmpty()) "No matching tasks" else "No tasks in this filter",
+                text = if (searchQuery.isNotEmpty()) tr("No matching tasks") else tr("No tasks in this filter"),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -930,7 +931,7 @@ private fun TaskEmptyState(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Add Task")
+                Text(tr("Add Task"))
             }
         }
     }
@@ -977,7 +978,7 @@ private fun AddTaskBottomSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "New To-Do Task",
+                text = tr("New To-Do Task"),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
             )
 
@@ -985,7 +986,7 @@ private fun AddTaskBottomSheet(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                placeholder = { Text("What needs to be done?") },
+                placeholder = { Text(tr("What needs to be done?")) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("new_task_title_input"),
@@ -996,7 +997,7 @@ private fun AddTaskBottomSheet(
             // Priority Selection
             Column {
                 Text(
-                    text = "Priority",
+                    text = tr("Priority"),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1027,7 +1028,7 @@ private fun AddTaskBottomSheet(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = p.label,
+                                    text = tr(p.label),
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = FontWeight.Bold,
                                         color = if (isSelected) Color.White else btnColor
@@ -1042,7 +1043,7 @@ private fun AddTaskBottomSheet(
             // Quick Due Date Selection Chips
             Column {
                 Text(
-                    text = "Due Date",
+                    text = tr("Due Date"),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1058,7 +1059,7 @@ private fun AddTaskBottomSheet(
                         FilterChip(
                             selected = isSelected,
                             onClick = { selectedDueDateOption = option },
-                            label = { Text(option) },
+                            label = { Text(tr(option)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -1077,7 +1078,7 @@ private fun AddTaskBottomSheet(
                 OutlinedTextField(
                     value = tag,
                     onValueChange = { tag = it },
-                    placeholder = { Text("Tag (e.g. work)") },
+                    placeholder = { Text(tr("Tag (e.g. work)")) },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("new_task_tag_input"),
@@ -1093,7 +1094,7 @@ private fun AddTaskBottomSheet(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = if (selectedParentNote != null) selectedParentNote!!.title else "Link Note",
+                            text = if (selectedParentNote != null) selectedParentNote!!.title else tr("Link Note"),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             fontSize = 13.sp
@@ -1106,7 +1107,7 @@ private fun AddTaskBottomSheet(
                         onDismissRequest = { showNoteDropdown = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("None (Standalone Task)") },
+                            text = { Text(tr("None (Standalone Task)")) },
                             onClick = {
                                 selectedParentNote = null
                                 showNoteDropdown = false
@@ -1146,7 +1147,7 @@ private fun AddTaskBottomSheet(
                     .testTag("save_task_button"),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Add Task", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(tr("Add Task"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         }
     }
@@ -1163,10 +1164,10 @@ private fun formatDueDate(timeMillis: Long): String {
 
     val diffDays = ((timeMillis - todayStart) / 86400000L).toInt()
     return when (diffDays) {
-        0 -> "Today"
-        1 -> "Tomorrow"
-        -1 -> "Yesterday"
-        in 2..6 -> "In $diffDays days"
+        0 -> tr("Today")
+        1 -> tr("Tomorrow")
+        -1 -> tr("Yesterday")
+        in 2..6 -> tr("In $diffDays days")
         else -> SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(timeMillis))
     }
 }

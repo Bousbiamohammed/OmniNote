@@ -92,7 +92,7 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        val docId = "note_${note.id}"
+        val docId = note.syncId
         val docRef = db.collection("users").document(uid).collection("notes").document(docId)
 
         return try {
@@ -132,15 +132,14 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
     }
 
     /**
-     * Deletes a note in Firestore
+     * Deletes one cloud note by document id. Only used for notes the user permanently deleted.
      */
-    suspend fun deleteNote(localNoteId: Long): Result<Unit> {
+    suspend fun deleteNote(docId: String): Result<Unit> {
         val uid = try {
             requireUserId()
         } catch (e: Exception) {
             return Result.failure(e)
         }
-        val docId = "note_$localNoteId"
         val docRef = db.collection("users").document(uid).collection("notes").document(docId)
 
         return try {
@@ -150,6 +149,36 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, docRef.path)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Permanent-delete records ("tombstones") so other devices know a note was really deleted and not just missing.
+     * Needs the matching rules in firestore.rules deployed; until then both calls fail with permission denied
+     * and callers must treat that as "cross-device delete is not available".
+     */
+    suspend fun writeTombstone(syncId: String): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val ref = db.collection("users").document(uid).collection("deletedNotes").document(syncId)
+        return try {
+            ref.set(mapOf("userId" to uid, "deletedAt" to FieldValue.serverTimestamp())).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun getTombstones(): Result<Set<String>> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        return try {
+            val snap = db.collection("users").document(uid).collection("deletedNotes").get().await()
+            Result.success(snap.documents.map { it.id }.toSet())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             Result.failure(e)
         }
     }

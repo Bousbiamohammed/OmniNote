@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.tr
+import com.example.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -106,7 +108,7 @@ fun EnhancedSearchBar(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Search,
-                        contentDescription = "Search",
+                        contentDescription = tr("Search"),
                         tint = if (isFocused || query.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -118,11 +120,11 @@ fun EnhancedSearchBar(
                     placeholder = {
                         Text(
                             text = when (searchScope) {
-                                SearchScope.ALL -> "Search notes..."
-                                SearchScope.TITLE_ONLY -> "Search titles..."
-                                SearchScope.CHECKLISTS -> "Search checklists..."
-                                SearchScope.WIKILINKS -> "Search links..."
-                                SearchScope.CODE_BLOCKS -> "Search code..."
+                                SearchScope.ALL -> tr("Search notes...")
+                                SearchScope.TITLE_ONLY -> tr("Search titles...")
+                                SearchScope.CHECKLISTS -> tr("Search checklists...")
+                                SearchScope.WIKILINKS -> tr("Search links...")
+                                SearchScope.CODE_BLOCKS -> tr("Search code...")
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
@@ -153,7 +155,7 @@ fun EnhancedSearchBar(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Clear,
-                            contentDescription = "Clear search",
+                            contentDescription = tr("Clear search"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
@@ -174,7 +176,7 @@ fun EnhancedSearchBar(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.FilterList,
-                                    contentDescription = "Filter Scope",
+                                    contentDescription = tr("Filter Scope"),
                                     tint = if (searchScope != SearchScope.ALL) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -192,7 +194,7 @@ fun EnhancedSearchBar(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(scope.iconEmoji, fontSize = 16.sp, modifier = Modifier.padding(end = 8.dp))
                                         Text(
-                                            text = scope.label,
+                                            text = tr(scope.label),
                                             fontWeight = if (searchScope == scope) FontWeight.Bold else FontWeight.Normal,
                                             color = if (searchScope == scope) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                         )
@@ -221,7 +223,7 @@ fun EnhancedSearchBar(
             // Checklists shortcut
             SyntaxFilterPill(
                 icon = "☑️",
-                label = "To-Dos",
+                label = tr("To-Dos"),
                 isActive = searchScope == SearchScope.CHECKLISTS || query.startsWith("todo:"),
                 onClick = {
                     if (searchScope == SearchScope.CHECKLISTS) onScopeChange(SearchScope.ALL)
@@ -232,7 +234,7 @@ fun EnhancedSearchBar(
             // WikiLinks shortcut
             SyntaxFilterPill(
                 icon = "🔗",
-                label = "[[Links]]",
+                label = tr("[[Links]]"),
                 isActive = searchScope == SearchScope.WIKILINKS || query.startsWith("[["),
                 onClick = {
                     if (query.startsWith("[[")) onQueryChange("")
@@ -243,7 +245,7 @@ fun EnhancedSearchBar(
             // Tags shortcut
             SyntaxFilterPill(
                 icon = "#",
-                label = "Hashtags",
+                label = tr("Hashtags"),
                 isActive = query.startsWith("#"),
                 onClick = {
                     if (query.startsWith("#")) onQueryChange("")
@@ -254,7 +256,7 @@ fun EnhancedSearchBar(
             // Code blocks shortcut
             SyntaxFilterPill(
                 icon = "</>",
-                label = "Code",
+                label = tr("Code"),
                 isActive = searchScope == SearchScope.CODE_BLOCKS || query.startsWith("code:"),
                 onClick = {
                     if (searchScope == SearchScope.CODE_BLOCKS) onScopeChange(SearchScope.ALL)
@@ -265,7 +267,7 @@ fun EnhancedSearchBar(
             // Titles shortcut
             SyntaxFilterPill(
                 icon = "🔤",
-                label = "Titles",
+                label = tr("Titles"),
                 isActive = searchScope == SearchScope.TITLE_ONLY,
                 onClick = {
                     if (searchScope == SearchScope.TITLE_ONLY) onScopeChange(SearchScope.ALL)
@@ -297,12 +299,12 @@ fun EnhancedSearchBar(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Matching Notes",
+                            text = tr("Matching Notes"),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Tap to open",
+                            text = tr("Tap to open"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
@@ -362,7 +364,7 @@ fun EnhancedSearchBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Found $totalResults note${if (totalResults != 1) "s" else ""}",
+                    text = tr(if (totalResults != 1) "Found $totalResults notes" else "Found $totalResults note"),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -371,7 +373,7 @@ fun EnhancedSearchBar(
                     modifier = Modifier.height(28.dp)
                 ) {
                     Text(
-                        text = "Reset Search",
+                        text = tr("Reset Search"),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.error
                     )

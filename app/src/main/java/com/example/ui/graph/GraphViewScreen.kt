@@ -1,5 +1,6 @@
 package com.example.ui.graph
 
+import com.example.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -472,7 +473,7 @@ fun GraphViewScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ArrowBack,
-                                contentDescription = "Back",
+                                contentDescription = tr("Back"),
                                 tint = Color.White
                             )
                         }
@@ -493,12 +494,12 @@ fun GraphViewScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "Graph View",
+                                text = tr("Graph View"),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = Color.White
                             )
                             Text(
-                                text = "${filteredGraphData.nodes.size} notes • ${filteredGraphData.edges.size} links",
+                                text = tr("${filteredGraphData.nodes.size} notes • ${filteredGraphData.edges.size} links"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFF94A3B8)
                             )
@@ -513,7 +514,7 @@ fun GraphViewScreen(
                         ) {
                             Icon(
                                 imageVector = if (isSimulating) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = if (isSimulating) "Pause Physics" else "Resume Physics",
+                                contentDescription = if (isSimulating) tr("Pause Physics") else tr("Resume Physics"),
                                 tint = if (isSimulating) Color(0xFF38BDF8) else Color(0xFF94A3B8)
                             )
                         }
@@ -525,7 +526,7 @@ fun GraphViewScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.FilterList,
-                                contentDescription = "Filters",
+                                contentDescription = tr("Filters"),
                                 tint = if (hideOrphans || selectedTagFilter != null) Color(0xFFF59E0B) else Color.White
                             )
                         }
@@ -537,7 +538,7 @@ fun GraphViewScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = "Search nodes",
+                                contentDescription = tr("Search nodes"),
                                 tint = if (searchQuery.isNotEmpty()) Color(0xFFF59E0B) else Color.White
                             )
                         }
@@ -549,11 +550,11 @@ fun GraphViewScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search nodes in graph...", color = Color(0xFF64748B)) },
+                        placeholder = { Text(tr("Search nodes in graph..."), color = Color(0xFF64748B)) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color.White)
+                                    Icon(Icons.Default.Close, contentDescription = tr("Clear"), tint = Color.White)
                                 }
                             }
                         },
@@ -586,7 +587,7 @@ fun GraphViewScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Hide orphan notes (0 links)",
+                                text = tr("Hide orphan notes (0 links)"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color.White
                             )
@@ -609,7 +610,7 @@ fun GraphViewScreen(
                         if (allTags.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Filter by Tag:",
+                                text = tr("Filter by Tag:"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Color(0xFF94A3B8)
                             )
@@ -623,7 +624,7 @@ fun GraphViewScreen(
                                 FilterChip(
                                     selected = selectedTagFilter == null,
                                     onClick = { selectedTagFilter = null },
-                                    label = { Text("All Notes") },
+                                    label = { Text(tr("All Notes")) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = Color(0xFF818CF8),
                                         selectedLabelColor = Color.White
@@ -666,7 +667,7 @@ fun GraphViewScreen(
                     .size(44.dp)
                     .testTag("zoom_in_button")
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Zoom In", modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Add, contentDescription = tr("Zoom In"), modifier = Modifier.size(20.dp))
             }
 
             FloatingActionButton(
@@ -679,7 +680,7 @@ fun GraphViewScreen(
                     .size(44.dp)
                     .testTag("zoom_out_button")
             ) {
-                Icon(Icons.Default.Remove, contentDescription = "Zoom Out", modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Remove, contentDescription = tr("Zoom Out"), modifier = Modifier.size(20.dp))
             }
 
             FloatingActionButton(
@@ -698,7 +699,7 @@ fun GraphViewScreen(
                     .size(44.dp)
                     .testTag("reset_graph_zoom")
             ) {
-                Icon(Icons.Default.MyLocation, contentDescription = "Center View", modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.MyLocation, contentDescription = tr("Center View"), modifier = Modifier.size(20.dp))
             }
         }
 
@@ -747,7 +748,7 @@ fun GraphViewScreen(
                                         color = Color.White
                                     )
                                     Text(
-                                        text = "${node.inDegree} backlinks • ${node.outDegree} outgoing links",
+                                        text = tr("${node.inDegree} backlinks • ${node.outDegree} outgoing links"),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color(0xFF818CF8)
                                     )
@@ -758,7 +759,7 @@ fun GraphViewScreen(
                                 onClick = { selectedNodeId = null },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
+                                Icon(Icons.Default.Close, contentDescription = tr("Close"), tint = Color(0xFF94A3B8))
                             }
                         }
 
@@ -779,7 +780,7 @@ fun GraphViewScreen(
                         if (connectedNotes.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "Connected Notes:",
+                                text = tr("Connected Notes:"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF94A3B8)
                             )
@@ -832,7 +833,7 @@ fun GraphViewScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = "Open Note in Editor",
+                                    text = tr("Open Note in Editor"),
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp

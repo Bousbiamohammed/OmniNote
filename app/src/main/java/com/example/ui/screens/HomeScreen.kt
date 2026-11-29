@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.LanguageDrawerItem
+import com.example.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -190,7 +192,7 @@ fun HomeScreen(
 
                 // Vault Notes
                 NavigationDrawerItem(
-                    label = { Text("Active Notes ($allActiveNotesCount)") },
+                    label = { Text(tr("Active Notes ($allActiveNotesCount)")) },
                     icon = { Icon(Icons.Default.GridView, contentDescription = null) },
                     selected = currentScreen is Screen.Home,
                     onClick = {
@@ -208,7 +210,7 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("To-Do List")
+                            Text(tr("To-Do List"))
                             if (pendingTasksCount > 0) {
                                 Surface(
                                     shape = CircleShape,
@@ -235,7 +237,7 @@ fun HomeScreen(
 
                 // Obsidian Graph View
                 NavigationDrawerItem(
-                    label = { Text("Graph View") },
+                    label = { Text(tr("Graph View")) },
                     icon = { Icon(Icons.Default.Hub, contentDescription = null, tint = Color(0xFF818CF8)) },
                     selected = currentScreen is Screen.Graph,
                     onClick = {
@@ -247,7 +249,7 @@ fun HomeScreen(
 
                 // Daily Journal
                 NavigationDrawerItem(
-                    label = { Text("Today's Journal (Obsidian)") },
+                    label = { Text(tr("Today's Journal (Obsidian)")) },
                     icon = { Icon(Icons.Default.DateRange, contentDescription = null, tint = Color(0xFF10B981)) },
                     selected = false,
                     onClick = {
@@ -259,7 +261,7 @@ fun HomeScreen(
 
                 // Archive
                 NavigationDrawerItem(
-                    label = { Text("Archive ($archivedNotesCount)") },
+                    label = { Text(tr("Archive ($archivedNotesCount)")) },
                     icon = { Icon(Icons.Default.Archive, contentDescription = null) },
                     selected = currentScreen is Screen.Archive,
                     onClick = {
@@ -269,9 +271,11 @@ fun HomeScreen(
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_archive")
                 )
 
+                LanguageDrawerItem()
+
                 // Trash
                 NavigationDrawerItem(
-                    label = { Text("Trash ($trashedNotesCount)") },
+                    label = { Text(tr("Trash ($trashedNotesCount)")) },
                     icon = { Icon(Icons.Default.Delete, contentDescription = null) },
                     selected = currentScreen is Screen.Trash,
                     onClick = {
@@ -309,12 +313,12 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = if (currentUser != null) "Google Synced" else "Offline Vault",
+                                text = if (currentUser != null) tr("Google Synced") else tr("Offline Vault"),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = if (currentUser != null) Color(0xFF10B981) else MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = currentUser?.displayName ?: currentUser?.email ?: "Tap to Sign in with Google",
+                                text = currentUser?.displayName ?: currentUser?.email ?: tr("Tap to Sign in with Google"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
@@ -333,8 +337,8 @@ fun HomeScreen(
                     title = {
                         Text(
                             text = when (currentScreen) {
-                                is Screen.Archive -> "Archived Notes"
-                                is Screen.Trash -> "Trash Bin"
+                                is Screen.Archive -> tr("Archived Notes")
+                                is Screen.Trash -> tr("Trash Bin")
                                 else -> "OmniNote"
                             },
                             style = MaterialTheme.typography.titleMedium.copy(
@@ -350,13 +354,13 @@ fun HomeScreen(
                             onClick = { scope.launch { drawerState.open() } },
                             modifier = Modifier.testTag("menu_drawer_button")
                         ) {
-                            Icon(Icons.Default.Menu, contentDescription = "Navigation drawer")
+                            Icon(Icons.Default.Menu, contentDescription = tr("Navigation drawer"))
                         }
                     },
                     actions = {
                         val narrowScreen = LocalConfiguration.current.screenWidthDp < 360
                         var overflowOpen by remember { mutableStateOf(false) }
-                        val syncLabel = if (isSyncing) "Syncing..." else if (currentUser != null) "Synced" else "Sync"
+                        val syncLabel = if (isSyncing) tr("Syncing...") else if (currentUser != null) tr("Synced") else tr("Sync")
                         if (!narrowScreen) {
                         // Cloud / Offline Sync indicator pill
                         Surface(
@@ -380,7 +384,7 @@ fun HomeScreen(
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
                                 Text(
-                                    text = if (isSyncing) "Syncing..." else if (currentUser != null) "Synced" else "Sync",
+                                    text = if (isSyncing) tr("Syncing...") else if (currentUser != null) tr("Synced") else tr("Sync"),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
@@ -399,7 +403,7 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Checklist,
-                                contentDescription = "To-Do List",
+                                contentDescription = tr("To-Do List"),
                                 tint = Color(0xFF10B981)
                             )
                         }
@@ -412,7 +416,7 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Hub,
-                                contentDescription = "Obsidian Graph View",
+                                contentDescription = tr("Obsidian Graph View"),
                                 tint = Color(0xFF818CF8)
                             )
                         }
@@ -426,7 +430,7 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 imageVector = if (viewMode == ViewMode.STAGGERED_GRID) Icons.Default.ViewAgenda else Icons.Default.GridView,
-                                contentDescription = "Toggle Grid/List view"
+                                contentDescription = tr("Toggle Grid/List view")
                             )
                         }
 
@@ -436,7 +440,7 @@ fun HomeScreen(
                                     onClick = { overflowOpen = true },
                                     modifier = Modifier.testTag("top_overflow_button")
                                 ) {
-                                    Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                                    Icon(Icons.Default.MoreVert, contentDescription = tr("More actions"))
                                 }
                                 DropdownMenu(
                                     expanded = overflowOpen,
@@ -450,7 +454,7 @@ fun HomeScreen(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Graph view") },
+                                        text = { Text(tr("Graph view")) },
                                         onClick = {
                                             overflowOpen = false
                                             onOpenGraph()
@@ -482,38 +486,38 @@ fun HomeScreen(
                             modifier = Modifier.testTag("fab_more_create")
                         ) {
                             Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Create", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(tr("Create"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Spacer(modifier = Modifier.width(2.dp))
                                 Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                         }
                         DropdownMenu(expanded = createMenuOpen, onDismissRequest = { createMenuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Column { Text("Note", fontWeight = FontWeight.SemiBold); Text("Write text, with size, colour and font", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                text = { Column { Text(tr("Note"), fontWeight = FontWeight.SemiBold); Text(tr("Write text, with size, colour and font"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onCreateNote() },
                                 modifier = Modifier.testTag("create_note")
                             )
                             DropdownMenuItem(
-                                text = { Column { Text("To-do list", fontWeight = FontWeight.SemiBold); Text("Tasks you can tick off", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                text = { Column { Text(tr("To-do list"), fontWeight = FontWeight.SemiBold); Text(tr("Tasks you can tick off"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onNavigateScreen(Screen.TodoList) },
                                 modifier = Modifier.testTag("create_todo")
                             )
                             DropdownMenuItem(
-                                text = { Column { Text("Drawing / handwriting", fontWeight = FontWeight.SemiBold); Text("Draw with colours, shown on your page", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                text = { Column { Text(tr("Drawing / handwriting"), fontWeight = FontWeight.SemiBold); Text(tr("Draw with colours, shown on your page"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_DRAWING) },
                                 modifier = Modifier.testTag("create_drawing")
                             )
                             DropdownMenuItem(
-                                text = { Column { Text("Mind map", fontWeight = FontWeight.SemiBold); Text("Branches and ideas, shown on your page", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                text = { Column { Text(tr("Mind map"), fontWeight = FontWeight.SemiBold); Text(tr("Branches and ideas, shown on your page"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Hub, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_MINDMAP) },
                                 modifier = Modifier.testTag("create_mindmap")
                             )
                             DropdownMenuItem(
-                                text = { Column { Text("Typewriter", fontWeight = FontWeight.SemiBold); Text("Optional page with a fixed bar and a swinging lamp", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                text = { Column { Text(tr("Typewriter"), fontWeight = FontWeight.SemiBold); Text(tr("Optional page with a fixed bar and a swinging lamp"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                                 onClick = {
                                     createMenuOpen = false
@@ -525,13 +529,13 @@ fun HomeScreen(
                                 modifier = Modifier.testTag("create_typewriter")
                             )
                             DropdownMenuItem(
-                                text = { Text("Templates") },
+                                text = { Text(tr("Templates")) },
                                 leadingIcon = { Icon(Icons.Default.Hub, contentDescription = null) },
                                 onClick = { createMenuOpen = false; showTemplates = true },
                                 modifier = Modifier.testTag("create_templates")
                             )
                             DropdownMenuItem(
-                                text = { Text("Today's note") },
+                                text = { Text(tr("Today's note")) },
                                 leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onCreateDailyNote() },
                                 modifier = Modifier.testTag("fab_daily_note")
@@ -552,7 +556,7 @@ fun HomeScreen(
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.testTag("fab_new_note")
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "Create new note", modifier = Modifier.size(24.dp))
+                        Icon(Icons.Default.Add, contentDescription = tr("Create new note"), modifier = Modifier.size(24.dp))
                     }
                 }
             }
@@ -587,7 +591,7 @@ fun HomeScreen(
                     if (availableTags.isNotEmpty()) {
                         item {
                             FilterTagChip(
-                                label = "All",
+                                label = tr("All"),
                                 isSelected = selectedTag == null,
                                 onClick = { onSelectTag(null) }
                             )
@@ -605,7 +609,7 @@ fun HomeScreen(
                         val chosen = NoteColors.PALETTE.firstOrNull { selectedColor.equals(it.hex, ignoreCase = true) }
                         Box {
                             FilterTagChip(
-                                label = if (chosen != null) "Colour: ${chosen.name}" else "Colour",
+                                label = if (chosen != null) tr("Colour: ${chosen.name}") else tr("Colour"),
                                 isSelected = chosen != null,
                                 onClick = { colourMenuOpen = true }
                             )
@@ -614,7 +618,7 @@ fun HomeScreen(
                                 onDismissRequest = { colourMenuOpen = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Any colour") },
+                                    text = { Text(tr("Any colour")) },
                                     onClick = { colourMenuOpen = false; onSelectColor(null) }
                                 )
                                 NoteColors.PALETTE.take(8).forEach { colorItem ->
@@ -627,7 +631,7 @@ fun HomeScreen(
                                                     .background(colorItem.accent)
                                             )
                                         },
-                                        text = { Text(colorItem.name) },
+                                        text = { Text(tr(colorItem.name)) },
                                         onClick = { colourMenuOpen = false; onSelectColor(colorItem.hex) }
                                     )
                                 }
@@ -653,7 +657,7 @@ fun HomeScreen(
                 val canvasSection: @Composable () -> Unit = {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "DRAWINGS AND MIND MAPS",
+                            text = tr("DRAWINGS AND MIND MAPS"),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp)
@@ -682,7 +686,7 @@ fun HomeScreen(
                                                 .testTag("canvas_preview_${doc.id}")
                                         )
                                         Spacer(modifier = Modifier.height(6.dp))
-                                        Text(if (mind) "Mind map" else "Drawing", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(if (mind) tr("Mind map") else tr("Drawing"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = doc.title,
@@ -709,12 +713,12 @@ fun HomeScreen(
                             Text(text = "📝", fontSize = 48.sp)
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = if (searchQuery.isNotEmpty()) "No notes match \"$searchQuery\"" else if (selectedTag != null || selectedColor != null) "No notes in this view" else "No notes yet",
+                                text = if (searchQuery.isNotEmpty()) tr("No notes match \"$searchQuery\"") else if (selectedTag != null || selectedColor != null) tr("No notes in this view") else tr("No notes yet"),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Tap + to write your first note. Everything is saved on this device.",
+                                text = tr("Tap + to write your first note. Everything is saved on this device."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -734,7 +738,7 @@ fun HomeScreen(
                             if (pinnedNotes.isNotEmpty()) {
                                 item(span = StaggeredGridItemSpan.FullLine) {
                                     Text(
-                                        text = "PINNED",
+                                        text = tr("PINNED"),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.sp
@@ -758,7 +762,7 @@ fun HomeScreen(
                                 if (pinnedNotes.isNotEmpty()) {
                                     item(span = StaggeredGridItemSpan.FullLine) {
                                         Text(
-                                            text = "OTHERS",
+                                            text = tr("OTHERS"),
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 1.sp
@@ -791,7 +795,7 @@ fun HomeScreen(
                             if (pinnedNotes.isNotEmpty()) {
                                 item {
                                     Text(
-                                        text = "PINNED",
+                                        text = tr("PINNED"),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.sp
@@ -814,7 +818,7 @@ fun HomeScreen(
                                 if (pinnedNotes.isNotEmpty()) {
                                     item {
                                         Text(
-                                            text = "OTHERS",
+                                            text = tr("OTHERS"),
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 1.sp

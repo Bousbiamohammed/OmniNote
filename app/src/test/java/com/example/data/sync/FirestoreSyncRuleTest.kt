@@ -21,6 +21,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
 
         val note = NoteEntity(
             id = 101L,
+            syncId = "sync-101",
             title = "Alice Work Note",
             content = "# Meeting notes\n- [ ] Follow up with team",
             emoji = "📝",
@@ -36,7 +37,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
             repository.uploadNote(note)
         }
         assertTrue(result.isSuccess)
-        assertEquals("note_101", result.getOrNull())
+        assertEquals("sync-101", result.getOrNull())
 
         val cloudNotes = withTimeout(DEFAULT_TIMEOUT_MS) {
             repository.getCloudNotes()
@@ -54,6 +55,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
 
         val note = NoteEntity(
             id = 202L,
+            syncId = "sync-202",
             title = "Alice Secret",
             content = "Confidential",
             emoji = "🔒",
@@ -65,7 +67,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
 
         // Now Bob signs in
         signInTestUser(BOB_EMAIL)
-        val bobDocRef = firestore.collection("users").document(aliceUid).collection("notes").document("note_202")
+        val bobDocRef = firestore.collection("users").document(aliceUid).collection("notes").document("sync-202")
 
         val exception = assertThrows(FirebaseFirestoreException::class.java) {
             runBlocking {

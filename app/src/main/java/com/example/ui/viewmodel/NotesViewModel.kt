@@ -81,6 +81,84 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     val repository = NoteRepository(database.noteDao())
     val authManager = AuthManager(application)
     val firestoreSyncRepository = FirestoreSyncRepository(application)
+    private val syncEngine = com.example.data.sync.SyncEngine(application, database.noteDao(), firestoreSyncRepository)
+
+    private val settingsPrefs = application.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE)
+    private val _trashAutoDelete = MutableStateFlow(settingsPrefs.getBoolean("trash_auto_delete_30d", false))
+    /** Opt-in. Off by default: nothing is ever deleted automatically unless the user turns this on. */
+    val trashAutoDelete: StateFlow<Boolean> = _trashAutoDelete.asStateFlow()
+
+    fun setTrashAutoDelete(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (enabled) repository.stampUnknownTrashTimes(System.currentTimeMillis())
+            settingsPrefs.edit().putBoolean("trash_auto_delete_30d", enabled).apply()
+            _trashAutoDelete.value = enabled
+            if (enabled) purgeExpiredTrashNow()
+        }
+    }
+
+    /** Deletes trash older than 30 days, only when the option is on. */
+    fun purgeExpiredTrashNow() {
+        if (!_trashAutoDelete.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            for (syncId in repository.purgeExpiredTrash(System.currentTimeMillis())) syncEngine.onPermanentlyDeleted(syncId)
+        }
+    }
+
+    private val _syncConsentNeeded = MutableStateFlow(false)
+    /** True after sign-in until the user answers whether this device's notes may be uploaded to the account. */
+    val syncConsentNeeded: StateFlow<Boolean> = _syncConsentNeeded.asStateFlow()
+
+    private val _syncEnabled = MutableStateFlow(false)
+    /** True when the user turned two-way sync on for the signed-in account. */
+    val syncEnabled: StateFlow<Boolean> = _syncEnabled.asStateFlow()
+
+    private fun refreshConsent() {
+        val signedIn = firestoreSyncRepository.isUserSignedIn()
+        val c = if (signedIn) syncEngine.uploadConsent(firestoreSyncRepository.requireUserId()) else null
+        _syncConsentNeeded.value = signedIn && c == null
+        _syncEnabled.value = signedIn && c == true
+    }
+
+    /** Turns two-way sync on or off for this account. Off means no transfer in either direction. Can be changed any time. */
+    fun answerSyncConsent(enabled: Boolean) {
+        if (!firestoreSyncRepository.isUserSignedIn()) return
+        syncEngine.setUploadConsent(firestoreSyncRepository.requireUserId(), enabled)
+        refreshConsent()
+        if (enabled) syncWithCloud()
+    }
+
+    /** Explicit one-time action: adds this account's notes that are not on the phone. Uploads nothing, changes no existing note. */
+    fun downloadFromCloud(onComplete: (String) -> Unit) {
+        if (!firestoreSyncRepository.isUserSignedIn()) { onComplete("Please sign in first"); return }
+        viewModelScope.launch(Dispatchers.IO) {
+            val r = syncEngine.sync(downloadOnly = true)
+            val msg = r.getOrNull()?.let { "Added ${it.downloaded} note(s) from the cloud" + (if (it.errors.isNotEmpty()) ". Problem: ${it.errors.first()}" else "") }
+                ?: (r.exceptionOrNull()?.localizedMessage ?: "Download failed")
+            launch(Dispatchers.Main) { onComplete(msg) }
+        }
+    }
+
+    fun signInWithMicrosoft(activity: Activity, onError: (String) -> Unit) {
+        authManager.signInWithMicrosoft(activity = activity, scope = viewModelScope, onSuccess = { syncWithCloud() }, onError = onError)
+    }
+
+    /** Imports the chosen files. Reads only; the original files are never changed. */
+    fun importFiles(files: List<Pair<String, String>>, onDone: (String) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val parsed = files.map { (name, text) -> com.example.data.importer.NoteImport.parse(name, text) }
+            val plan = repository.importNotes(parsed.flatMap { it.notes })
+            val errors = parsed.filter { it.error != null }
+            val msg = buildString {
+                append("Imported ${plan.toAdd.size} note(s)")
+                if (plan.duplicates > 0) append(", skipped ${plan.duplicates} already here")
+                if (plan.renamed > 0) append(", ${plan.renamed} renamed with (imported)")
+                if (errors.isNotEmpty()) append(". Not imported: " + errors.joinToString("; ") { "${it.fileName}: ${it.error}" })
+            }
+            if (firestoreSyncRepository.isUserSignedIn()) syncWithCloud()
+            launch(Dispatchers.Main) { onDone(msg) }
+        }
+    }
     val taskRepository = TaskRepository(database.taskDao(), database.noteDao())
 
     val currentUser: StateFlow<FirebaseUser?> = authManager.currentUser
@@ -211,10 +289,12 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     init {
         // Silent auto-sign-in on startup
         authManager.attemptAutoSignIn(viewModelScope)
+        purgeExpiredTrashNow()
 
         // Observe auth state and trigger auto-sync when user is active
         viewModelScope.launch {
             currentUser.collect { user ->
+                refreshConsent()
                 if (user != null) {
                     syncWithCloud()
                 }
@@ -478,47 +558,24 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
 
     fun syncWithCloud(onComplete: ((Boolean, String) -> Unit)? = null) {
         if (!firestoreSyncRepository.isUserSignedIn()) {
-            onComplete?.invoke(false, "Please sign in with Google first")
+            onComplete?.invoke(false, "Please sign in first")
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
             _isSyncing.value = true
             try {
-                // 1. Upload local active notes to Firestore
-                val allLocal = repository.getAllActiveNotesList()
-                for (note in allLocal) {
-                    firestoreSyncRepository.uploadNote(note)
-                }
-
-                // 2. Fetch remote notes to merge any missing notes into local Room SQLite
-                val remoteResult = firestoreSyncRepository.getCloudNotes()
-                if (remoteResult.isSuccess) {
-                    val remoteNotes = remoteResult.getOrThrow()
-                    for (remote in remoteNotes) {
-                        val localExists = allLocal.any { it.title.equals(remote.title, ignoreCase = true) }
-                        if (!localExists && remote.title.isNotBlank()) {
-                            val newLocal = NoteEntity(
-                                title = remote.title,
-                                content = remote.content,
-                                emoji = remote.emoji,
-                                colorHex = remote.colorHex,
-                                bannerColor = remote.bannerColor,
-                                isPinned = remote.isPinned,
-                                isArchived = remote.isArchived,
-                                isTrashed = remote.isTrashed,
-                                tags = remote.tags,
-                                folder = remote.folder,
-                                createdAt = remote.createdAt?.toDate()?.time ?: System.currentTimeMillis(),
-                                updatedAt = remote.updatedAt?.toDate()?.time ?: System.currentTimeMillis()
-                            )
-                            repository.insert(newLocal)
-                        }
-                    }
-                }
-
-                _lastSyncTime.value = System.currentTimeMillis()
+                val result = syncEngine.sync()
                 _isSyncing.value = false
-                onComplete?.invoke(true, "Synchronized with Google Firestore")
+                val r = result.getOrNull()
+                if (r == null) {
+                    onComplete?.invoke(false, result.exceptionOrNull()?.localizedMessage ?: "Sync error")
+                } else {
+                    _lastSyncTime.value = System.currentTimeMillis()
+                    val ok = r.errors.isEmpty()
+                    if (!r.uploadAllowed) { onComplete?.invoke(false, "Sync is off for this account. Turn it on in the account dialog."); return@launch }
+                    val note = if (!r.crossDeviceDeletes) " Permanent deletes will not reach your other devices yet." else ""
+                    onComplete?.invoke(ok, (if (ok) "Synced: ${r.uploaded} up, ${r.downloaded} new, ${r.updatedHere} updated, ${r.keptBoth} kept as copies." else "Sync finished with problems: ${r.errors.first()}.") + note)
+                }
             } catch (e: Exception) {
                 _isSyncing.value = false
                 onComplete?.invoke(false, e.localizedMessage ?: "Sync error")
@@ -568,17 +625,17 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deletePermanently(id: Long) {
         viewModelScope.launch(Dispatchers.IO) {
+            val syncId = repository.getNoteById(id)?.syncId
             repository.deletePermanently(id)
-            if (firestoreSyncRepository.isUserSignedIn()) {
-                firestoreSyncRepository.deleteNote(id)
-            }
+            if (syncId != null) syncEngine.onPermanentlyDeleted(syncId)
         }
     }
 
     fun emptyTrash() {
         viewModelScope.launch(Dispatchers.IO) {
-            val trashed = repository.trashedNotes
+            val ids = database.noteDao().getEverything().filter { it.isTrashed }.map { it.syncId }
             repository.emptyTrash()
+            for (syncId in ids) syncEngine.onPermanentlyDeleted(syncId)
         }
     }
 
@@ -729,17 +786,19 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
 
     fun exportVaultJson(): String {
         return runBlocking(Dispatchers.IO) {
-            repository.exportVaultAsJson()
+            com.example.data.backup.FullBackup.export(database, CanvasDatabase.get(getApplication()), settingsPrefs)
         }
     }
 
     fun importVaultJson(json: String): Int {
         val count = runBlocking(Dispatchers.IO) {
-            repository.importVaultFromJson(json)
+            if (com.example.data.backup.FullBackup.isFullBackup(json)) {
+                com.example.data.backup.FullBackup.restore(database, CanvasDatabase.get(getApplication()), settingsPrefs, json).notesAdded
+            } else {
+                repository.importVaultFromJson(json)
+            }
         }
-        if (firestoreSyncRepository.isUserSignedIn()) {
-            syncWithCloud()
-        }
+        // Restore never uploads on its own: the user chooses Sync now.
         return count
     }
 

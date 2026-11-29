@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,7 +64,7 @@ fun WikiLinkPickerDialog(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Insert Obsidian WikiLink [[...]]",
+                    text = tr("Insert Obsidian WikiLink [[...]]"),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
@@ -73,7 +74,7 @@ fun WikiLinkPickerDialog(
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
-                    placeholder = { Text("Search or type note title...") },
+                    placeholder = { Text(tr("Search or type note title...")) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("wikilink_search_field")
@@ -111,7 +112,7 @@ fun WikiLinkPickerDialog(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Create link to new note: \"${search.trim()}\"",
+                                        text = tr("Create link to new note: \"${search.trim()}\""),
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             color = Color(0xFF818CF8),
                                             fontWeight = FontWeight.SemiBold
@@ -153,7 +154,7 @@ fun WikiLinkPickerDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(tr("Cancel"))
             }
         }
     )

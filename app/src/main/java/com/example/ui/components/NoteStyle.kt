@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.tr
+import com.example.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,7 +51,7 @@ data class NoteStyle(val size: Int = 1, val color: Int = 0, val font: Int = 0, v
     val isDefault: Boolean get() = size == 1 && color == 0 && font == 0 && bg == 0 && tw == 0
     val background: NoteBg? get() = if (bg <= 0) null else BACKGROUNDS[bg.coerceIn(0, BACKGROUNDS.lastIndex)]
     val fontSizeSp: Float get() = SIZES[size.coerceIn(0, SIZES.lastIndex)].second
-    val fontFamily: FontFamily? get() = FONTS[font.coerceIn(0, FONTS.lastIndex)].second
+    val fontFamily: FontFamily? get() = if (font in 0..FONTS.lastIndex) FONTS[font].second else null // unknown index (e.g. from a newer app): default font, never another choice
     /** Chosen colour, else a readable ink for the chosen page background, else null (theme colour). */
     val textColor: Color? get() = if (color > 0) COLORS[color.coerceIn(0, COLORS.lastIndex)].second else background?.ink
 
@@ -58,7 +61,13 @@ data class NoteStyle(val size: Int = 1, val color: Int = 0, val font: Int = 0, v
             "Default" to null,
             "Serif" to FontFamily.Serif,
             "Mono" to FontFamily.Monospace,
-            "Cursive" to FontFamily.Cursive
+            "Cursive" to FontFamily.Cursive,
+            // Arabic fonts (SIL Open Font License, generated into res/font at build time from app/fonts-src).
+            // Indexes 4..7 are stored inside notes: never reorder or remove.
+            "تجوال" to FontFamily(Font(R.font.tajawal_regular)),
+            "أميري" to FontFamily(Font(R.font.amiri_regular)),
+            "رقعة" to FontFamily(Font(R.font.aref_ruqaa_regular)),
+            "كوفي" to FontFamily(Font(R.font.reem_kufi))
         )
         val COLORS = listOf(
             "Auto" to Color.Unspecified,
@@ -127,7 +136,7 @@ private fun StyleChip(label: String, selected: Boolean, tag: String, fontFamily:
             .testTag(tag)
     ) {
         Text(
-            text = label,
+            text = tr(label),
             fontSize = 13.sp,
             fontFamily = fontFamily,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
@@ -163,7 +172,7 @@ fun NoteStyleBar(style: NoteStyle, onChange: (NoteStyle) -> Unit, modifier: Modi
                         .background(if (i == 0) MaterialTheme.colorScheme.onSurface else c)
                         .border(if (picked) 3.dp else 1.dp, if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
                         .clickable { onChange(style.copy(color = i)) }
-                        .semantics { contentDescription = "Colour $name" }
+                        .semantics { contentDescription = tr("Colour $name") }
                         .testTag("style_color_$i"),
                     contentAlignment = Alignment.Center
                 ) { if (i == 0) Text("A", fontSize = 12.sp, color = MaterialTheme.colorScheme.surface) }
@@ -184,7 +193,7 @@ fun NoteStyleBar(style: NoteStyle, onChange: (NoteStyle) -> Unit, modifier: Modi
                         .background(if (i == 0) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
                         .border(if (picked) 3.dp else 1.dp, if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
                         .clickable { onChange(style.copy(bg = i)) }
-                        .semantics { contentDescription = "Background ${bgItem.name}" }
+                        .semantics { contentDescription = tr("Background ${bgItem.name}") }
                         .testTag("style_bg_$i"),
                     contentAlignment = Alignment.Center
                 ) { if (i == 0) Text("-", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface) }

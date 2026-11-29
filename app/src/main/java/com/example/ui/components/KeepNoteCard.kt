@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.tr
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -131,7 +132,7 @@ fun KeepNoteCard(
                         ) {
                             Icon(
                                 imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                                contentDescription = if (note.isPinned) "Unpin note" else "Pin note",
+                                contentDescription = if (note.isPinned) tr("Unpin note") else tr("Pin note"),
                                 tint = if (note.isPinned) accentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -146,7 +147,7 @@ fun KeepNoteCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "More actions",
+                                    contentDescription = tr("More actions"),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -156,7 +157,7 @@ fun KeepNoteCard(
                                 onDismissRequest = { menuExpanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text(if (note.isArchived) "Unarchive" else "Archive") },
+                                    text = { Text(if (note.isArchived) tr("Unarchive") else tr("Archive")) },
                                     onClick = {
                                         menuExpanded = false
                                         onToggleArchive()
@@ -166,7 +167,7 @@ fun KeepNoteCard(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Move to Trash") },
+                                    text = { Text(tr("Move to Trash")) },
                                     onClick = {
                                         menuExpanded = false
                                         onDelete()
@@ -181,7 +182,7 @@ fun KeepNoteCard(
                 }
 
                 Text(
-                    text = note.title.ifEmpty { "Untitled" },
+                    text = note.title.ifEmpty { tr("Untitled") },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -261,7 +262,7 @@ fun KeepNoteCard(
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
                                 Text(
-                                    text = "${wikiLinks.size} links",
+                                    text = tr("${wikiLinks.size} links"),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Medium,

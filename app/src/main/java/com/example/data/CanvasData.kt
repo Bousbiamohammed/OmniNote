@@ -31,6 +31,9 @@ interface CanvasDao {
     @Query("SELECT * FROM canvas_docs ORDER BY updatedAt DESC")
     fun observeAll(): Flow<List<CanvasDocEntity>>
 
+    @Query("SELECT * FROM canvas_docs")
+    suspend fun allForBackup(): List<CanvasDocEntity>
+
     @Query("SELECT * FROM canvas_docs WHERE id = :id")
     suspend fun get(id: Long): CanvasDocEntity?
 

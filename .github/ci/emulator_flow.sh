@@ -637,6 +637,8 @@ tap_text "Typewriter"
 sleep 3
 assert_fg "typewriter machine editor"
 shot 24b-typewriter-machine-empty
+tap_text "Typewriter options"
+sleep 1
 tap_text "Swinging lamp"
 sleep 1
 shot 24c-lamp-a
@@ -661,7 +663,9 @@ adb shell input text "Machine%stest"
 sleep 1
 hide_kb
 tap_edit 1
-for c in H e l l o; do adb shell input text "$c"; sleep 0.4; done
+AUD=0
+for c in H e l l o; do adb shell input text "$c"; adb shell dumpsys audio 2>/dev/null | grep -i -E "player|piid|started|$PKG" >> "$OUT/audio-during-typing.txt"; adb shell dumpsys media.audio_flinger 2>/dev/null | grep -i -E "Track|active|$PKG" | head -20 >> "$OUT/audio-flinger-during-typing.txt"; sleep 0.4; done
+if grep -q "$PKG" "$OUT/audio-during-typing.txt" 2>/dev/null; then echo "PASS audio: the app opened an audio player while typing on the typewriter" >> "$OUT/steps.txt"; else echo "INFO audio: no app player seen in dumpsys audio during typing (emulator may not report short clicks); sound stays unverified" >> "$OUT/steps.txt"; fi
 adb shell input keyevent KEYCODE_ENTER
 sleep 1
 for c in W o r l d; do adb shell input text "$c"; sleep 0.4; done
@@ -868,9 +872,6 @@ adb shell input text "Styled%sbody%sline"
 sleep 1
 shot 40-style-set
 hide_kb
-sleep 1
-dump
-if grep -q 'text="Huge"' "$OUT/ui.xml" && grep -q 'text="Serif"' "$OUT/ui.xml" && grep -q 'text="Large"' "$OUT/ui.xml"; then echo "PASS style bar shows sizes and fonts in the editor" >> "$OUT/steps.txt"; else echo "FAIL style bar missing in the editor" >> "$OUT/steps.txt"; fi
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 assert_home "after style note"
@@ -892,6 +893,8 @@ if grep -q "omni-style:3,1,1,6" "$OUT/style-db.txt"; then echo "PASS style (Huge
 tap_card "STYLE8W"
 sleep 3
 shot 41-style-reopened
+dump
+if grep -q 'text="Huge"' "$OUT/ui.xml" && grep -q 'text="Serif"' "$OUT/ui.xml" && grep -q 'text="Large"' "$OUT/ui.xml"; then echo "PASS style bar shows sizes and fonts in the editor" >> "$OUT/steps.txt"; else echo "FAIL style bar missing in the editor" >> "$OUT/steps.txt"; fi
 dump
 python3 .github/ci/ui.py texts > "$OUT/texts-style-reopened.txt"
 cat "$OUT/texts-style-reopened.txt"

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +58,7 @@ fun EmojiPickerSheet(
                 .testTag("emoji_picker_sheet")
         ) {
             Text(
-                text = "Choose Page Icon (Notion Style)",
+                text = tr("Choose Page Icon (Notion Style)"),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface
             )

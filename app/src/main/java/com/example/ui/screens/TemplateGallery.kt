@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.tr
+import com.example.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +62,7 @@ private val TEMPLATES = listOf(
 fun TemplateGalleryDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Templates") },
+        title = { Text(tr("Templates")) },
         text = {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -82,9 +84,9 @@ fun TemplateGalleryDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                                     .clearAndSetSemantics { }
                             ) { TemplatePreview(t.id) }
                             Spacer(Modifier.height(8.dp))
-                            Text(t.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(tr(t.title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                t.description,
+                                tr(t.description),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -94,7 +96,7 @@ fun TemplateGalleryDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(tr("Close")) }
         }
     )
 }
@@ -106,7 +108,7 @@ private fun TemplatePreview(id: String) {
     val accent = MaterialTheme.colorScheme.primary
     when (id) {
         TEMPLATE_TODO -> Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-            listOf("Plan the week" to true, "Reply to messages" to false, "Buy groceries" to false).forEach { (label, done) ->
+            listOf(tr("Plan the week") to true, tr("Reply to messages") to false, tr("Buy groceries") to false).forEach { (label, done) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Canvas(modifier = Modifier.size(18.dp)) {
                         drawRoundRect(accent, Offset.Zero, Size(size.width, size.height), CornerRadius(4.dp.toPx()), style = Stroke(2.dp.toPx()))
@@ -125,8 +127,8 @@ private fun TemplatePreview(id: String) {
             }
         }
         TEMPLATE_NOTE -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Meeting note", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink)
-            Text("Agenda", style = MaterialTheme.typography.labelLarge, color = accent)
+            Text(tr("Meeting note"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink)
+            Text(tr("Agenda"), style = MaterialTheme.typography.labelLarge, color = accent)
             Canvas(modifier = Modifier.fillMaxWidth().height(40.dp)) {
                 for (i in 0..2) {
                     val y = 6.dp.toPx() + i * 14.dp.toPx()

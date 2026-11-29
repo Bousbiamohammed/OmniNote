@@ -1,5 +1,7 @@
 package com.example.ui.canvas
 
+import com.example.tr
+import com.example.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -100,10 +102,10 @@ fun DrawingScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Drawing") },
+                title = { Text(tr("Drawing")) },
                 navigationIcon = {
                     IconButton(onClick = { finish() }, modifier = Modifier.testTag("drawing_back")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
                     }
                 },
                 actions = {
@@ -115,7 +117,7 @@ fun DrawingScreen(
                         },
                         enabled = strokes.isNotEmpty(),
                         modifier = Modifier.heightIn(min = 48.dp).testTag("drawing_undo")
-                    ) { Text("Undo") }
+                    ) { Text(tr("Undo")) }
                     TextButton(
                         onClick = {
                             if (redo.isNotEmpty()) {
@@ -124,14 +126,14 @@ fun DrawingScreen(
                         },
                         enabled = redo.isNotEmpty(),
                         modifier = Modifier.heightIn(min = 48.dp).testTag("drawing_redo")
-                    ) { Text("Redo") }
+                    ) { Text(tr("Redo")) }
                     Box {
                         IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("drawing_menu")) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                            Icon(Icons.Default.MoreVert, contentDescription = tr("More actions"))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text("Clear page") },
+                                text = { Text(tr("Clear page")) },
                                 onClick = {
                                     menuOpen = false
                                     if (strokes.isNotEmpty()) {
@@ -140,7 +142,7 @@ fun DrawingScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Delete drawing") },
+                                text = { Text(tr("Delete drawing")) },
                                 onClick = { menuOpen = false; confirmDelete = true }
                             )
                         }
@@ -167,7 +169,7 @@ fun DrawingScreen(
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .clickable { penColor = c; eraser = false }
-                                .semantics { contentDescription = "Pen colour $name" }
+                                .semantics { contentDescription = tr("Pen colour $name") }
                                 .testTag("pen_color_$name"),
                             contentAlignment = Alignment.Center
                         ) {
@@ -187,9 +189,9 @@ fun DrawingScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PEN_WIDTHS.forEach { (w, name) ->
-                        ToolChip(name, selected = !eraser && penWidth == w) { penWidth = w; eraser = false }
+                        ToolChip(tr(name), selected = !eraser && penWidth == w) { penWidth = w; eraser = false }
                     }
-                    ToolChip("Eraser", selected = eraser) { eraser = true }
+                    ToolChip(tr("Eraser"), selected = eraser) { eraser = true }
                 }
             }
         }
@@ -246,7 +248,7 @@ fun DrawingScreen(
                             onDragCancel = { live.clear() }
                         )
                     }
-                    .semantics { contentDescription = "Drawing page" }
+                    .semantics { contentDescription = tr("Drawing page") }
             ) {
                 fun colorOf(c: Int) = if (c == 0) ink else Color(c)
                 for (s in strokes) {
@@ -276,7 +278,7 @@ fun DrawingScreen(
             }
             if (strokes.isEmpty() && live.isEmpty()) {
                 Text(
-                    "Draw or write here with your finger or a stylus",
+                    tr("Draw or write here with your finger or a stylus"),
                     modifier = Modifier.align(Alignment.Center).padding(32.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -288,12 +290,12 @@ fun DrawingScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this drawing?") },
-            text = { Text("This cannot be undone.") },
+            title = { Text(tr("Delete this drawing?")) },
+            text = { Text(tr("This cannot be undone.")) },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Delete") }
+                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(tr("Delete")) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } }
         )
     }
 }
@@ -316,7 +318,7 @@ internal fun ToolChip(label: String, selected: Boolean, onClick: () -> Unit) {
             )
         ) {
             Text(
-                label,
+                tr(label),
                 fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
             )
