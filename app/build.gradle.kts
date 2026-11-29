@@ -93,7 +93,7 @@ run {
       val text = parts.sortedBy { it.name }.joinToString("") { it.readText() }
       outDir.resolve("$name.ttf").writeBytes(Base64.getMimeDecoder().decode(text))
     }
-  listOf("tajawal_regular", "amiri_regular", "aref_ruqaa_regular", "reem_kufi").forEach {
+  listOf("tajawal_regular", "amiri_regular", "aref_ruqaa_regular", "reem_kufi", "special_elite_regular", "scheherazade_new_regular").forEach {
     check(outDir.resolve("$it.ttf").length() > 10_000L) { "Bundled font $it is missing or truncated" }
   }
 }
