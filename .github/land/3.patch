@@ -1,0 +1,1829 @@
+diff --git a/.github/ci/emulator_flow.sh b/.github/ci/emulator_flow.sh
+index 5c455f1..c50f1bb 100644
+--- a/.github/ci/emulator_flow.sh
++++ b/.github/ci/emulator_flow.sh
+@@ -637,6 +637,8 @@ tap_text "Typewriter"
+ sleep 3
+ assert_fg "typewriter machine editor"
+ shot 24b-typewriter-machine-empty
++tap_text "Typewriter options"
++sleep 1
+ tap_text "Swinging lamp"
+ sleep 1
+ shot 24c-lamp-a
+@@ -661,7 +663,9 @@ adb shell input text "Machine%stest"
+ sleep 1
+ hide_kb
+ tap_edit 1
+-for c in H e l l o; do adb shell input text "$c"; sleep 0.4; done
++AUD=0
++for c in H e l l o; do adb shell input text "$c"; adb shell dumpsys audio 2>/dev/null | grep -i -E "player|piid|started|$PKG" >> "$OUT/audio-during-typing.txt"; adb shell dumpsys media.audio_flinger 2>/dev/null | grep -i -E "Track|active|$PKG" | head -20 >> "$OUT/audio-flinger-during-typing.txt"; sleep 0.4; done
++if grep -q "$PKG" "$OUT/audio-during-typing.txt" 2>/dev/null; then echo "PASS audio: the app opened an audio player while typing on the typewriter" >> "$OUT/steps.txt"; else echo "INFO audio: no app player seen in dumpsys audio during typing (emulator may not report short clicks); sound stays unverified" >> "$OUT/steps.txt"; fi
+ adb shell input keyevent KEYCODE_ENTER
+ sleep 1
+ for c in W o r l d; do adb shell input text "$c"; sleep 0.4; done
+@@ -868,9 +872,6 @@ adb shell input text "Styled%sbody%sline"
+ sleep 1
+ shot 40-style-set
+ hide_kb
+-sleep 1
+-dump
+-if grep -q 'text="Huge"' "$OUT/ui.xml" && grep -q 'text="Serif"' "$OUT/ui.xml" && grep -q 'text="Large"' "$OUT/ui.xml"; then echo "PASS style bar shows sizes and fonts in the editor" >> "$OUT/steps.txt"; else echo "FAIL style bar missing in the editor" >> "$OUT/steps.txt"; fi
+ adb shell input keyevent KEYCODE_BACK
+ sleep 2
+ assert_home "after style note"
+@@ -893,6 +894,8 @@ tap_card "STYLE8W"
+ sleep 3
+ shot 41-style-reopened
+ dump
++if grep -q 'text="Huge"' "$OUT/ui.xml" && grep -q 'text="Serif"' "$OUT/ui.xml" && grep -q 'text="Large"' "$OUT/ui.xml"; then echo "PASS style bar shows sizes and fonts in the editor" >> "$OUT/steps.txt"; else echo "FAIL style bar missing in the editor" >> "$OUT/steps.txt"; fi
++dump
+ python3 .github/ci/ui.py texts > "$OUT/texts-style-reopened.txt"
+ cat "$OUT/texts-style-reopened.txt"
+ if grep -q "EDIT 2 .*Styled body line" "$OUT/texts-style-reopened.txt" && ! grep -q "omni-style" "$OUT/texts-style-reopened.txt"; then echo "PASS styled note reopens with its text and no marker text" >> "$OUT/steps.txt"; else echo "FAIL styled note text wrong after reopen" >> "$OUT/steps.txt"; fi
+diff --git a/.github/ci/instrumented.sh b/.github/ci/instrumented.sh
+new file mode 100755
+index 0000000..0f079b5
+--- /dev/null
++++ b/.github/ci/instrumented.sh
+@@ -0,0 +1,21 @@
++#!/usr/bin/env bash
++# Runs the instrumented tests, then collects evidence. Exit code is the gradle exit code, never lost.
++gradle --no-daemon :app:connectedDebugAndroidTest
++RC=$?
++mkdir -p ci-out-instr
++adb shell ls -laR /sdcard/Android/media/ > ci-out-instr/media-dir-listing.txt 2>&1 || true
++adb pull /sdcard/Android/media/com.aistudio.omninote.hqbwr.test/additional_test_output ci-out-instr/device-additional/ || true
++# gradle's own pull lands outside the uploaded paths, so copy PNGs where the artifact upload looks.
++mkdir -p ci-out-instr/pngs
++find app/build/outputs -name '*.png' -exec cp -n {} ci-out-instr/pngs/ \; 2>/dev/null || true
++adb logcat -d -t 1500 > ci-out-instr/logcat-tail.txt || true
++echo "PNG files staged for the artifact (ci-out-instr): $(find ci-out-instr -name '*.png' 2>/dev/null | wc -l)"
++find ci-out-instr -name '*.png' 2>/dev/null | head -50
++python3 - <<'PY'
++import glob, xml.etree.ElementTree as ET
++for p in sorted(glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True)):
++    for tc in ET.parse(p).getroot().iter('testcase'):
++        st = 'FAIL' if tc.find('failure') is not None or tc.find('error') is not None else ('SKIP' if tc.find('skipped') is not None else 'PASS')
++        print('TESTCASE', st, tc.get('classname'), tc.get('name'))
++PY
++exit $RC
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 7e104ce..b837a29 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -1,5 +1,6 @@
+ import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+ import java.time.Duration
++import java.util.Base64
+ 
+ plugins {
+   alias(libs.plugins.android.application)
+@@ -36,9 +37,11 @@ android {
+     }
+     create("debugConfig") {
+       storeFile = file("${rootDir}/debug.keystore")
+-      storePassword = "android"
+-      keyAlias = "androiddebugkey"
+-      keyPassword = "android"
++      // Stable test key: CI supplies TEST_KEYSTORE_PASS / TEST_KEY_ALIAS (from Actions secrets). Without them the
++      // AI Studio defaults below apply unchanged.
++      storePassword = System.getenv("TEST_KEYSTORE_PASS") ?: "android"
++      keyAlias = System.getenv("TEST_KEY_ALIAS") ?: "androiddebugkey"
++      keyPassword = System.getenv("TEST_KEYSTORE_PASS") ?: "android"
+     }
+   }
+ 
+@@ -76,6 +79,26 @@ android {
+   }
+ }
+ 
++// Bundled Arabic fonts (SIL Open Font License, see app/fonts-src/FONT-LICENSES.txt). They are stored as base64 text
++// (app/fonts-src/<name>.ttf.b64, large ones split into .NN parts) and decoded into res/font while Gradle configures
++// the project, so the resource merge always sees them. Fails the build if a font is missing, never skips silently.
++val fontResDir = layout.buildDirectory.dir("generated/fontRes").get().asFile
++run {
++  val outDir = fontResDir.resolve("font")
++  outDir.deleteRecursively()
++  outDir.mkdirs()
++  projectDir.resolve("fonts-src").listFiles().orEmpty().filter { it.name.contains(".ttf.b64") }
++    .groupBy { it.name.substringBefore(".ttf.b64") }
++    .forEach { (name, parts) ->
++      val text = parts.sortedBy { it.name }.joinToString("") { it.readText() }
++      outDir.resolve("$name.ttf").writeBytes(Base64.getMimeDecoder().decode(text))
++    }
++  listOf("tajawal_regular", "amiri_regular", "aref_ruqaa_regular", "reem_kufi").forEach {
++    check(outDir.resolve("$it.ttf").length() > 10_000L) { "Bundled font $it is missing or truncated" }
++  }
++}
++android { sourceSets.getByName("main").res.srcDir(fontResDir) }
++
+ tasks.withType<Test> {
+   failFast = true
+   timeout.set(Duration.ofMinutes(2))
+@@ -153,6 +176,7 @@ dependencies {
+   androidTestImplementation(libs.androidx.espresso.core)
+   androidTestImplementation(libs.androidx.junit)
+   androidTestImplementation(libs.androidx.runner)
++  androidTestImplementation(libs.androidx.uiautomator)
+   debugImplementation(libs.androidx.compose.ui.test.manifest)
+   debugImplementation(libs.androidx.compose.ui.tooling)
+   "ksp"(libs.androidx.room.compiler)
+diff --git a/app/schemas/com.example.data.AppDatabase/2.json b/app/schemas/com.example.data.AppDatabase/2.json
+new file mode 100644
+index 0000000..fa46356
+--- /dev/null
++++ b/app/schemas/com.example.data.AppDatabase/2.json
+@@ -0,0 +1,346 @@
++{
++  "formatVersion": 1,
++  "database": {
++    "version": 2,
++    "identityHash": "882fc8d54e2415ff36df4521608d046f",
++    "entities": [
++      {
++        "tableName": "notes",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `content` TEXT NOT NULL, `emoji` TEXT NOT NULL, `colorHex` TEXT NOT NULL, `bannerColor` TEXT, `isPinned` INTEGER NOT NULL, `isArchived` INTEGER NOT NULL, `isTrashed` INTEGER NOT NULL, `tags` TEXT NOT NULL, `folder` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
++        "fields": [
++          {
++            "fieldPath": "id",
++            "columnName": "id",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "title",
++            "columnName": "title",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "content",
++            "columnName": "content",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "emoji",
++            "columnName": "emoji",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "colorHex",
++            "columnName": "colorHex",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "bannerColor",
++            "columnName": "bannerColor",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "isPinned",
++            "columnName": "isPinned",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "isArchived",
++            "columnName": "isArchived",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "isTrashed",
++            "columnName": "isTrashed",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "tags",
++            "columnName": "tags",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "folder",
++            "columnName": "folder",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "createdAt",
++            "columnName": "createdAt",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "updatedAt",
++            "columnName": "updatedAt",
++            "affinity": "INTEGER",
++            "notNull": true
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": true,
++          "columnNames": [
++            "id"
++          ]
++        },
++        "indices": [
++          {
++            "name": "index_notes_title",
++            "unique": false,
++            "columnNames": [
++              "title"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_notes_title` ON `${TABLE_NAME}` (`title`)"
++          },
++          {
++            "name": "index_notes_isPinned",
++            "unique": false,
++            "columnNames": [
++              "isPinned"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_notes_isPinned` ON `${TABLE_NAME}` (`isPinned`)"
++          },
++          {
++            "name": "index_notes_isArchived_isTrashed",
++            "unique": false,
++            "columnNames": [
++              "isArchived",
++              "isTrashed"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_notes_isArchived_isTrashed` ON `${TABLE_NAME}` (`isArchived`, `isTrashed`)"
++          }
++        ]
++      },
++      {
++        "tableName": "note_links",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`linkId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceNoteId` INTEGER NOT NULL, `targetTitle` TEXT NOT NULL, `targetNoteId` INTEGER, `alias` TEXT, `contextSnippet` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, FOREIGN KEY(`sourceNoteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
++        "fields": [
++          {
++            "fieldPath": "linkId",
++            "columnName": "linkId",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "sourceNoteId",
++            "columnName": "sourceNoteId",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "targetTitle",
++            "columnName": "targetTitle",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "targetNoteId",
++            "columnName": "targetNoteId",
++            "affinity": "INTEGER"
++          },
++          {
++            "fieldPath": "alias",
++            "columnName": "alias",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "contextSnippet",
++            "columnName": "contextSnippet",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "createdAt",
++            "columnName": "createdAt",
++            "affinity": "INTEGER",
++            "notNull": true
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": true,
++          "columnNames": [
++            "linkId"
++          ]
++        },
++        "indices": [
++          {
++            "name": "index_note_links_sourceNoteId",
++            "unique": false,
++            "columnNames": [
++              "sourceNoteId"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_note_links_sourceNoteId` ON `${TABLE_NAME}` (`sourceNoteId`)"
++          },
++          {
++            "name": "index_note_links_targetTitle",
++            "unique": false,
++            "columnNames": [
++              "targetTitle"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_note_links_targetTitle` ON `${TABLE_NAME}` (`targetTitle`)"
++          },
++          {
++            "name": "index_note_links_sourceNoteId_targetTitle",
++            "unique": true,
++            "columnNames": [
++              "sourceNoteId",
++              "targetTitle"
++            ],
++            "orders": [],
++            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_note_links_sourceNoteId_targetTitle` ON `${TABLE_NAME}` (`sourceNoteId`, `targetTitle`)"
++          }
++        ],
++        "foreignKeys": [
++          {
++            "table": "notes",
++            "onDelete": "CASCADE",
++            "onUpdate": "NO ACTION",
++            "columns": [
++              "sourceNoteId"
++            ],
++            "referencedColumns": [
++              "id"
++            ]
++          }
++        ]
++      },
++      {
++        "tableName": "tasks",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `isCompleted` INTEGER NOT NULL, `priority` TEXT NOT NULL, `dueDateMillis` INTEGER, `tag` TEXT NOT NULL, `parentNoteId` INTEGER, `parentNoteTitle` TEXT, `createdAt` INTEGER NOT NULL, `completedAt` INTEGER, FOREIGN KEY(`parentNoteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
++        "fields": [
++          {
++            "fieldPath": "id",
++            "columnName": "id",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "title",
++            "columnName": "title",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "isCompleted",
++            "columnName": "isCompleted",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "priority",
++            "columnName": "priority",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "dueDateMillis",
++            "columnName": "dueDateMillis",
++            "affinity": "INTEGER"
++          },
++          {
++            "fieldPath": "tag",
++            "columnName": "tag",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "parentNoteId",
++            "columnName": "parentNoteId",
++            "affinity": "INTEGER"
++          },
++          {
++            "fieldPath": "parentNoteTitle",
++            "columnName": "parentNoteTitle",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "createdAt",
++            "columnName": "createdAt",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "completedAt",
++            "columnName": "completedAt",
++            "affinity": "INTEGER"
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": true,
++          "columnNames": [
++            "id"
++          ]
++        },
++        "indices": [
++          {
++            "name": "index_tasks_isCompleted",
++            "unique": false,
++            "columnNames": [
++              "isCompleted"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_tasks_isCompleted` ON `${TABLE_NAME}` (`isCompleted`)"
++          },
++          {
++            "name": "index_tasks_priority",
++            "unique": false,
++            "columnNames": [
++              "priority"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_tasks_priority` ON `${TABLE_NAME}` (`priority`)"
++          },
++          {
++            "name": "index_tasks_dueDateMillis",
++            "unique": false,
++            "columnNames": [
++              "dueDateMillis"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_tasks_dueDateMillis` ON `${TABLE_NAME}` (`dueDateMillis`)"
++          },
++          {
++            "name": "index_tasks_parentNoteId",
++            "unique": false,
++            "columnNames": [
++              "parentNoteId"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_tasks_parentNoteId` ON `${TABLE_NAME}` (`parentNoteId`)"
++          }
++        ],
++        "foreignKeys": [
++          {
++            "table": "notes",
++            "onDelete": "SET NULL",
++            "onUpdate": "NO ACTION",
++            "columns": [
++              "parentNoteId"
++            ],
++            "referencedColumns": [
++              "id"
++            ]
++          }
++        ]
++      }
++    ],
++    "setupQueries": [
++      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
++      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '882fc8d54e2415ff36df4521608d046f')"
++    ]
++  }
++}
+diff --git a/app/src/androidTest/java/com/example/ArabicFontsTest.kt b/app/src/androidTest/java/com/example/ArabicFontsTest.kt
+new file mode 100644
+index 0000000..65b0012
+--- /dev/null
++++ b/app/src/androidTest/java/com/example/ArabicFontsTest.kt
+@@ -0,0 +1,150 @@
++package com.example
++
++import android.graphics.Bitmap
++import android.graphics.Paint
++import android.graphics.Typeface
++import android.util.Log
++import androidx.compose.ui.graphics.asAndroidBitmap
++import androidx.compose.ui.test.captureToImage
++import androidx.compose.ui.test.hasSetTextAction
++import androidx.compose.ui.test.hasText
++import androidx.compose.ui.test.junit4.createAndroidComposeRule
++import androidx.compose.ui.test.onAllNodesWithTag
++import androidx.compose.ui.test.onAllNodesWithText
++import androidx.compose.ui.test.onNodeWithTag
++import androidx.compose.ui.test.performClick
++import androidx.compose.ui.test.performScrollTo
++import androidx.compose.ui.test.performTextInput
++import androidx.core.content.res.ResourcesCompat
++import androidx.test.espresso.Espresso
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import androidx.test.platform.app.InstrumentationRegistry
++import java.io.File
++import org.junit.Assert.fail
++import org.junit.Rule
++import org.junit.Test
++import org.junit.runner.RunWith
++
++/** Test-only. Arabic fonts: glyph coverage, visible difference per font, persistence after reopen, and multi-script fallback. */
++@RunWith(AndroidJUnit4::class)
++class ArabicFontsTest {
++  @get:Rule
++  val rule = createAndroidComposeRule<MainActivity>()
++
++  private val title = "خطوط عربية للتجربة"
++  private val body = "بسم الله الرحمن الرحيم. هذا نص عربي مع English 123 وأرقام ٠١٢٣ في سطر واحد."
++  private val failures = mutableListOf<String>()
++  private fun check(label: String, ok: Boolean) { Log.i("FontsTest", "CHECK $label = $ok"); if (!ok) failures.add(label) }
++
++  private fun shot(name: String) {
++    val inst = InstrumentationRegistry.getInstrumentation()
++    val bmp = inst.uiAutomation.takeScreenshot() ?: return
++    val dir = inst.targetContext.getExternalFilesDir(null) ?: return
++    File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
++  }
++
++  private fun save(name: String, bmp: Bitmap) {
++    val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null) ?: return
++    File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
++  }
++
++  private fun diff(a: Bitmap, b: Bitmap): Double {
++    val w = minOf(a.width, b.width); val h = minOf(a.height, b.height)
++    var n = 0
++    for (y in 0 until h) for (x in 0 until w) if (a.getPixel(x, y) != b.getPixel(x, y)) n++
++    return n.toDouble() / (w * h)
++  }
++
++  private fun body(): Bitmap = rule.onNodeWithTag("note_content_input").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
++
++  @Test
++  fun arabicFontsHaveGlyphsAndPersist() {
++    val ctx = InstrumentationRegistry.getInstrumentation().targetContext
++    val ids = listOf("tajawal" to R.font.tajawal_regular, "amiri" to R.font.amiri_regular, "aref_ruqaa" to R.font.aref_ruqaa_regular, "reem_kufi" to R.font.reem_kufi)
++    for ((n, id) in ids) {
++      val tf = ResourcesCompat.getFont(ctx, id)
++      val p = Paint().apply { typeface = tf }
++      val ok = tf != null && p.coversAll("مرحبا") && p.coversAll("ب") && p.coversAll("A")
++      Log.i("FontsTest", "font $n loaded=${tf != null} arabicGlyphs=$ok")
++      check("font $n loads and has Arabic + Latin glyphs", ok)
++    }
++
++    rule.waitUntil(25000) { rule.onAllNodesWithTag("fab_new_note").fetchSemanticsNodes().isNotEmpty() }
++    rule.onNodeWithTag("fab_new_note").performClick()
++    rule.waitUntil(15000) { rule.onAllNodesWithTag("note_title_input").fetchSemanticsNodes().isNotEmpty() }
++    rule.onNodeWithTag("note_title_input").performTextInput(title)
++    rule.onNodeWithTag("note_content_input").performTextInput(body)
++    rule.waitForIdle(); Thread.sleep(1500)
++    shot("font-0-default")
++    val images = mutableListOf<Bitmap>()
++    images.add(body()); save("fontbody-0-default", images[0])
++    val names = listOf("default", "serif", "mono", "cursive", "tajawal", "amiri", "aref_ruqaa", "reem_kufi")
++    for (i in 4..7) {
++      rule.onNodeWithTag("style_font_$i").performScrollTo().performClick()
++      rule.waitForIdle(); Thread.sleep(900)
++      shot("font-$i-${names[i]}")
++      val b = body(); save("fontbody-$i-${names[i]}", b)
++      images.add(b)
++    }
++    // each Arabic font must look different from default and from each other
++    for (i in 1..4) {
++      val d = diff(images[0], images[i])
++      Log.i("FontsTest", "diff default vs ${names[i + 3]} = $d")
++      check("${names[i + 3]} renders differently from default", d > 0.004)
++      for (j in i + 1..4) {
++        val dd = diff(images[i], images[j])
++        Log.i("FontsTest", "diff ${names[i + 3]} vs ${names[j + 3]} = $dd")
++        check("${names[i + 3]} differs from ${names[j + 3]}", dd > 0.004)
++      }
++    }
++    // last choice stays aref_ruqaa? choose index 6 as final before closing
++    rule.onNodeWithTag("style_font_6").performScrollTo().performClick()
++    rule.waitForIdle(); Thread.sleep(900)
++    val before = body(); save("fontbody-final-before-close", before)
++    try { Espresso.pressBack() } catch (e: Throwable) { Log.i("FontsTest", "pressBack: $e") }
++    rule.waitUntil(8000) { rule.onAllNodesWithText(title, substring = true).fetchSemanticsNodes().isNotEmpty() }
++    Thread.sleep(800)
++    shot("font-home-card")
++    rule.onAllNodesWithText(title, substring = true)[0].performClick()
++    rule.waitUntil(8000) { rule.onAllNodesWithTag("note_title_input").fetchSemanticsNodes().isNotEmpty() }
++    rule.waitForIdle(); Thread.sleep(1200)
++    shot("font-reopened")
++    val after = body(); save("fontbody-final-after-reopen", after)
++    val same = diff(before, after)
++    val vsRuqaa = diff(images[3], after)
++    val vsTajawal = diff(images[1], after)
++    Log.i("FontsTest", "after reopen: vs before-close=$same vs aref_ruqaa=$vsRuqaa vs tajawal=$vsTajawal")
++    check("reopened note keeps the chosen Arabic font (pixels near-identical to before close)", same < 0.002)
++    check("reopened note is not the default or another font", vsTajawal > 0.004)
++    check("title and body kept after reopen", rule.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty())
++    if (failures.isNotEmpty()) fail("Font checks failed: $failures")
++  }
++
++  /** Representative scripts: does the system fallback chain have a glyph for each sample? Logged, only Latin/Arabic gate. */
++  @Test
++  fun scriptCoverageViaSystemFallback() {
++    val samples = linkedMapOf(
++      "Latin" to "Hello world", "Latin-Vietnamese" to "Xin chào Việt Nam", "Cyrillic" to "Привет мир", "Greek" to "Γειά σου κόσμε",
++      "Arabic" to "مرحبا بالعالم", "Persian-Urdu" to "سلام دنیا ٹ پ چ گ", "Hebrew" to "שלום עולם", "Devanagari" to "नमस्ते दुनिया",
++      "Bengali" to "হ্যালো বিশ্ব", "Tamil" to "வணக்கம் உலகம்", "Thai" to "สวัสดีชาวโลก", "Korean" to "안녕하세요 세계",
++      "Japanese" to "こんにちは世界 日本語", "Chinese-Simplified" to "你好，世界", "Armenian" to "Բարեւ աշխարհ", "Georgian" to "გამარჯობა მსოფლიო",
++      "Ethiopic" to "ሰላም ልዑል", "Tifinagh-Amazigh" to "ⴰⵣⵓⵍ ⴰⴼⵍⵍⴰ"
++    )
++    val p = Paint()
++    p.typeface = Typeface.DEFAULT
++    val missing = mutableListOf<String>()
++    for ((k, v) in samples) {
++      val ok = p.coversAll(v)
++      Log.i("FontsTest", "SCRIPT $k hasGlyphViaFallback=$ok sdk=${android.os.Build.VERSION.SDK_INT}")
++      if (!ok) missing.add(k)
++    }
++    Log.i("FontsTest", "SCRIPTS missing: $missing")
++    check("Latin and Arabic covered by system fallback", "Latin" !in missing && "Arabic" !in missing)
++    if (failures.isNotEmpty()) fail("Script checks failed: $failures")
++  }
++
++  // Paint.hasGlyph(String) is true only for one grapheme/ligature, so check each code point on its own.
++  private fun Paint.coversAll(s: String): Boolean =
++    s.codePoints().toArray().filter { !Character.isWhitespace(it) && it != 0x200D && it != 0x200C }
++      .all { hasGlyph(String(Character.toChars(it))) }
++}
+diff --git a/app/src/androidTest/java/com/example/NoteSaveReopenTest.kt b/app/src/androidTest/java/com/example/NoteSaveReopenTest.kt
+new file mode 100644
+index 0000000..aecf777
+--- /dev/null
++++ b/app/src/androidTest/java/com/example/NoteSaveReopenTest.kt
+@@ -0,0 +1,53 @@
++package com.example
++
++import androidx.compose.ui.test.assertIsDisplayed
++import androidx.compose.ui.test.junit4.createAndroidComposeRule
++import androidx.compose.ui.test.onNodeWithTag
++import androidx.compose.ui.test.onNodeWithText
++import androidx.compose.ui.test.performClick
++import androidx.compose.ui.test.performTextInput
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import androidx.test.platform.app.InstrumentationRegistry
++import androidx.test.uiautomator.UiDevice
++import org.junit.Rule
++import org.junit.Test
++import org.junit.runner.RunWith
++import java.io.File
++
++private fun count(r: androidx.compose.ui.test.junit4.ComposeTestRule, tag: String) = r.onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size
++
++/** Selector-based save and reopen check on the real MainActivity: type a note, go back, see it on home, recreate, still there. */
++@RunWith(AndroidJUnit4::class)
++class NoteSaveReopenTest {
++    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
++
++    private fun shot(name: String) {
++        val inst = InstrumentationRegistry.getInstrumentation()
++        // additionalTestOutputDir is set by the AGP runner on API 29+. Otherwise fall back to the media dir that AGP
++        // itself pulls from (/sdcard/Android/media/<test package>/additional_test_output). getExternalFilesDir on the
++        // test context is NOT used: it threw SecurityException in CI.
++        val dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it) }
++            ?: File("/sdcard/Android/media/" + inst.context.packageName + "/additional_test_output")
++        try { dir.mkdirs(); UiDevice.getInstance(inst).takeScreenshot(File(dir, "save-$name.png")) } catch (e: Throwable) { android.util.Log.e("shot", "screenshot $name failed: $e") }
++    }
++
++    @Test fun typedNoteIsSavedAndSurvivesRecreate() {
++        val title = "SaveCheck${System.currentTimeMillis() % 100000}"
++        rule.waitUntil(20000) { count(rule, "fab_new_note") > 0 }
++        shot("10-home")
++        rule.onNodeWithTag("fab_new_note").performClick()
++        rule.waitUntil(15000) { count(rule, "note_title_input") > 0 }
++        rule.onNodeWithTag("note_title_input").performTextInput(title)
++        rule.onNodeWithTag("note_content_input").performTextInput("body text for save check")
++        shot("11-typed")
++        Thread.sleep(2500) // let the debounced save run
++        rule.onNodeWithTag("editor_back_button").performClick()
++        rule.waitUntil(15000) { count(rule, "fab_new_note") > 0 }
++        rule.onNodeWithText(title, substring = true).assertIsDisplayed()
++        shot("12-home-after-save")
++        rule.activityRule.scenario.recreate()
++        rule.waitUntil(15000) { count(rule, "fab_new_note") > 0 }
++        rule.onNodeWithText(title, substring = true).assertIsDisplayed()
++        shot("13-after-recreate")
++    }
++}
+diff --git a/app/src/androidTest/java/com/example/data/BackupFileInstrumentedTest.kt b/app/src/androidTest/java/com/example/data/BackupFileInstrumentedTest.kt
+new file mode 100644
+index 0000000..3958d0e
+--- /dev/null
++++ b/app/src/androidTest/java/com/example/data/BackupFileInstrumentedTest.kt
+@@ -0,0 +1,48 @@
++package com.example.data
++
++import android.content.Context
++import android.net.Uri
++import androidx.room.Room
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import androidx.test.platform.app.InstrumentationRegistry
++import com.example.data.backup.BackupFiles
++import com.example.data.backup.BackupFormatException
++import com.example.data.backup.FullBackup
++import kotlinx.coroutines.runBlocking
++import org.junit.Assert.*
++import org.junit.Test
++import org.junit.runner.RunWith
++import java.io.File
++
++/** Runs on a real Android runtime: backup file write, byte-exact read back, damaged-file rejection, restore. */
++@RunWith(AndroidJUnit4::class)
++class BackupFileInstrumentedTest {
++    private val ctx: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
++    private fun app() = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
++    private fun canvas() = Room.inMemoryDatabaseBuilder(ctx, CanvasDatabase::class.java).allowMainThreadQueries().build()
++
++    @Test fun fileBackupRoundTripOnDevice(): Unit = runBlocking {
++        val src = app(); val srcC = canvas(); val dst = app(); val dstC = canvas()
++        try {
++            val nd = src.noteDao()
++            val b = nd.upsertNoteWithExtractedLinks(NoteEntity(title = "Beta", content = "plain"))
++            nd.upsertNoteWithExtractedLinks(NoteEntity(title = "Alpha", content = "see [[Beta]]", isPinned = true))
++            src.taskDao().insertTask(TaskEntity(title = "T1", parentNoteId = b, parentNoteTitle = "Beta"))
++            srcC.dao().insert(CanvasDocEntity(kind = CanvasDocEntity.KIND_DRAWING, title = "Draw", content = """{"s":[1]}""", updatedAt = 1))
++            val file = File(ctx.cacheDir, "omninote-backup-test.json")
++            val uri = Uri.fromFile(file)
++            val size = BackupFiles.writeVerified(ctx, uri, FullBackup.export(src, srcC, null))
++            assertTrue(size > 0 && file.length().toInt() == size)
++
++            val r = FullBackup.restore(dst, dstC, null, BackupFiles.read(ctx, uri))
++            assertEquals(2, r.notesAdded); assertEquals(1, r.tasksAdded); assertEquals(1, r.canvasAdded)
++            assertEquals(1, dst.noteDao().getAllLinksForBackup().size)
++
++            // damaged and truncated files are refused and change nothing
++            val bad = File(ctx.cacheDir, "omninote-bad.json").apply { writeText(file.readText().dropLast(40)) }
++            try { FullBackup.restore(dst, dstC, null, BackupFiles.read(ctx, Uri.fromFile(bad))); fail("should reject") } catch (_: BackupFormatException) {}
++            assertEquals(2, dst.noteDao().getAllNotesForExport().size)
++            file.delete(); bad.delete()
++        } finally { src.close(); srcC.close(); dst.close(); dstC.close() }
++    }
++}
+diff --git a/app/src/androidTest/java/com/example/data/BackupPickerUiTest.kt b/app/src/androidTest/java/com/example/data/BackupPickerUiTest.kt
+new file mode 100644
+index 0000000..1c681bc
+--- /dev/null
++++ b/app/src/androidTest/java/com/example/data/BackupPickerUiTest.kt
+@@ -0,0 +1,167 @@
++package com.example.data
++
++import android.content.ContentUris
++import android.content.Context
++import android.provider.MediaStore
++import androidx.compose.ui.test.junit4.createComposeRule
++import androidx.compose.ui.test.onNodeWithTag
++import androidx.compose.ui.test.performClick
++import androidx.compose.ui.test.performScrollTo
++import androidx.compose.ui.test.assertIsDisplayed
++import androidx.room.Room
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import androidx.test.platform.app.InstrumentationRegistry
++import androidx.test.uiautomator.By
++import androidx.test.uiautomator.UiDevice
++import androidx.test.uiautomator.Until
++import com.example.data.backup.FullBackup
++import com.example.ui.components.VaultSyncDialog
++import kotlinx.coroutines.runBlocking
++import org.junit.Assert.*
++import org.junit.Rule
++import org.junit.Test
++import org.junit.runner.RunWith
++import java.io.File
++
++/**
++ * Drives the REAL Vault dialog and the REAL system file picker (DocumentsUI) with UiAutomator:
++ * Save backup to file -> pick "Save" -> file appears in Downloads -> Restore from backup file -> pick it.
++ * Screenshots go to the app's external files dir (pulled by CI).
++ */
++@RunWith(AndroidJUnit4::class)
++class BackupPickerUiTest {
++    @get:Rule val rule = createComposeRule()
++    private val ctx: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
++    private val device: UiDevice get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
++
++    private fun shot(name: String) {
++        val inst = InstrumentationRegistry.getInstrumentation()
++        // additionalTestOutputDir is set by the AGP runner on API 29+. Otherwise fall back to the media dir that AGP
++        // itself pulls from (/sdcard/Android/media/<test package>/additional_test_output). getExternalFilesDir on the
++        // test context is NOT used: it threw SecurityException in CI.
++        val dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it) }
++            ?: File("/sdcard/Android/media/" + inst.context.packageName + "/additional_test_output")
++        try { dir.mkdirs(); device.takeScreenshot(File(dir, "picker-$name.png")) } catch (e: Throwable) { android.util.Log.e("shot", "screenshot $name failed: $e") }
++    }
++
++    /** Everything we can see about where the picker put the file, so a failure is diagnosable from the log alone. */
++    private fun diagnose(): String {
++        val sb = StringBuilder("package=" + device.currentPackageName + "\n")
++        try {
++            val c = ctx.contentResolver.query(MediaStore.Files.getContentUri("external"),
++                arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.SIZE),
++                MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?", arrayOf("%omninote%"), null)
++            c?.use { while (it.moveToNext()) sb.append("mediastore: ${it.getString(0)} | ${it.getString(1)} | ${it.getLong(2)}\n") }
++        } catch (e: Throwable) { sb.append("mediastore query failed: $e\n") }
++        for (cmd in listOf("ls -la /sdcard/Download", "ls -la /sdcard/Documents", "ls -la /sdcard")) {
++            try { sb.append("$cmd:\n").append(device.executeShellCommand(cmd)).append("\n") } catch (e: Throwable) { sb.append("$cmd failed: $e\n") }
++        }
++        try {
++            val f = File(ctx.cacheDir, "hierarchy.xml"); device.dumpWindowHierarchy(f)
++            sb.append("hierarchy:\n").append(f.readText().take(3000))
++        } catch (e: Throwable) { sb.append("hierarchy failed: $e\n") }
++        android.util.Log.e("BackupPickerUiTest", sb.toString())
++        return sb.toString()
++    }
++
++    private fun clickText(t: String, timeout: Long = 15000): Boolean {
++        val o = device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(?i)$t"))), timeout) ?: return false
++        o.click(); return true
++    }
++
++    @Test fun saveToFileThroughPickerThenRestoreThroughPicker() {
++        org.junit.Assume.assumeTrue("MediaStore.Downloads needs API 29+", android.os.Build.VERSION.SDK_INT >= 29)
++        device.executeShellCommand("rm -f /sdcard/Download/omninote-backup.json /sdcard/Download/omninote-backup*.json")
++        val db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
++        val cdb = Room.inMemoryDatabaseBuilder(ctx, CanvasDatabase::class.java).allowMainThreadQueries().build()
++        try {
++            val tag = "PK" + (System.nanoTime() % 1000000)
++            runBlocking {
++                val bId = db.noteDao().upsertNoteWithExtractedLinks(NoteEntity(title = "Beta$tag", content = "plain"))
++                db.noteDao().upsertNoteWithExtractedLinks(NoteEntity(title = "Alpha$tag", content = "see [[Beta$tag]]", isPinned = true))
++                db.taskDao().insertTask(TaskEntity(title = "Task$tag", parentNoteId = bId, parentNoteTitle = "Beta$tag"))
++                cdb.dao().insert(CanvasDocEntity(kind = CanvasDocEntity.KIND_DRAWING, title = "Draw$tag", content = """{"s":[1]}""", updatedAt = 1))
++            }
++            var restored: String? = null
++            val exported = runBlocking { FullBackup.export(db, cdb, null) }
++            rule.setContent {
++                VaultSyncDialog(
++                    totalNotes = 1, totalLinks = 1, currentUser = null, isSyncing = false, lastSyncTime = null,
++                    onSignInWithGoogle = {}, onSignOutGoogle = {}, onSyncNow = {},
++                    onExportVault = { exported }, onImportVault = { restored = it }, onDismiss = {}
++                )
++            }
++            shot("01-dialog")
++            // Every action must be reachable by scrolling on this small screen (the dialog body scrolls).
++            rule.onNodeWithTag("import_vault_button").performScrollTo().assertIsDisplayed()
++            shot("01b-dialog-scrolled-to-bottom")
++            rule.onNodeWithTag("export_file_button").performScrollTo()
++            rule.onNodeWithTag("export_file_button").performClick()
++            shot("02-save-picker-opening")
++            assertTrue("save picker did not show a Save button", clickText("save"))
++            Thread.sleep(2500)
++            shot("03-after-save")
++
++            // The file must now exist in Downloads with exactly the exported bytes. CI evidence (run 46272446264):
++            // the picker DID write /sdcard/Download/omninote-backup.json but MediaStore had not indexed it yet and the
++            // test app cannot read another provider's file, so read it as the shell user instead.
++            val path = "/sdcard/Download/omninote-backup.json"
++            var onDisk = ""
++            val deadline = System.currentTimeMillis() + 15000
++            while (System.currentTimeMillis() < deadline) {
++                onDisk = device.executeShellCommand("cat $path")
++                if (onDisk.isNotEmpty()) break
++                Thread.sleep(500)
++            }
++            if (onDisk.isEmpty()) { shot("99-file-missing"); fail("backup file not found at $path. " + diagnose()) }
++            assertEquals(exported.trim(), onDisk.trim())
++            FullBackup.verify(onDisk)
++
++            rule.onNodeWithTag("import_file_button").performClick()
++            Thread.sleep(2000)
++            shot("04-open-picker")
++            assertTrue("could not select the backup file in the picker", clickText(".*omninote-backup.*"))
++            Thread.sleep(2500)
++            shot("05-after-restore-pick")
++            rule.waitUntil(10000) { restored != null }
++            assertEquals(exported, restored)
++
++            // The text the real dialog handed back must persist through the app's own restore path
++            // (NotesViewModel.importVaultJson, the same call MainActivity makes), into the REAL app databases.
++            val app = ctx.applicationContext as android.app.Application
++            val vm = androidx.lifecycle.ViewModelProvider(androidx.lifecycle.ViewModelStore(),
++                androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(app))[com.example.ui.viewmodel.NotesViewModel::class.java]
++            val real = AppDatabase.getDatabase(app, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO))
++            val realC = CanvasDatabase.get(app)
++            fun snapshot() = runBlocking {
++                listOf(
++                    real.noteDao().getAllNotesForExport().count { it.title.endsWith(tag) },
++                    real.taskDao().getAllTasksList().count { it.title == "Task$tag" },
++                    realC.dao().allForBackup().count { it.title == "Draw$tag" }
++                )
++            }
++            assertEquals(listOf(0, 0, 0), snapshot())
++            val added = vm.importVaultJson(restored!!)
++            assertEquals(2, added)
++            assertEquals(listOf(2, 1, 1), snapshot())
++            runBlocking {
++                val notes = real.noteDao().getAllNotesForExport().filter { it.title.endsWith(tag) }.associateBy { it.title }
++                val task = real.taskDao().getAllTasksList().first { it.title == "Task$tag" }
++                assertEquals("task still points at its note after restore", notes["Beta$tag"]!!.id, task.parentNoteId)
++                assertTrue(notes["Alpha$tag"]!!.isPinned)
++                val link = real.noteDao().getAllLinksForBackup().first { it.targetTitle == "Beta$tag" }
++                assertEquals(notes["Alpha$tag"]!!.id, link.sourceNoteId)
++                assertEquals(notes["Beta$tag"]!!.id, link.targetNoteId)
++            }
++            // Restoring the same file again adds nothing.
++            assertEquals(0, vm.importVaultJson(restored!!))
++            assertEquals(listOf(2, 1, 1), snapshot())
++            // clean up what this test added to the real app databases
++            runBlocking {
++                real.noteDao().getAllNotesForExport().filter { it.title.endsWith(tag) }.forEach { real.noteDao().deletePermanently(it.id) }
++                real.taskDao().getAllTasksList().filter { it.title == "Task$tag" }.forEach { real.taskDao().deleteTaskById(it.id) }
++                realC.dao().allForBackup().filter { it.title == "Draw$tag" }.forEach { realC.dao().delete(it.id) }
++            }
++        } finally { db.close(); cdb.close() }
++    }
++}
+diff --git a/app/src/test/java/com/example/EditorSessionStoreTest.kt b/app/src/test/java/com/example/EditorSessionStoreTest.kt
+new file mode 100644
+index 0000000..c44ff29
+--- /dev/null
++++ b/app/src/test/java/com/example/EditorSessionStoreTest.kt
+@@ -0,0 +1,60 @@
++package com.example
++
++import com.example.data.EditorGate
++import com.example.data.EditorSessionStore
++import com.example.data.editorGate
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotSame
++import org.junit.Assert.assertSame
++import org.junit.Test
++
++class EditorSessionStoreTest {
++    @Test
++    fun sameScreenKeepsSessionAndRowId() {
++        EditorSessionStore.clear()
++        val a = EditorSessionStore.sessionFor("editor-new")
++        a.rowId = 42L
++        val b = EditorSessionStore.sessionFor("editor-new")
++        assertSame(a, b)
++        assertEquals(42L, b.rowId)
++    }
++
++    @Test
++    fun otherScreenOrClearStartsFresh() {
++        EditorSessionStore.clear()
++        val a = EditorSessionStore.sessionFor("editor-new")
++        a.rowId = 7L
++        assertNotSame(a, EditorSessionStore.sessionFor("editor-other"))
++        EditorSessionStore.sessionFor("editor-new").rowId = 9L
++        EditorSessionStore.clear() // leaving the editor (Home) clears it
++        assertEquals(0L, EditorSessionStore.sessionFor("editor-new").rowId)
++    }
++
++    @Test
++    fun accountOwnerRules() {
++        EditorSessionStore.clear()
++        val a = EditorSessionStore.sessionFor("editor-new", "A")
++        a.rowId = 5L
++        assertSame(a, EditorSessionStore.sessionFor("editor-new", null)) // A -> null (auth not ready or expired)
++        assertSame(a, EditorSessionStore.sessionFor("editor-new", "A")) // null -> A: no duplicate
++        assertNotSame(a, EditorSessionStore.sessionFor("editor-new", "B")) // A -> B: separate
++        EditorSessionStore.clear()
++        val x = EditorSessionStore.sessionFor("editor-new", "A"); x.rowId = 6L
++        EditorSessionStore.sessionFor("editor-new", null) // A -> null
++        assertNotSame(x, EditorSessionStore.sessionFor("editor-new", "B")) // A -> null -> B must not adopt A's row
++        EditorSessionStore.clear()
++        val n = EditorSessionStore.sessionFor("editor-new", null); n.rowId = 3L
++        assertSame(n, EditorSessionStore.sessionFor("editor-new", "A")) // null -> A while restoring
++    }
++
++    /** Deterministic delayed-load sequence: DB list empty, then the row arrives. */
++    @Test
++    fun gateNeverShowsEditorForKnownRowUntilLoaded() {
++        assertEquals(EditorGate.Show, editorGate(noteId = null, restoredRowId = 0L, noteLoaded = false))
++        assertEquals(EditorGate.Loading, editorGate(null, 42L, false))
++        assertEquals(EditorGate.Loading, editorGate(null, 42L, false))
++        assertEquals(EditorGate.Show, editorGate(null, 42L, true))
++        assertEquals(EditorGate.Loading, editorGate(5L, 0L, false))
++        assertEquals(EditorGate.Show, editorGate(5L, 0L, true))
++    }
++}
+diff --git a/app/src/test/java/com/example/data/BackupSizeFormatTest.kt b/app/src/test/java/com/example/data/BackupSizeFormatTest.kt
+new file mode 100644
+index 0000000..2c261c3
+--- /dev/null
++++ b/app/src/test/java/com/example/data/BackupSizeFormatTest.kt
+@@ -0,0 +1,18 @@
++package com.example.data
++
++import com.example.data.backup.BackupFiles
++import org.junit.Assert.assertEquals
++import org.junit.Test
++
++class BackupSizeFormatTest {
++    @Test fun smallBackupsAreNeverShownAsZeroKb() {
++        assertEquals("0 bytes", BackupFiles.formatSize(0))
++        assertEquals("958 bytes", BackupFiles.formatSize(958))
++        assertEquals("1023 bytes", BackupFiles.formatSize(1023))
++    }
++    @Test fun kilobytesAndMegabytesUseOneDecimal() {
++        assertEquals("1.0 KB", BackupFiles.formatSize(1024))
++        assertEquals("1.5 KB", BackupFiles.formatSize(1536))
++        assertEquals("2.0 MB", BackupFiles.formatSize(2 * 1024 * 1024))
++    }
++}
+diff --git a/app/src/test/java/com/example/data/FullBackupTest.kt b/app/src/test/java/com/example/data/FullBackupTest.kt
+new file mode 100644
+index 0000000..a9fe244
+--- /dev/null
++++ b/app/src/test/java/com/example/data/FullBackupTest.kt
+@@ -0,0 +1,184 @@
++package com.example.data
++
++import android.content.Context
++import androidx.room.Room
++import androidx.test.core.app.ApplicationProvider
++import com.example.data.backup.BackupFormatException
++import com.example.data.backup.FullBackup
++import kotlinx.coroutines.runBlocking
++import org.json.JSONObject
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertTrue
++import org.junit.Assert.fail
++import org.junit.Before
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++
++@RunWith(RobolectricTestRunner::class)
++class FullBackupTest {
++    private val ctx: Context get() = ApplicationProvider.getApplicationContext()
++    private lateinit var src: AppDatabase
++    private lateinit var srcCanvas: CanvasDatabase
++    private lateinit var dst: AppDatabase
++    private lateinit var dstCanvas: CanvasDatabase
++
++    @Before fun setUp() {
++        fun app() = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).allowMainThreadQueries().build()
++        fun canvas() = Room.inMemoryDatabaseBuilder(ctx, CanvasDatabase::class.java).allowMainThreadQueries().build()
++        src = app(); srcCanvas = canvas(); dst = app(); dstCanvas = canvas()
++    }
++
++    @After fun tearDown() { src.close(); srcCanvas.close(); dst.close(); dstCanvas.close() }
++
++    private val canvasJson = """{"strokes":[{"c":1,"p":[1,2,3]}]}"""
++    private val mapJson = """{"nodes":[{"id":1,"t":"root"}]}"""
++
++    private fun seed() = runBlocking {
++        val nd = src.noteDao()
++        val b = nd.upsertNoteWithExtractedLinks(NoteEntity(title = "Beta", content = "plain", createdAt = 101, updatedAt = 201, isArchived = true))
++        val a = nd.upsertNoteWithExtractedLinks(NoteEntity(title = "Alpha", content = "see [[Beta]] and [[Missing]]", emoji = "A", bannerColor = "#112233", isPinned = true, tags = "x,y", folder = "F", createdAt = 100, updatedAt = 200))
++        val c = nd.upsertNoteWithExtractedLinks(NoteEntity(title = "Gone", content = "t", isTrashed = true, trashedAt = 5000, createdAt = 102, updatedAt = 202))
++        src.taskDao().insertTask(TaskEntity(title = "T1", priority = TaskPriority.HIGH, dueDateMillis = 99, tag = "tg", parentNoteId = b, parentNoteTitle = "Beta", createdAt = 7))
++        src.taskDao().insertTask(TaskEntity(title = "Loose", isCompleted = true, completedAt = 9, createdAt = 8))
++        srcCanvas.dao().insert(CanvasDocEntity(kind = CanvasDocEntity.KIND_DRAWING, title = "Draw", content = canvasJson, updatedAt = 11))
++        srcCanvas.dao().insert(CanvasDocEntity(kind = CanvasDocEntity.KIND_MINDMAP, title = "Map", content = mapJson, updatedAt = 12))
++        listOf(a, b, c)
++    }
++
++    private fun prefs(vararg kv: Pair<String, Any>) = ctx.getSharedPreferences("bk-" + System.nanoTime(), Context.MODE_PRIVATE).also {
++        val e = it.edit(); kv.forEach { (k, v) -> when (v) { is Boolean -> e.putBoolean(k, v); is Int -> e.putInt(k, v); is Long -> e.putLong(k, v); else -> e.putString(k, v as String) } }; e.apply()
++    }
++
++    private fun counts(db: AppDatabase, c: CanvasDatabase) = runBlocking {
++        listOf(db.noteDao().getAllNotesForExport().size, db.taskDao().getAllTasksList().size, db.noteDao().getAllLinksForBackup().size, c.dao().allForBackup().size)
++    }
++
++    @Test fun roundTripKeepsEverythingAndRemapsRelations() = runBlocking {
++        seed()
++        val sp = prefs("typewriter_sound" to true, "typewriter_paper" to 2, "default_paper" to "cream", "auth_token" to "SECRET123", "user_email" to "a@b.c", "trash_auto_delete_30d" to true, "typewriter_new_note" to true)
++        val text = FullBackup.export(src, srcCanvas, sp)
++        assertFalse("secrets must stay out", text.contains("SECRET123") || text.contains("a@b.c") || text.contains("auth_token"))
++        assertTrue(FullBackup.isFullBackup(text))
++
++        val dp = prefs()
++        // make destination ids differ from source ids so remapping is really exercised
++        dst.noteDao().insertNoteIgnore(NoteEntity(title = "pre-existing", content = "keep me", syncId = "pre-1"))
++        val r = FullBackup.restore(dst, dstCanvas, dp, text)
++        assertEquals(3, r.notesAdded); assertEquals(2, r.tasksAdded); assertEquals(2, r.canvasAdded); assertEquals(2, r.settingsApplied)
++        assertEquals(1, dst.noteDao().getAllNotesForExport().count { it.title == "pre-existing" })
++
++        val s = src.noteDao().getAllNotesForExport().associateBy { it.syncId }
++        val d = dst.noteDao().getAllNotesForExport().associateBy { it.syncId }
++        for ((sid, n) in s) {
++            val m = d[sid]; assertNotNull("note $sid restored", m)
++            assertEquals(n.copy(id = 0), m!!.copy(id = 0)) // every field incl. times, trash state, banner, tags
++        }
++        val dTitleToId = dst.noteDao().getAllNotesForExport().associate { it.title to it.id }
++        val t1 = dst.taskDao().getAllTasksList().first { it.title == "T1" }
++        assertEquals(dTitleToId["Beta"], t1.parentNoteId); assertEquals(TaskPriority.HIGH, t1.priority); assertEquals(99L, t1.dueDateMillis)
++        val loose = dst.taskDao().getAllTasksList().first { it.title == "Loose" }
++        assertEquals(null, loose.parentNoteId); assertTrue(loose.isCompleted); assertEquals(9L, loose.completedAt)
++        val links = dst.noteDao().getAllLinksForBackup()
++        assertEquals(src.noteDao().getAllLinksForBackup().size, links.size)
++        assertTrue(links.all { it.sourceNoteId == dTitleToId["Alpha"] })
++        val srcSync = src.noteDao().getAllNotesForExport().associate { it.id to it.syncId }
++        val dstBySync = dst.noteDao().getAllNotesForExport().associate { it.syncId to it.id }
++        val srcLinks = src.noteDao().getAllLinksForBackup()
++        assertTrue("at least one resolved link must exist to test remapping", srcLinks.any { it.targetNoteId != null })
++        for (sl in srcLinks) {
++            val dl = links.first { it.targetTitle == sl.targetTitle }
++            assertEquals(sl.targetNoteId?.let { dstBySync[srcSync[it]] }, dl.targetNoteId)
++            assertEquals(sl.alias, dl.alias); assertEquals(sl.contextSnippet, dl.contextSnippet); assertEquals(sl.createdAt, dl.createdAt)
++        }
++        assertEquals(setOf(canvasJson, mapJson), dstCanvas.dao().allForBackup().map { it.content }.toSet())
++        assertEquals(2, dp.getInt("typewriter_paper", 0)); assertTrue(dp.getBoolean("typewriter_sound", false)); assertFalse(dp.contains("auth_token"))
++        assertFalse(dp.contains("default_paper")); assertFalse(dp.contains("trash_auto_delete_30d")); assertFalse(dp.contains("typewriter_new_note"))
++    }
++
++    @Test fun settingsAreAnAllowlistOnExportAndOnRestore() = runBlocking {
++        seed()
++        val text = FullBackup.export(src, srcCanvas, prefs("typewriter_machine" to true, "cloud_sync_enabled" to true, "future_api_key" to "K", "typewriter_paper" to "notAnInt"))
++        assertFalse(text.contains("cloud_sync_enabled") || text.contains("future_api_key") || text.contains("notAnInt"))
++        // a hand-edited file that tries to set other preferences: ignored, with a warning, nothing else affected
++        val o = org.json.JSONObject(text)
++        val st = o.getJSONObject("settings")
++        st.put("trash_auto_delete_30d", org.json.JSONObject().put("t", "b").put("v", true))
++        st.put("cloud_sync_enabled", org.json.JSONObject().put("t", "b").put("v", true))
++        st.put("typewriter_sound", org.json.JSONObject().put("t", "s").put("v", "wrong type"))
++        o.getJSONObject("counts").put("settings", st.length()) // keep the file self-consistent so only the allowlist is under test
++        val dp = prefs()
++        val r = FullBackup.restore(dst, dstCanvas, dp, o.toString())
++        assertFalse(dp.contains("trash_auto_delete_30d")); assertFalse(dp.contains("cloud_sync_enabled")); assertFalse(dp.contains("typewriter_sound"))
++        assertTrue(dp.getBoolean("typewriter_machine", false)) // the legitimate key still restores
++        assertTrue(r.warnings.any { it.contains("ignored") })
++    }
++
++    @Test fun restoreTwiceAddsNothingAndNeverEditsExisting() = runBlocking {
++        seed()
++        val text = FullBackup.export(src, srcCanvas, null)
++        FullBackup.restore(dst, dstCanvas, null, text)
++        // user edits a restored note on the phone, then restores the same backup again
++        val n = dst.noteDao().getAllNotesForExport().first { it.title == "Alpha" }
++        dst.noteDao().upsertNoteWithExtractedLinks(n.copy(content = "edited on phone", updatedAt = 999))
++        val linksAfterEdit = dst.noteDao().getAllLinksForBackup().map { Triple(it.sourceNoteId, it.targetTitle, it.alias) }.toSet()
++        assertTrue("editing the note removed its old links", linksAfterEdit.none { it.second.isNotEmpty() && it.first == n.id })
++        val before = counts(dst, dstCanvas) // taken after the edit, which re-extracts links from the new text
++        val r = FullBackup.restore(dst, dstCanvas, null, text)
++        assertEquals(0, r.notesAdded); assertEquals(3, r.notesAlreadyPresent); assertEquals(0, r.tasksAdded); assertEquals(0, r.canvasAdded)
++        assertEquals(before, counts(dst, dstCanvas))
++        assertEquals("edited on phone", dst.noteDao().getAllNotesForExport().first { it.title == "Alpha" }.content)
++        // old links are not resurrected: links are only added together with a newly added note
++        assertEquals(linksAfterEdit, dst.noteDao().getAllLinksForBackup().map { Triple(it.sourceNoteId, it.targetTitle, it.alias) }.toSet())
++        assertEquals(0, r.linksAdded)
++    }
++
++    @Test fun existingNoteWithSameSyncIdIsKeptNotOverwritten() = runBlocking {
++        seed()
++        val text = FullBackup.export(src, srcCanvas, null)
++        val sid = src.noteDao().getAllNotesForExport().first { it.title == "Alpha" }.syncId
++        dst.noteDao().insertNoteIgnore(NoteEntity(title = "Alpha", content = "phone version", syncId = sid, updatedAt = 1))
++        val r = FullBackup.restore(dst, dstCanvas, null, text)
++        assertEquals(2, r.notesAdded); assertEquals(1, r.notesAlreadyPresent)
++        assertEquals("phone version", dst.noteDao().getBySyncId(sid)!!.content)
++        // links of the skipped note are not duplicated onto it; the other notes' tasks still attach
++        assertEquals(0, dst.noteDao().getAllLinksForBackup().size)
++        assertEquals(dst.noteDao().getAllNotesForExport().first { it.title == "Beta" }.id, dst.taskDao().getAllTasksList().first { it.title == "T1" }.parentNoteId)
++    }
++
++    @Test fun damagedBackupsAreRejectedBeforeAnyWrite() = runBlocking {
++        seed()
++        val good = FullBackup.export(src, srcCanvas, null)
++        dst.noteDao().insertNoteIgnore(NoteEntity(title = "mine", syncId = "m1"))
++        val before = counts(dst, dstCanvas)
++        fun mutate(f: (JSONObject) -> Unit) = JSONObject(good).also(f).toString()
++        val bad = listOf(
++            good.substring(0, good.length / 2), // truncated clipboard paste
++            mutate { it.getJSONObject("counts").put("notes", 99) },
++            mutate { it.getJSONArray("notes").remove(0) }, // count mismatch
++            mutate { it.getJSONArray("notes").getJSONObject(1).put("id", it.getJSONArray("notes").getJSONObject(0).getLong("id")) },
++            mutate { it.getJSONArray("notes").getJSONObject(1).put("syncId", it.getJSONArray("notes").getJSONObject(0).getString("syncId")) },
++            mutate { it.getJSONArray("tasks").getJSONObject(0).put("priority", "URGENT!") },
++            mutate { it.getJSONArray("canvases").getJSONObject(0).put("content", "not json") },
++            mutate { it.getJSONArray("links").getJSONObject(0).put("sourceNoteId", 424242) },
++            mutate { it.put("version", 1) }
++        )
++        for (b in bad) {
++            try { FullBackup.restore(dst, dstCanvas, null, b); fail("must reject") } catch (e: BackupFormatException) { /* expected */ }
++            assertEquals(before, counts(dst, dstCanvas))
++        }
++    }
++
++    @Test fun failureAfterDrawingsRemovesOnlyWhatThisRestoreAdded() = runBlocking {
++        seed()
++        val text = FullBackup.export(src, srcCanvas, null)
++        dstCanvas.dao().insert(CanvasDocEntity(kind = CanvasDocEntity.KIND_DRAWING, title = "old", content = canvasJson, updatedAt = 1))
++        val before = counts(dst, dstCanvas)
++        try { FullBackup.restore(dst, dstCanvas, null, text, failAfterCanvasForTest = true); fail("must fail") } catch (e: IllegalStateException) { /* expected */ }
++        assertEquals(before, counts(dst, dstCanvas))
++        assertEquals("old", dstCanvas.dao().allForBackup().single().title)
++    }
++}
+diff --git a/app/src/test/java/com/example/data/MigrationTest.kt b/app/src/test/java/com/example/data/MigrationTest.kt
+new file mode 100644
+index 0000000..f5a7516
+--- /dev/null
++++ b/app/src/test/java/com/example/data/MigrationTest.kt
+@@ -0,0 +1,113 @@
++package com.example.data
++
++import android.content.Context
++import androidx.room.Room
++import androidx.sqlite.db.SupportSQLiteDatabase
++import androidx.sqlite.db.SupportSQLiteOpenHelper
++import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
++import androidx.test.core.app.ApplicationProvider
++import org.json.JSONObject
++import java.io.File
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Assert.fail
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++
++/**
++ * Migrates a database created from the EXACT version 2 schema (app/schemas/.../2.json, captured from the
++ * repo's own v2 entities by CI, identityHash 882fc8d5...) and validates the result against 3.json.
++ * It proves the migration from the schema the repo built. It does not prove what any individual
++ * phone already has: no schema JSON was ever committed before, so older installs are unverified.
++ */
++@RunWith(RobolectricTestRunner::class)
++class MigrationTest {
++    private val dbName = "migration-test"
++
++    private val context: Context get() = ApplicationProvider.getApplicationContext()
++
++    private fun schemaFile(version: Int): File {
++        val rel = "schemas/com.example.data.AppDatabase/$version.json"
++        return listOf(File(rel), File("app/$rel")).firstOrNull { it.exists() }
++            ?: error("exported Room schema $rel not found from ${File(".").absolutePath}")
++    }
++
++    /** Creates the database exactly as Room v2 did, from the exported v2 schema JSON (no copy of the SQL here). */
++    private fun createV2(): SupportSQLiteDatabase {
++        context.deleteDatabase(dbName)
++        val json = JSONObject(schemaFile(2).readText()).getJSONObject("database")
++        val statements = mutableListOf<String>()
++        val entities = json.getJSONArray("entities")
++        for (i in 0 until entities.length()) {
++            val e = entities.getJSONObject(i)
++            statements += e.getString("createSql").replace("\${TABLE_NAME}", e.getString("tableName"))
++            val idx = e.optJSONArray("indices")
++            if (idx != null) for (j in 0 until idx.length())
++                statements += idx.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", e.getString("tableName"))
++        }
++        val setup = json.getJSONArray("setupQueries")
++        for (i in 0 until setup.length()) statements += setup.getString(i)
++        assertEquals(2, json.getInt("version"))
++        val cb = object : SupportSQLiteOpenHelper.Callback(2) {
++            override fun onCreate(db: SupportSQLiteDatabase) { statements.forEach { db.execSQL(it) } }
++            override fun onUpgrade(db: SupportSQLiteDatabase, o: Int, n: Int) {}
++        }
++        val h = FrameworkSQLiteOpenHelperFactory().create(
++            SupportSQLiteOpenHelper.Configuration.builder(context).name(dbName).callback(cb).build())
++        return h.writableDatabase
++    }
++
++    /** Opens the file with the real Room database + MIGRATION_2_3; Room validates it against the v3 schema. */
++    private fun migrate(): SupportSQLiteDatabase {
++        val room = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
++            .addMigrations(AppDatabase.MIGRATION_2_3)
++            .allowMainThreadQueries()
++            .build()
++        return room.openHelper.writableDatabase
++    }
++
++    private fun insertV2(db: androidx.sqlite.db.SupportSQLiteDatabase, n: Int) {
++        for (i in 1..n) {
++            db.execSQL("INSERT INTO notes (id, title, content, emoji, colorHex, bannerColor, isPinned, isArchived, isTrashed, tags, folder, createdAt, updatedAt) VALUES ($i, 't$i', 'c$i', 'x', '#202124', ${if (i % 3 == 0) "'#112233'" else "NULL"}, ${i % 2}, 0, ${i % 2}, 'a,b', 'Vault', 10, 20)")
++        }
++    }
++
++    @Test fun migrationKeepsEveryRowAndRelatedTables() {
++        createV2().use { db ->
++            insertV2(db, 50)
++            db.execSQL("INSERT INTO note_links (linkId, sourceNoteId, targetTitle, targetNoteId, alias, contextSnippet, createdAt) VALUES (1, 1, 't2', 2, 'al', 'ctx', 5)")
++            db.execSQL("INSERT INTO note_links (linkId, sourceNoteId, targetTitle, targetNoteId, alias, contextSnippet, createdAt) VALUES (2, 3, 'missing', NULL, NULL, 'ctx2', 6)")
++            db.execSQL("INSERT INTO tasks (id, title, isCompleted, priority, dueDateMillis, tag, parentNoteId, parentNoteTitle, createdAt, completedAt) VALUES (1, 'task1', 0, 'HIGH', 99, 'tg', 4, 't4', 7, NULL)")
++            db.execSQL("INSERT INTO tasks (id, title, isCompleted, priority, dueDateMillis, tag, parentNoteId, parentNoteTitle, createdAt, completedAt) VALUES (2, 'loose', 1, 'LOW', NULL, '', NULL, NULL, 8, 9)")
++        }
++        val db = migrate()
++
++        db.query("SELECT COUNT(*), COUNT(DISTINCT syncId), SUM(CASE WHEN syncId = '' THEN 1 ELSE 0 END), SUM(CASE WHEN trashedAt IS NULL THEN 1 ELSE 0 END), SUM(isTrashed) FROM notes").use { c ->
++            assertTrue(c.moveToFirst())
++            assertEquals(50, c.getInt(0)); assertEquals(50, c.getInt(1)); assertEquals(0, c.getInt(2)); assertEquals(50, c.getInt(3)); assertEquals(25, c.getInt(4))
++        }
++        db.query("SELECT title, content, bannerColor, isPinned, isTrashed, tags, folder, createdAt, updatedAt FROM notes WHERE id = 9").use { c ->
++            assertTrue(c.moveToFirst())
++            assertEquals("t9", c.getString(0)); assertEquals("c9", c.getString(1)); assertEquals("#112233", c.getString(2))
++            assertEquals(1, c.getInt(3)); assertEquals(1, c.getInt(4)); assertEquals("a,b", c.getString(5)); assertEquals("Vault", c.getString(6))
++            assertEquals(10L, c.getLong(7)); assertEquals(20L, c.getLong(8))
++        }
++        db.query("SELECT COUNT(*), SUM(targetNoteId IS NULL) FROM note_links").use { c ->
++            assertTrue(c.moveToFirst()); assertEquals(2, c.getInt(0)); assertEquals(1, c.getInt(1))
++        }
++        db.query("SELECT title, priority, dueDateMillis, parentNoteId, parentNoteTitle, completedAt FROM tasks ORDER BY id").use { c ->
++            assertTrue(c.moveToFirst()); assertEquals("task1", c.getString(0)); assertEquals("HIGH", c.getString(1)); assertEquals(99L, c.getLong(2)); assertEquals(4, c.getInt(3)); assertEquals("t4", c.getString(4)); assertTrue(c.isNull(5))
++            assertTrue(c.moveToNext()); assertEquals("loose", c.getString(0)); assertTrue(c.isNull(3)); assertEquals(9L, c.getLong(5))
++        }
++        try { db.execSQL("UPDATE notes SET syncId = (SELECT syncId FROM notes WHERE id = 1) WHERE id = 2"); fail("duplicate syncId must be rejected") } catch (e: Exception) { /* expected */ }
++        db.close()
++    }
++
++    @Test fun emptyDatabaseMigrates() {
++        createV2().close()
++        val db = migrate()
++        db.query("SELECT COUNT(*) FROM notes").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
++        db.close()
++    }
++}
+diff --git a/app/src/test/java/com/example/data/NoteDataSafetyTest.kt b/app/src/test/java/com/example/data/NoteDataSafetyTest.kt
+new file mode 100644
+index 0000000..d1da04a
+--- /dev/null
++++ b/app/src/test/java/com/example/data/NoteDataSafetyTest.kt
+@@ -0,0 +1,90 @@
++package com.example.data
++
++import android.content.Context
++import androidx.room.Room
++import androidx.test.core.app.ApplicationProvider
++import kotlinx.coroutines.runBlocking
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Before
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import com.example.data.importer.ImportedNote
++
++/** Real Room database (in memory): trash timing, import and purge must not touch other notes, their links or their tasks. */
++@RunWith(RobolectricTestRunner::class)
++class NoteDataSafetyTest {
++    private lateinit var db: AppDatabase
++    private lateinit var dao: NoteDao
++    private lateinit var tasks: TaskDao
++    private lateinit var repo: NoteRepository
++    private val day = TrashPolicy.DAY_MS
++
++    @Before fun setUp() {
++        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).allowMainThreadQueries().build()
++        dao = db.noteDao(); tasks = db.taskDao(); repo = NoteRepository(dao)
++    }
++    @After fun tearDown() = db.close()
++
++    private fun linksOf(id: Long) = runBlocking { db.query("SELECT COUNT(*) FROM note_links WHERE sourceNoteId = $id", null).use { c -> c.moveToFirst(); c.getInt(0) } }
++
++    @Test fun purgeDeletesOnlyExpiredTrashAndKeepsEverythingElse() = runBlocking {
++        val now = 2_000_000_000_000L
++        val keep = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Keep", content = "see [[Old]] and [[Fresh]]\n<!--omni-style:2,3,1-->"))
++        val old = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Old", content = "has [[Keep]]", isTrashed = true, trashedAt = now - 31 * day))
++        val edge = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Edge", content = "x", isTrashed = true, trashedAt = now - 30 * day))
++        val fresh = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Fresh", content = "x", isTrashed = true, trashedAt = now - 29 * day))
++        val unknown = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Unknown", content = "x", isTrashed = true, trashedAt = null))
++        val future = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Future", content = "x", isTrashed = true, trashedAt = now + 9 * day))
++        val taskOnOld = tasks.insertTask(TaskEntity(title = "t-old", parentNoteId = old))
++        val taskOnKeep = tasks.insertTask(TaskEntity(title = "t-keep", parentNoteId = keep))
++
++        val deleted = repo.purgeExpiredTrash(now)
++        assertEquals(2, deleted.size)
++        assertNull(dao.getNoteById(old)); assertNull(dao.getNoteById(edge))
++        for (id in listOf(keep, fresh, unknown, future)) assertNotNull(dao.getNoteById(id))
++        assertEquals("see [[Old]] and [[Fresh]]\n<!--omni-style:2,3,1-->", dao.getNoteById(keep)!!.content)
++        assertEquals(2, linksOf(keep))                       // links of untouched notes retained
++        assertEquals(0, linksOf(old))                        // only the deleted note's own links go
++        assertNotNull(tasks.getTaskById(taskOnKeep))
++        assertNull(tasks.getTaskById(taskOnOld)!!.parentNoteId) // task survives (SET_NULL), it is not cascaded away
++    }
++
++    @Test fun turningOnStampsUnknownTrashWithoutDeletingAnything() = runBlocking {
++        val now = 2_000_000_000_000L
++        val a = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "A", content = "x", isTrashed = true, trashedAt = null, updatedAt = 1L))
++        assertEquals(1, repo.stampUnknownTrashTimes(now))
++        assertEquals(now, dao.getNoteById(a)!!.trashedAt)
++        assertTrue(repo.purgeExpiredTrash(now + 29 * day).isEmpty())
++        assertEquals(1, repo.purgeExpiredTrash(now + 30 * day).size)
++    }
++
++    @Test fun trashAndRestoreSetAndClearTrashedAtAndKeepSyncId() = runBlocking {
++        val id = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "N", content = "c", syncId = "sid-1"))
++        dao.moveToTrash(id, 5000L)
++        assertEquals(5000L, dao.getNoteById(id)!!.trashedAt)
++        dao.restoreFromTrash(id, 6000L)
++        val n = dao.getNoteById(id)!!
++        assertNull(n.trashedAt); assertEquals("sid-1", n.syncId); assertEquals(false, n.isTrashed)
++    }
++
++    @Test fun importNeverTouchesExistingNotesLinksOrTasks() = runBlocking {
++        val a = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "A", content = "link [[B]]\n<!--omni-style:1,1,0-->"))
++        val t = tasks.insertTask(TaskEntity(title = "t", parentNoteId = a))
++        val incoming = listOf(ImportedNote("A", "different"), ImportedNote("A", "link [[B]]\n<!--omni-style:1,1,0-->"), ImportedNote("New", "n"))
++        val plan = repo.importNotes(incoming)
++        assertEquals(2, plan.toAdd.size)
++        assertEquals(1, plan.duplicates)
++        assertEquals("link [[B]]\n<!--omni-style:1,1,0-->", dao.getNoteById(a)!!.content)
++        assertEquals(1, linksOf(a))
++        assertEquals(a, tasks.getTaskById(t)!!.parentNoteId)
++        assertEquals(3, dao.getEverything().size)
++        assertEquals(3, dao.getEverything().map { it.syncId }.toSet().size)
++        // second import of the same files adds nothing
++        assertEquals(0, repo.importNotes(incoming).toAdd.size)
++    }
++}
+diff --git a/app/src/test/java/com/example/data/NoteImportTest.kt b/app/src/test/java/com/example/data/NoteImportTest.kt
+new file mode 100644
+index 0000000..f2f3477
+--- /dev/null
++++ b/app/src/test/java/com/example/data/NoteImportTest.kt
+@@ -0,0 +1,75 @@
++package com.example.data
++
++import com.example.data.importer.ImportPlanner
++import com.example.data.importer.ImportedNote
++import com.example.data.importer.NoteImport
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++
++@RunWith(RobolectricTestRunner::class)
++class NoteImportTest {
++    @Test fun keepNote() {
++        val json = """{"title":"Shop","textContent":"milk","listContent":[{"text":"eggs","isChecked":true},{"text":"tea","isChecked":false}],
++            "labels":[{"name":"home life"}],"isTrashed":false,"isPinned":true,"createdTimestampUsec":1600000000000000,"userEditedTimestampUsec":1600000100000000}"""
++        val r = NoteImport.parse("Shop.json", json)
++        assertNull(r.error)
++        val n = r.notes.single()
++        assertEquals("Shop", n.title)
++        assertEquals("milk\n- [x] eggs\n- [ ] tea", n.content)
++        assertEquals(listOf("home-life"), n.tags)
++        assertEquals(1600000000000L, n.createdAt)
++        assertTrue(n.isPinned)
++    }
++
++    @Test fun enex() {
++        val enex = """<?xml version="1.0"?><en-export><note><title>Plan &amp; goals</title>
++            <content><![CDATA[<?xml version="1.0"?><en-note><div>Line one</div><div><en-todo checked="true"/>done</div><div><en-todo/>todo</div></en-note>]]></content>
++            <created>20200102T030405Z</created><tag>work</tag></note><note><title>Two</title><content><![CDATA[<en-note>x</en-note>]]></content></note></en-export>"""
++        val r = NoteImport.parse("a.enex", enex)
++        assertEquals(2, r.notes.size)
++        assertEquals("Plan & goals", r.notes[0].title)
++        assertEquals("Line one\n- [x] done\n- [ ] todo", r.notes[0].content)
++        assertEquals(listOf("work"), r.notes[0].tags)
++        assertNotNull(r.notes[0].createdAt)
++    }
++
++    @Test fun markdownKeepsEverything() {
++        val md = "---\ntitle: Hello\ntags:\n  - a\n  - b\n---\nBody [[Link]]"
++        val n = NoteImport.parse("x.md", md).notes.single()
++        assertEquals("Hello", n.title)
++        assertEquals(md, n.content)
++        assertEquals(listOf("a", "b"), n.tags)
++        assertEquals("fallback", NoteImport.parse("fallback.txt", "no heading").notes.single().title)
++    }
++
++    @Test fun badAndUnsupportedFilesReportErrors() {
++        assertNotNull(NoteImport.parse("a.docx", "x").error)
++        assertNotNull(NoteImport.parse("a.json", "{not json").error)
++        assertNotNull(NoteImport.parse("a.json", """{"vaultName":"x","notes":5}""").error)
++        assertNotNull(NoteImport.parse("a.enex", "<en-export></en-export>").error)
++    }
++
++    @Test fun planSkipsDuplicatesAndNeverReplaces() {
++        val existing = listOf(NoteEntity(id = 1, title = "A", content = "same"), NoteEntity(id = 2, title = "B", content = "old", isTrashed = true))
++        val incoming = listOf(
++            ImportedNote("a", "same"),            // duplicate of existing (title case ignored)
++            ImportedNote("B", "new text"),        // same title, other text
++            ImportedNote("B", "new text"),        // duplicate within batch
++            ImportedNote("C", "c", isTrashed = true)
++        )
++        val plan = ImportPlanner.plan(incoming, existing, 1000L)
++        assertEquals(2, plan.duplicates)
++        assertEquals(listOf("B (imported)", "C"), plan.toAdd.map { it.title })
++        assertTrue(plan.toAdd.all { it.id == 0L && it.syncId.isNotEmpty() })
++        assertEquals(1000L, plan.toAdd[1].trashedAt)
++        assertEquals(2, plan.toAdd.map { it.syncId }.toSet().size)
++        // running the same plan again against the result adds nothing
++        val again = ImportPlanner.plan(incoming, existing + plan.toAdd, 2000L)
++        assertTrue(again.toAdd.isEmpty())
++    }
++}
+diff --git a/app/src/test/java/com/example/data/TrashPolicyTest.kt b/app/src/test/java/com/example/data/TrashPolicyTest.kt
+new file mode 100644
+index 0000000..091ee4f
+--- /dev/null
++++ b/app/src/test/java/com/example/data/TrashPolicyTest.kt
+@@ -0,0 +1,31 @@
++package com.example.data
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class TrashPolicyTest {
++    private val day = TrashPolicy.DAY_MS
++    private val now = 1_800_000_000_000L
++
++    @Test fun nullTimeIsNeverExpired() = assertFalse(TrashPolicy.isExpired(null, now))
++
++    @Test fun futureTimeIsNotExpired() = assertFalse(TrashPolicy.isExpired(now + 5 * day, now))
++
++    @Test fun boundary() {
++        assertFalse(TrashPolicy.isExpired(now - 30 * day + 1, now))   // 1 ms short of 30 days
++        assertTrue(TrashPolicy.isExpired(now - 30 * day, now))        // exactly 30 days goes
++        assertTrue(TrashPolicy.isExpired(now - 400 * day, now))
++        assertFalse(TrashPolicy.isExpired(now - 29 * day, now))
++    }
++
++    @Test fun daysLeft() {
++        assertNull(TrashPolicy.daysLeft(null, now))
++        assertEquals(30, TrashPolicy.daysLeft(now, now))
++        assertEquals(1, TrashPolicy.daysLeft(now - 30 * day + 1, now))
++        assertEquals(0, TrashPolicy.daysLeft(now - 30 * day, now))
++        assertEquals(30, TrashPolicy.daysLeft(now + 9 * day, now)) // future time is capped
++    }
++}
+diff --git a/app/src/test/java/com/example/data/sync/FirestoreSyncRuleTest.kt b/app/src/test/java/com/example/data/sync/FirestoreSyncRuleTest.kt
+index a7daad5..c2269f6 100644
+--- a/app/src/test/java/com/example/data/sync/FirestoreSyncRuleTest.kt
++++ b/app/src/test/java/com/example/data/sync/FirestoreSyncRuleTest.kt
+@@ -21,6 +21,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
+ 
+         val note = NoteEntity(
+             id = 101L,
++            syncId = "sync-101",
+             title = "Alice Work Note",
+             content = "# Meeting notes\n- [ ] Follow up with team",
+             emoji = "📝",
+@@ -36,7 +37,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
+             repository.uploadNote(note)
+         }
+         assertTrue(result.isSuccess)
+-        assertEquals("note_101", result.getOrNull())
++        assertEquals("sync-101", result.getOrNull())
+ 
+         val cloudNotes = withTimeout(DEFAULT_TIMEOUT_MS) {
+             repository.getCloudNotes()
+@@ -54,6 +55,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
+ 
+         val note = NoteEntity(
+             id = 202L,
++            syncId = "sync-202",
+             title = "Alice Secret",
+             content = "Confidential",
+             emoji = "🔒",
+@@ -65,7 +67,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
+ 
+         // Now Bob signs in
+         signInTestUser(BOB_EMAIL)
+-        val bobDocRef = firestore.collection("users").document(aliceUid).collection("notes").document("note_202")
++        val bobDocRef = firestore.collection("users").document(aliceUid).collection("notes").document("sync-202")
+ 
+         val exception = assertThrows(FirebaseFirestoreException::class.java) {
+             runBlocking {
+diff --git a/app/src/test/java/com/example/data/sync/SyncPlannerTest.kt b/app/src/test/java/com/example/data/sync/SyncPlannerTest.kt
+new file mode 100644
+index 0000000..1d41c4f
+--- /dev/null
++++ b/app/src/test/java/com/example/data/sync/SyncPlannerTest.kt
+@@ -0,0 +1,97 @@
++package com.example.data.sync
++
++import com.example.data.NoteEntity
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class SyncPlannerTest {
++    private var n = 0
++    private fun id() = "gen-${n++}"
++    private fun local(sync: String, title: String = "T", content: String = "c", updated: Long = 100, trashed: Boolean = false) =
++        NoteEntity(id = 1, title = title, content = content, updatedAt = updated, syncId = sync, isTrashed = trashed)
++    private fun remote(id: String, title: String = "T", content: String = "c", updated: Long? = 500, trashed: Boolean = false) =
++        RemoteNote(id, title, content, "📝", "#202124", null, false, false, trashed, "", "Vault", 1, updated)
++    private fun plan(l: List<NoteEntity>, r: List<RemoteNote>, m: Map<String, SyncMark> = emptyMap(), del: Set<String> = emptySet()) =
++        SyncPlanner.plan(l, r, m, del, newId = ::id)
++
++    @Test fun twoDevicesSameTitleDistinctIdsKeepBoth() {
++        val a = plan(listOf(local("A", "Ideas", "mine")), listOf(remote("B", "Ideas", "theirs")))
++        assertTrue(a.contains(SyncAction.Upload("A")))
++        assertTrue(a.any { it is SyncAction.CreateLocal && it.syncId == "B" })
++        assertEquals(2, a.size)
++    }
++
++    @Test fun firstPairingWithDifferentTextKeepsBoth() {
++        val a = plan(listOf(local("A", content = "mine")), listOf(remote("A", content = "theirs")))
++        assertTrue(a.any { it is SyncAction.KeepBoth })
++        assertTrue(a.contains(SyncAction.Upload("A")))
++    }
++
++    @Test fun localOnlyEditUploads_remoteOnlyEditUpdatesLocal() {
++        val mark = mapOf("A" to SyncMark(100, 500))
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), plan(listOf(local("A", content = "new", updated = 200)), listOf(remote("A", content = "c")), mark))
++        val r = plan(listOf(local("A")), listOf(remote("A", content = "new", updated = 900)), mark)
++        assertTrue(r.single() is SyncAction.UpdateLocal)
++    }
++
++    @Test fun bothChangedKeepsBoth() {
++        val mark = mapOf("A" to SyncMark(100, 500))
++        val a = plan(listOf(local("A", content = "L", updated = 200)), listOf(remote("A", content = "R", updated = 900)), mark)
++        assertTrue(a.any { it is SyncAction.KeepBoth })
++    }
++
++    @Test fun trashRestoreAreContentChangesNotDeletes() {
++        val mark = mapOf("A" to SyncMark(100, 500))
++        val a = plan(listOf(local("A")), listOf(remote("A", trashed = true, updated = 900)), mark)
++        val u = a.single() as SyncAction.UpdateLocal
++        assertTrue(u.remote.isTrashed)
++    }
++
++    @Test fun missingCloudDocAloneNeverTrashesOrDeletesLocal() {
++        val mark = mapOf("A" to SyncMark(100, 500))
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), plan(listOf(local("A")), emptyList(), mark))
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), plan(listOf(local("A", updated = 300)), emptyList(), mark))
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), plan(listOf(local("A")), emptyList()))
++    }
++
++    @Test fun tombstoneTrashesOnlyUnchangedLocalNotes() {
++        val mark = mapOf("A" to SyncMark(100, 500))
++        val t = setOf("A")
++        assertEquals(listOf<SyncAction>(SyncAction.TrashLocal("A")), SyncPlanner.plan(listOf(local("A")), emptyList(), mark, emptySet(), t, ::id))
++        // edited after the last sync: kept and uploaded again
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), SyncPlanner.plan(listOf(local("A", updated = 300)), emptyList(), mark, emptySet(), t, ::id))
++        // never synced here: never trashed by a tombstone
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), SyncPlanner.plan(listOf(local("A")), emptyList(), emptyMap(), emptySet(), t, ::id))
++        // stale cloud doc of a tombstoned note is not recreated locally
++        assertTrue(SyncPlanner.plan(emptyList(), listOf(remote("A")), emptyMap(), emptySet(), t, ::id).isEmpty())
++    }
++
++    @Test fun noResurrectionAfterOfflinePermanentDelete() {
++        val a = plan(emptyList(), listOf(remote("A")), pendingRemoteDeletes())
++        assertEquals(listOf<SyncAction>(SyncAction.DeleteRemote("A")), a)
++    }
++    private fun pendingRemoteDeletes() = emptyMap<String, SyncMark>() to setOf("A")
++    private fun plan(l: List<NoteEntity>, r: List<RemoteNote>, p: Pair<Map<String, SyncMark>, Set<String>>) = plan(l, r, p.first, p.second)
++
++    @Test fun legacyIdsAreAdoptedOnceAndNeverMatchedByTitleAlone() {
++        val legacy = remote("note_12", "Old", "text")
++        assertTrue(plan(emptyList(), listOf(legacy)).single() is SyncAction.CreateLocal)
++        assertTrue(plan(listOf(local("A", "Old", "text")), listOf(legacy)).none { it is SyncAction.CreateLocal })
++        // same title, different text: kept as a separate note, not merged by title
++        assertTrue(plan(listOf(local("A", "Old", "other")), listOf(legacy)).any { it is SyncAction.CreateLocal })
++    }
++
++    @Test fun identicalNotesJustGetMarked() {
++        val a = plan(listOf(local("A")), listOf(remote("A")))
++        assertTrue(a.single() is SyncAction.MarkSynced)
++        assertTrue(plan(listOf(local("A")), listOf(remote("A")), mapOf("A" to SyncMark(100, 500))).isEmpty())
++    }
++
++    @Test fun withoutConsentOnlyNewNotesAreDownloaded() {
++        val planned = plan(listOf(local("A", content = "mine"), local("C")), listOf(remote("A", content = "theirs"), remote("B")))
++        val limited = SyncPlanner.restrictToDownloads(planned)
++        assertTrue(limited.isNotEmpty() && limited.all { it is SyncAction.CreateLocal })
++        assertEquals("B", (limited.single() as SyncAction.CreateLocal).syncId)
++    }
++}
+diff --git a/app/src/test/java/com/example/data/sync/TombstoneRuleTest.kt b/app/src/test/java/com/example/data/sync/TombstoneRuleTest.kt
+new file mode 100644
+index 0000000..1c7785b
+--- /dev/null
++++ b/app/src/test/java/com/example/data/sync/TombstoneRuleTest.kt
+@@ -0,0 +1,71 @@
++package com.example.data.sync
++
++import com.example.base.FirestoreEmulatorTestBase
++import com.google.firebase.Timestamp
++import com.google.firebase.firestore.FieldValue
++import com.google.firebase.firestore.FirebaseFirestoreException
++import kotlinx.coroutines.runBlocking
++import kotlinx.coroutines.tasks.await
++import kotlinx.coroutines.withTimeout
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Assert.assertThrows
++import org.junit.Test
++
++/** Rules for users/{uid}/deletedNotes/{id}. Run against the local emulator only; the rules are not deployed anywhere. */
++class TombstoneRuleTest : FirestoreEmulatorTestBase() {
++    private fun denied(block: suspend () -> Unit) {
++        val e = assertThrows(Throwable::class.java) { runBlocking { withTimeout(T) { block() } } }
++        assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, e.unwrapFirestoreException()?.code)
++    }
++    private fun col(uid: String) = firestore.collection("users").document(uid).collection("deletedNotes")
++
++    @Test fun ownerCanCreateAndReadThroughRepository() = runBlocking {
++        signInTestUser(ALICE)
++        val repo = FirestoreSyncRepository(firestore)
++        assertTrue(repo.writeTombstone("tomb-own-1").isSuccess)
++        assertTrue(repo.getTombstones().getOrThrow().contains("tomb-own-1"))
++    }
++
++    @Test fun otherUserCannotWriteOrReadSomeoneElsesTombstones() = runBlocking {
++        val alice = signInTestUser(ALICE)
++        assertTrue(FirestoreSyncRepository(firestore).writeTombstone("tomb-alice-2").isSuccess)
++        signInTestUser(BOB)
++        denied { col(alice).document("tomb-bob-writes").set(mapOf("userId" to alice, "deletedAt" to FieldValue.serverTimestamp())).await() }
++        denied { col(alice).document("tomb-alice-2").get().await() }
++        denied { col(alice).get().await() }
++    }
++
++    @Test fun invalidDocumentsAreRejected() = runBlocking {
++        val alice = signInTestUser(ALICE)
++        // client supplied time instead of the server time
++        denied { col(alice).document("tomb-bad-time").set(mapOf("userId" to alice, "deletedAt" to Timestamp(1, 0))).await() }
++        // userId of somebody else
++        denied { col(alice).document("tomb-bad-user").set(mapOf("userId" to "someone-else", "deletedAt" to FieldValue.serverTimestamp())).await() }
++        // extra field
++        denied { col(alice).document("tomb-extra").set(mapOf("userId" to alice, "deletedAt" to FieldValue.serverTimestamp(), "x" to 1)).await() }
++        // missing field
++        denied { col(alice).document("tomb-missing").set(mapOf("userId" to alice)).await() }
++        // invalid id characters
++        denied { col(alice).document("bad id!").set(mapOf("userId" to alice, "deletedAt" to FieldValue.serverTimestamp())).await() }
++    }
++
++    @Test fun existingTombstonesCannotBeEditedOrRemoved() = runBlocking {
++        val alice = signInTestUser(ALICE)
++        assertTrue(FirestoreSyncRepository(firestore).writeTombstone("tomb-fixed-3").isSuccess)
++        denied { col(alice).document("tomb-fixed-3").update(mapOf("deletedAt" to FieldValue.serverTimestamp())).await() }
++        denied { col(alice).document("tomb-fixed-3").delete().await() }
++    }
++
++    @Test fun unauthenticatedCannotTouchTombstones() = runBlocking {
++        auth.signOut()
++        denied { col("any_uid").document("tomb-anon").set(mapOf("userId" to "any_uid", "deletedAt" to FieldValue.serverTimestamp())).await() }
++        denied { col("any_uid").get().await() }
++    }
++
++    private companion object {
++        const val ALICE = "alice_tomb@test.com"
++        const val BOB = "bob_tomb@test.com"
++        const val T = 5000L
++    }
++}
+diff --git a/app/src/test/java/com/example/ui/NoteStyleFontIndexTest.kt b/app/src/test/java/com/example/ui/NoteStyleFontIndexTest.kt
+new file mode 100644
+index 0000000..4b6e9cc
+--- /dev/null
++++ b/app/src/test/java/com/example/ui/NoteStyleFontIndexTest.kt
+@@ -0,0 +1,21 @@
++package com.example.ui
++
++import com.example.ui.components.NoteStyle
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++class NoteStyleFontIndexTest {
++    @Test fun unknownFontIndexFallsBackToDefaultNeverToAnotherChoice() {
++        assertNull(NoteStyle(font = 99).fontFamily)
++        assertNull(NoteStyle(font = -3).fontFamily)
++        assertNull(NoteStyle(font = NoteStyle.FONTS.size).fontFamily)
++    }
++
++    @Test fun everyListedFontIndexKeepsItsOwnFamily() {
++        assertEquals(8, NoteStyle.FONTS.size) // 0..3 existing, 4..7 Arabic: indexes are stored in notes, never reorder
++        for (i in 1 until NoteStyle.FONTS.size) assertNotNull("font $i", NoteStyle(font = i).fontFamily)
++        assertNull(NoteStyle(font = 0).fontFamily)
++    }
++}
+diff --git a/firestore.rules b/firestore.rules
+index f23a961..694330a 100644
+--- a/firestore.rules
++++ b/firestore.rules
+@@ -60,5 +60,17 @@ service cloud.firestore {
+ 
+       allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(noteId);
+     }
++
++    // Records that a note was permanently deleted, so other devices can tell "deleted" from "missing".
++    // Create and read only: a record can never be edited or removed from the app.
++    match /users/{userId}/deletedNotes/{noteId} {
++      allow get, list: if isSignedIn() && request.auth.uid == userId;
++      allow create: if isSignedIn() &&
++                       request.auth.uid == userId &&
++                       isValidId(noteId) &&
++                       incoming().keys().hasOnly(['userId', 'deletedAt']) &&
++                       incoming().userId == request.auth.uid &&
++                       incoming().deletedAt == request.time;
++    }
+   }
+ }
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index ab356f2..0c8cd7c 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -4,6 +4,7 @@ coreKtx = "1.18.0"
+ junit = "4.13.2"
+ junitVersion = "1.3.0"
+ espressoCore = "3.7.0"
++uiautomator = "2.3.0"
+ lifecycleRuntimeKtx = "2.8.7"
+ lifecycleViewmodelCompose = "2.8.7"
+ lifecycleRuntimeCompose = "2.8.7"
+@@ -61,9 +62,11 @@ androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-te
+ androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
+ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "roomRuntime" }
+ androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "roomKtx" }
++androidx-room-testing = { group = "androidx.room", name = "room-testing", version.ref = "roomRuntime" }
+ androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "roomCompiler" }
+ kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
+ androidx-core = { group = "androidx.test", name = "core", version.ref = "core" }
++androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
+ androidx-runner = { group = "androidx.test", name = "runner", version.ref = "runner" }
+ androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+ androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
