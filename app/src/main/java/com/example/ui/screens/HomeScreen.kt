@@ -36,7 +36,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CloudDone
@@ -148,6 +152,7 @@ fun HomeScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var showSyncDialog by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
 
     // Split pinned vs unpinned notes
     val pinnedNotes = remember(notes) { notes.filter { it.isPinned } }
@@ -460,6 +465,14 @@ fun HomeScreen(
                                             onOpenGraph()
                                         }
                                     )
+                                    DropdownMenuItem(
+                                        text = { Text(tr("Settings")) },
+                                        onClick = {
+                                            overflowOpen = false
+                                            showSettings = true
+                                        },
+                                        modifier = Modifier.testTag("menu_settings")
+                                    )
                                 }
                             }
                         }
@@ -506,19 +519,19 @@ fun HomeScreen(
                             )
                             DropdownMenuItem(
                                 text = { Column { Text(tr("Drawing / handwriting"), fontWeight = FontWeight.SemiBold); Text(tr("Draw with colours, shown on your page"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.Brush, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_DRAWING) },
                                 modifier = Modifier.testTag("create_drawing")
                             )
                             DropdownMenuItem(
                                 text = { Column { Text(tr("Mind map"), fontWeight = FontWeight.SemiBold); Text(tr("Branches and ideas, shown on your page"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                                leadingIcon = { Icon(Icons.Default.Hub, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.AccountTree, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_MINDMAP) },
                                 modifier = Modifier.testTag("create_mindmap")
                             )
                             DropdownMenuItem(
                                 text = { Column { Text(tr("Typewriter"), fontWeight = FontWeight.SemiBold); Text(tr("Optional page with a fixed bar and a swinging lamp"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.Keyboard, contentDescription = null) },
                                 onClick = {
                                     createMenuOpen = false
                                     // New note that opens on the typewriter paper with the drawn machine.
@@ -530,7 +543,7 @@ fun HomeScreen(
                             )
                             DropdownMenuItem(
                                 text = { Text(tr("Templates")) },
-                                leadingIcon = { Icon(Icons.Default.Hub, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
                                 onClick = { createMenuOpen = false; showTemplates = true },
                                 modifier = Modifier.testTag("create_templates")
                             )
@@ -730,7 +743,7 @@ fun HomeScreen(
                             columns = StaggeredGridCells.Fixed(if (LocalConfiguration.current.screenWidthDp < 360) 1 else 2),
                             state = gridState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 80.dp),
+                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 112.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalItemSpacing = 10.dp
                         ) {
@@ -788,7 +801,7 @@ fun HomeScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (showCanvas) item { canvasSection() }
@@ -863,6 +876,23 @@ fun HomeScreen(
             onImportVault = onImportVault,
             onDismiss = { showSyncDialog = false }
         )
+    }
+
+    if (showSettings) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showSettings = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize()) {
+                SettingsScreen(
+                    currentUser = currentUser,
+                    isSyncing = isSyncing,
+                    lastSyncTime = lastSyncTime,
+                    onOpenBackupAndSync = { showSettings = false; showSyncDialog = true },
+                    onBack = { showSettings = false }
+                )
+            }
+        }
     }
 }
 
