@@ -444,6 +444,7 @@ fun NoteEditorScreen(
                     }
                 }
                 if (typewriterMode && twOptionsOpen && !twLandscape) {
+                    Column(modifier = Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.34f).dp).verticalScroll(rememberScrollState())) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -539,6 +540,7 @@ fun NoteEditorScreen(
                             },
                             modifier = Modifier.testTag("typewriter_lamp_toggle")
                         )
+                    }
                     }
                 }
             }
@@ -809,7 +811,7 @@ private fun EditContentView(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
         Spacer(modifier = Modifier.height(12.dp))
 
-        com.example.ui.components.NoteStyleBar(style = noteStyle, onChange = onStyleChange)
+        com.example.ui.components.NoteStyleEntry(style = noteStyle, onChange = onStyleChange)
         Spacer(modifier = Modifier.height(6.dp))
         // Raw Markdown text editor, on the chosen page background
         Box(
@@ -982,7 +984,8 @@ private fun TypewriterPaperView(
     }
     val scrollState = rememberScrollState()
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val lineHeightDp = 26.dp
+    // Geometry follows the text line height (26.sp), so the guide bar stays aligned when the user scales fonts.
+    val lineHeightDp = with(LocalDensity.current) { 26.sp.toDp() }
     val lineHeightPx = with(LocalDensity.current) { lineHeightDp.toPx() }
 
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageColor)) {
@@ -1025,11 +1028,11 @@ private fun TypewriterPaperView(
                         .weight(1f)
                         .testTag("typewriter_title_input")
                 )
-                Text(
+                if (maxWidth >= 420.dp) Text(
                     text = "${text.length}",
                     style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = ink.copy(alpha = 0.6f)),
                     modifier = Modifier.padding(horizontal = 10.dp).testTag("typewriter_counter")
-                )
+                ) else Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = if (dark) tr("Light") else tr("Dark"),
                     style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = ink),
@@ -1047,7 +1050,7 @@ private fun TypewriterPaperView(
                     .testTag("typewriter_paper")
             ) {
                 val boxHeight = maxHeight
-                val barY = boxHeight * (if (boxHeight < 360.dp) 0.62f else 0.45f)
+                val barY = lineHeightDp * kotlin.math.floor((boxHeight * (if (boxHeight < 360.dp) 0.62f else 0.45f)) / lineHeightDp)
                 val topPad = (barY - lineHeightDp).coerceAtLeast(0.dp)
                 val cursorLineTop = layoutResult?.let {
                     val line = it.getLineForOffset(cursor.coerceAtMost(it.layoutInput.text.length))
@@ -1086,13 +1089,13 @@ private fun TypewriterPaperView(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(26.dp)
+                        .height(14.dp)
                         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pageColor, pageColor.copy(alpha = 0f))))
                 )
                 // Fixed guide bar at the typing line. It never scrolls.
                 Box(
                     modifier = Modifier
-                        .padding(top = barY)
+                        .padding(top = barY + 3.dp)
                         .fillMaxWidth()
                         .height(7.dp)
                         .background(barColor, RoundedCornerShape(4.dp))
@@ -1101,7 +1104,7 @@ private fun TypewriterPaperView(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = (barY - 3.dp).coerceAtLeast(0.dp), end = 28.dp)
+                        .padding(top = barY + 3.dp, end = 28.dp)
                         .background(barColor, RoundedCornerShape(10.dp))
                         .padding(horizontal = 10.dp, vertical = 2.dp)
                 ) {
