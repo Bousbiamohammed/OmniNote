@@ -14,7 +14,7 @@ class NoteStyleFontIndexTest {
     }
 
     @Test fun everyListedFontIndexKeepsItsOwnFamily() {
-        assertEquals(8, NoteStyle.FONTS.size) // 0..3 existing, 4..7 Arabic: indexes are stored in notes, never reorder
+        assertEquals(10, NoteStyle.FONTS.size) // 0..3 existing, 4..7 Arabic, 8 typewriter, 9 Arabic: indexes are stored in notes, never reorder
         for (i in 1 until NoteStyle.FONTS.size) assertNotNull("font $i", NoteStyle(font = i).fontFamily)
         assertNull(NoteStyle(font = 0).fontFamily)
     }
