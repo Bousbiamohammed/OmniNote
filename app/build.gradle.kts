@@ -1,3 +1,5 @@
+import java.util.Base64
+
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.time.Duration
 
@@ -92,7 +94,7 @@ val generateBundledFonts = tasks.register("generateBundledFonts") {
       .groupBy { it.name.substringBefore(".ttf.b64") }
       .forEach { (name, parts) ->
         val text = parts.sortedBy { it.name }.joinToString("") { it.readText() }
-        outDir.resolve("$name.ttf").writeBytes(java.util.Base64.getMimeDecoder().decode(text))
+        outDir.resolve("$name.ttf").writeBytes(Base64.getMimeDecoder().decode(text))
       }
   }
 }
