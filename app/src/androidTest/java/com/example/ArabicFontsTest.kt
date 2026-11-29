@@ -39,22 +39,27 @@ class ArabicFontsTest {
   private fun shot(name: String) {
     val inst = InstrumentationRegistry.getInstrumentation()
     val bmp = inst.uiAutomation.takeScreenshot() ?: return
-    val dir = outDir()
-    File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    writePng(name, bmp)
+  }
+
+  // Evidence output is best effort: on API 23 the test app has no storage permission, and a failed PNG write must never fail a test.
+  private fun writePng(name: String, bmp: Bitmap) {
+    try {
+      File(outDir(), "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    } catch (e: Throwable) { Log.i("FontsTest", "PNG $name not written: $e") }
   }
 
   // Same directory the backup picker test uses: AGP pulls it, and CI uploads it. getExternalFilesDir is wiped on uninstall.
   private fun outDir(): File {
     val inst = InstrumentationRegistry.getInstrumentation()
     val d = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it) }
-      ?: File("/sdcard/Android/media/" + inst.context.packageName + "/additional_test_output")
-    d.mkdirs()
+      ?: File("/sdcard/Android/media/" + inst.targetContext.packageName + ".test/additional_test_output")
+    try { d.mkdirs() } catch (_: Throwable) {}
     return d
   }
 
   private fun save(name: String, bmp: Bitmap) {
-    val dir = outDir()
-    File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    writePng(name, bmp)
   }
 
   private fun diff(a: Bitmap, b: Bitmap): Double {
@@ -65,6 +70,18 @@ class ArabicFontsTest {
   }
 
   private fun body(): Bitmap = rule.onNodeWithTag("note_content_input").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+
+  /** Opens the Text style sheet, picks a font chip, closes the sheet (so the note is measured unobscured). */
+  private fun pickFont(i: Int) {
+    rule.onNodeWithTag("style_open").performScrollTo().performClick()
+    rule.waitUntil(8000) { rule.onAllNodesWithTag("style_font_$i").fetchSemanticsNodes().isNotEmpty() }
+    if (i == 4) shot("font-style-sheet-open")
+    rule.onNodeWithTag("style_font_$i").performScrollTo().performClick()
+    rule.waitForIdle()
+    rule.onNodeWithTag("style_done").performClick()
+    rule.waitUntil(8000) { rule.onAllNodesWithTag("style_font_$i").fetchSemanticsNodes().isEmpty() }
+    rule.waitForIdle(); Thread.sleep(900)
+  }
 
   @Test
   fun arabicFontsHaveGlyphsAndPersist() {
@@ -89,7 +106,7 @@ class ArabicFontsTest {
     images.add(body()); save("fontbody-0-default", images[0])
     val names = listOf("default", "serif", "mono", "cursive", "tajawal", "amiri", "aref_ruqaa", "reem_kufi")
     for (i in 4..7) {
-      rule.onNodeWithTag("style_font_$i").performScrollTo().performClick()
+      pickFont(i)
       rule.waitForIdle(); Thread.sleep(900)
       shot("font-$i-${names[i]}")
       val b = body(); save("fontbody-$i-${names[i]}", b)
@@ -107,8 +124,7 @@ class ArabicFontsTest {
       }
     }
     // last choice stays aref_ruqaa? choose index 6 as final before closing
-    rule.onNodeWithTag("style_font_6").performScrollTo().performClick()
-    rule.waitForIdle(); Thread.sleep(900)
+    pickFont(6)
     val before = body(); save("fontbody-final-before-close", before)
     try { Espresso.pressBack() } catch (e: Throwable) { Log.i("FontsTest", "pressBack: $e") }
     rule.waitUntil(8000) { rule.onAllNodesWithText(title, substring = true).fetchSemanticsNodes().isNotEmpty() }
