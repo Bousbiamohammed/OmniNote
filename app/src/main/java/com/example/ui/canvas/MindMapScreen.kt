@@ -1,5 +1,6 @@
 package com.example.ui.canvas
 
+import com.example.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -129,20 +130,20 @@ fun MindMapScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Mind map") },
+                title = { Text(tr("Mind map")) },
                 navigationIcon = {
                     IconButton(onClick = onClose, modifier = Modifier.testTag("mindmap_back")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
                     }
                 },
                 actions = {
                     Box {
                         IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("mindmap_menu")) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                            Icon(Icons.Default.MoreVert, contentDescription = tr("More actions"))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text("Delete mind map") },
+                                text = { Text(tr("Delete mind map")) },
                                 onClick = { menuOpen = false; confirmDelete = true }
                             )
                         }
@@ -165,12 +166,12 @@ fun MindMapScreen(
                     onClick = { selNode?.let { update(map.delete(it.id)); selected = it.parent } },
                     enabled = canDelete,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("mindmap_delete")
-                ) { Text("Delete") }
+                ) { Text(tr("Delete")) }
                 TextButton(
                     onClick = { selNode?.let { editing = it.id } },
                     enabled = selNode != null,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("mindmap_edit")
-                ) { Text("Edit text") }
+                ) { Text(tr("Edit text")) }
                 TextButton(
                     onClick = {
                         selNode?.let {
@@ -180,7 +181,7 @@ fun MindMapScreen(
                     },
                     enabled = selNode != null,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("mindmap_sibling")
-                ) { Text("Add sibling") }
+                ) { Text(tr("Add sibling")) }
                 TextButton(
                     onClick = {
                         selNode?.let {
@@ -190,7 +191,7 @@ fun MindMapScreen(
                     },
                     enabled = selNode != null,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("mindmap_child")
-                ) { Text("Add child") }
+                ) { Text(tr("Add child")) }
             }
         }
     ) { padding ->
@@ -348,19 +349,19 @@ fun MindMapScreen(
                     containerColor = fabColors, contentColor = Color.White, shape = CircleShape,
                     elevation = FloatingActionButtonDefaults.elevation(4.dp),
                     modifier = Modifier.size(44.dp).testTag("mindmap_zoom_in")
-                ) { Icon(Icons.Default.Add, contentDescription = "Zoom in", modifier = Modifier.size(20.dp)) }
+                ) { Icon(Icons.Default.Add, contentDescription = tr("Zoom in"), modifier = Modifier.size(20.dp)) }
                 FloatingActionButton(
                     onClick = { zoomAround(viewW / 2f, viewH / 2f, 1f / 1.3f) },
                     containerColor = fabColors, contentColor = Color.White, shape = CircleShape,
                     elevation = FloatingActionButtonDefaults.elevation(4.dp),
                     modifier = Modifier.size(44.dp).testTag("mindmap_zoom_out")
-                ) { Icon(Icons.Default.Remove, contentDescription = "Zoom out", modifier = Modifier.size(20.dp)) }
+                ) { Icon(Icons.Default.Remove, contentDescription = tr("Zoom out"), modifier = Modifier.size(20.dp)) }
                 FloatingActionButton(
                     onClick = { fitWholeMap() },
                     containerColor = fabColors, contentColor = Color.White, shape = CircleShape,
                     elevation = FloatingActionButtonDefaults.elevation(4.dp),
                     modifier = Modifier.size(44.dp).testTag("mindmap_fit")
-                ) { Icon(Icons.Default.Fullscreen, contentDescription = "Fit whole map", modifier = Modifier.size(20.dp)) }
+                ) { Icon(Icons.Default.Fullscreen, contentDescription = tr("Fit whole map"), modifier = Modifier.size(20.dp)) }
             }
         }
     }
@@ -372,12 +373,12 @@ fun MindMapScreen(
             val focus = remember { FocusRequester() }
             AlertDialog(
                 onDismissRequest = { editing = null },
-                title = { Text(if (current.parent == -1) "Main idea" else "Node text") },
+                title = { Text(if (current.parent == -1) tr("Main idea") else tr("Node text")) },
                 text = {
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
-                        placeholder = { Text("Enter text") },
+                        placeholder = { Text(tr("Enter text")) },
                         modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("mindmap_text_field")
                     )
                     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -386,9 +387,9 @@ fun MindMapScreen(
                     TextButton(
                         onClick = { update(map.rename(id, text.trim())); editing = null },
                         modifier = Modifier.testTag("mindmap_text_save")
-                    ) { Text("Save") }
+                    ) { Text(tr("Save")) }
                 },
-                dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } }
+                dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Cancel")) } }
             )
         } else editing = null
     }
@@ -396,12 +397,12 @@ fun MindMapScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this mind map?") },
-            text = { Text("This cannot be undone.") },
+            title = { Text(tr("Delete this mind map?")) },
+            text = { Text(tr("This cannot be undone.")) },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Delete") }
+                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(tr("Delete")) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } }
         )
     }
 }
