@@ -489,31 +489,31 @@ fun HomeScreen(
                         }
                         DropdownMenu(expanded = createMenuOpen, onDismissRequest = { createMenuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text("Note") },
+                                text = { Column { Text("Note", fontWeight = FontWeight.SemiBold); Text("Write text, with size, colour and font", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onCreateNote() },
                                 modifier = Modifier.testTag("create_note")
                             )
                             DropdownMenuItem(
-                                text = { Text("To-do list") },
+                                text = { Column { Text("To-do list", fontWeight = FontWeight.SemiBold); Text("Tasks you can tick off", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onNavigateScreen(Screen.TodoList) },
                                 modifier = Modifier.testTag("create_todo")
                             )
                             DropdownMenuItem(
-                                text = { Text("Drawing / handwriting") },
+                                text = { Column { Text("Drawing / handwriting", fontWeight = FontWeight.SemiBold); Text("Draw with colours, shown on your page", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_DRAWING) },
                                 modifier = Modifier.testTag("create_drawing")
                             )
                             DropdownMenuItem(
-                                text = { Text("Mind map") },
+                                text = { Column { Text("Mind map", fontWeight = FontWeight.SemiBold); Text("Branches and ideas, shown on your page", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Hub, contentDescription = null) },
                                 onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_MINDMAP) },
                                 modifier = Modifier.testTag("create_mindmap")
                             )
                             DropdownMenuItem(
-                                text = { Text("Typewriter") },
+                                text = { Column { Text("Typewriter", fontWeight = FontWeight.SemiBold); Text("Reel style paper with a fixed bar", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                                 onClick = {
                                     createMenuOpen = false
@@ -665,13 +665,23 @@ fun HomeScreen(
                                     shape = RoundedCornerShape(14.dp),
                                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                     modifier = Modifier
-                                        .width(150.dp)
+                                        .width(170.dp)
                                         .heightIn(min = 72.dp)
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable { onOpenCanvas(doc) }
                                         .testTag("canvas_card_${doc.id}")
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
+                                        com.example.ui.components.CanvasPreview(
+                                            kind = doc.kind,
+                                            content = doc.content,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(96.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .testTag("canvas_preview_${doc.id}")
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
                                         Text(if (mind) "Mind map" else "Drawing", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
