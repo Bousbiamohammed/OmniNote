@@ -895,7 +895,7 @@ private fun TypewriterPaperView(
                     .testTag("typewriter_paper")
             ) {
                 val boxHeight = maxHeight
-                val barY = boxHeight * 0.42f
+                val barY = boxHeight * (if (boxHeight < 360.dp) 0.62f else 0.45f)
                 val topPad = (barY - lineHeightDp).coerceAtLeast(0.dp)
                 val cursorLineTop = layoutResult?.let {
                     val line = it.getLineForOffset(cursor.coerceAtMost(it.layoutInput.text.length))
