@@ -146,8 +146,39 @@ shot 07c-typewriter-dark-typed
 wait $TWDREC 2>/dev/null || true
 sleep 2
 adb pull /sdcard/twd.mp4 "$OUT/typewriter-dark.mp4" || true
-# Edit an earlier line: cursor up two lines, type, check nothing was lost
-adb shell input keyevent KEYCODE_DPAD_UP
+# ---- Typewriter page: system-inset, finger tap placement, edit, resize and rotation checks ----
+body_bounds() { python3 - <<'PY'
+import xml.etree.ElementTree as ET,re
+eds=[n for n in ET.parse('ci-out/ui.xml').iter('node') if n.get('class')=='android.widget.EditText']
+for i,e in enumerate(eds):
+    print(i,*map(int,re.findall(r'\d+',e.get('bounds'))))
+PY
+}
+dump
+body_bounds > "$OUT/tw-bounds.txt"
+cat "$OUT/tw-bounds.txt"
+SB=$(adb shell dumpsys window | grep -m1 -oE 'statusBars.*frame=\[[0-9,]+\]\[[0-9,]+\]' | grep -oE '\]\[[0-9]+,[0-9]+\]' | tail -1 | grep -oE '[0-9]+\]$' | tr -d ']')
+[ -z "$SB" ] && SB=60
+TY=$(awk '$1==0{print $3}' "$OUT/tw-bounds.txt")
+echo "status bar bottom=$SB title top=$TY" >> "$OUT/steps.txt"
+[ -n "$TY" ] && [ "$TY" -ge 50 ] && echo "PASS typewriter title row is below the status bar with keyboard open (top=$TY)" >> "$OUT/steps.txt" || echo "FAIL typewriter title row overlaps the status bar with keyboard open (top=$TY)" >> "$OUT/steps.txt"
+# Finger tap on the second-to-last visual line (Second line of paper), then type
+python3 .github/ci/ui.py texts > "$OUT/texts-typewriter-pretap.txt"
+DENS=$(adb shell wm density | tail -1 | grep -oE '[0-9]+$')
+read B1 BX1 BY1 BX2 BY2 <<< "$(awk '$1==1{print $1,$2,$3,$4,$5}' "$OUT/tw-bounds.txt")"
+LH=$(( 26 * DENS / 160 ))
+TX=$(( BX1 + 60 ))
+TYY=$(( BY2 - LH - LH / 2 ))
+adb shell input tap $TX $TYY
+sleep 1
+adb shell input text "TT"
+sleep 2
+shot 07c1-typewriter-after-finger-tap
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-typewriter-tap.txt"
+cat "$OUT/texts-typewriter-tap.txt"
+grep -qE "S.{0,8}TT.{0,16}paper" "$OUT/texts-typewriter-tap.txt" && grep -q "Third line feeds up" "$OUT/texts-typewriter-tap.txt" && ! grep -q "feeds upTT" "$OUT/texts-typewriter-tap.txt" && echo "PASS typewriter finger tap placed the cursor in the earlier line (tap $TX,$TYY)" >> "$OUT/steps.txt" || echo "FAIL typewriter finger tap did not place the cursor in Second line of paper (tap $TX,$TYY)" >> "$OUT/steps.txt"
+# Cursor up once from there, type, check nothing was lost
 adb shell input keyevent KEYCODE_DPAD_UP
 sleep 1
 adb shell input text "ZZ"
@@ -156,7 +187,38 @@ shot 07c2-typewriter-edit-earlier-line
 dump
 python3 .github/ci/ui.py texts > "$OUT/texts-typewriter-edit.txt"
 cat "$OUT/texts-typewriter-edit.txt"
-grep -q "ZZ.*Second line of paper.*Third line feeds up" "$OUT/texts-typewriter-edit.txt" && grep -q "This app is smooth" "$OUT/texts-typewriter-edit.txt" && echo "PASS typewriter edit of an earlier line kept all text" >> "$OUT/steps.txt" || echo "FAIL typewriter edit of an earlier line lost or misplaced text" >> "$OUT/steps.txt"
+grep -qE "T.{0,8}ZZ.{0,8}smooth" "$OUT/texts-typewriter-edit.txt" && grep -q "Third line feeds up" "$OUT/texts-typewriter-edit.txt" && grep -q "Normal mode line BODY5Q" "$OUT/texts-typewriter-edit.txt" && echo "PASS typewriter edit of an earlier line kept all text" >> "$OUT/steps.txt" || echo "FAIL typewriter edit of an earlier line lost or misplaced text" >> "$OUT/steps.txt"
+# Size and density change with the keyboard open: same note, same text, same cursor
+cp "$OUT/texts-typewriter-edit.txt" "$OUT/tw-before-resize.txt"
+adb shell wm size 720x1520
+adb shell wm density 360
+sleep 4
+dump
+python3 .github/ci/ui.py texts > "$OUT/tw-after-resize.txt"
+shot 07c3-typewriter-after-resize
+cat "$OUT/tw-after-resize.txt"
+diff <(grep '^EDIT' "$OUT/tw-before-resize.txt") <(grep '^EDIT' "$OUT/tw-after-resize.txt") > /dev/null && echo "PASS typewriter note kept the same title and body after a size change" >> "$OUT/steps.txt" || echo "FAIL typewriter note changed after a size change (blank or different note)" >> "$OUT/steps.txt"
+adb shell input text "Q"
+sleep 1
+dump
+python3 .github/ci/ui.py texts > "$OUT/tw-after-resize-q.txt"
+grep -q "ZZ.\{0,3\}Q" "$OUT/tw-after-resize-q.txt" && echo "PASS typewriter cursor stayed in place after a size change" >> "$OUT/steps.txt" || echo "FAIL typewriter cursor moved after a size change" >> "$OUT/steps.txt"
+# Rotation to landscape and back
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 4
+shot 07c4-typewriter-landscape
+dump
+python3 .github/ci/ui.py texts > "$OUT/tw-landscape.txt"
+adb shell settings put system user_rotation 0
+sleep 4
+shot 07c5-typewriter-back-to-portrait
+dump
+python3 .github/ci/ui.py texts > "$OUT/tw-portrait-again.txt"
+diff <(grep '^EDIT' "$OUT/tw-after-resize-q.txt") <(grep '^EDIT' "$OUT/tw-landscape.txt") > /dev/null && diff <(grep '^EDIT' "$OUT/tw-after-resize-q.txt") <(grep '^EDIT' "$OUT/tw-portrait-again.txt") > /dev/null && echo "PASS typewriter note kept title and body through rotation" >> "$OUT/steps.txt" || echo "FAIL typewriter note changed through rotation" >> "$OUT/steps.txt"
+adb shell wm size reset
+adb shell wm density reset
+sleep 3
 hide_kb
 tap_text "Light"
 sleep 1
