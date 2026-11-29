@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -144,7 +146,7 @@ fun NoteEditorScreen(
     var typewriterMode by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_mode", false)) }
     var typewriterMachine by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_machine", false)) }
     // With the keyboard open in typewriter mode, hide the tabs and switches so the paper keeps several lines.
-    val imeOpen = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val compactTyping = imeOpen && typewriterMode && selectedTab == EditorTab.EDIT
 
     val isDark = isSystemInDarkTheme()
