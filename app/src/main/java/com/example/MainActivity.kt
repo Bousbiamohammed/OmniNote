@@ -322,6 +322,12 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                     },
                     onBack = {
                         viewModel.navigateBack()
+                    },
+                    canvasDocs = canvasDocs,
+                    onOpenCanvas = { id, kind ->
+                        viewModel.navigateTo(
+                            if (kind == com.example.data.CanvasDocEntity.KIND_MINDMAP) Screen.MindMap(id) else Screen.Drawing(id)
+                        )
                     }
                 )
             }
