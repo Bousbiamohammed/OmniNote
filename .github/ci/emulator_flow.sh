@@ -604,7 +604,7 @@ sleep 1
 dump
 python3 .github/ci/ui.py texts > "$OUT/texts-lamp.txt"
 cat "$OUT/texts-lamp.txt"
-[ "$(grep -c "SWITCH checked=true" "$OUT/texts-lamp.txt")" -ge 3 ] && echo "PASS typewriter note created from Create has typewriter, machine and lamp on" >> "$OUT/steps.txt" || echo "FAIL lamp switch state unexpected (see texts-lamp.txt)" >> "$OUT/steps.txt"
+[ "$(grep -c "SWITCH checked=true" "$OUT/texts-lamp.txt")" -ge 4 ] && echo "PASS typewriter note created from Create has typewriter, machine, sound and lamp switches on after tapping the lamp row" >> "$OUT/steps.txt" || echo "FAIL lamp switch state unexpected (see texts-lamp.txt)" >> "$OUT/steps.txt"
 adb shell screenrecord --time-limit 16 /sdcard/tw.mp4 &
 TWREC=$!
 sleep 2
@@ -819,9 +819,10 @@ tap_edit 2
 adb shell input text "Styled%sbody%sline"
 sleep 1
 shot 40-style-set
+hide_kb
+sleep 1
 dump
 if grep -q 'text="Huge"' "$OUT/ui.xml" && grep -q 'text="Serif"' "$OUT/ui.xml" && grep -q 'text="Large"' "$OUT/ui.xml"; then echo "PASS style bar shows sizes and fonts in the editor" >> "$OUT/steps.txt"; else echo "FAIL style bar missing in the editor" >> "$OUT/steps.txt"; fi
-hide_kb
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 assert_home "after style note"
