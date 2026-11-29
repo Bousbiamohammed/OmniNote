@@ -221,20 +221,21 @@ fun NoteStyleBar(style: NoteStyle, onChange: (NoteStyle) -> Unit, modifier: Modi
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun NoteStyleEntry(style: NoteStyle, onChange: (NoteStyle) -> Unit, modifier: Modifier = Modifier) {
-    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val openState = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val open = openState.value
     Row(
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         androidx.compose.material3.OutlinedButton(
-            onClick = { open = true },
+            onClick = { openState.value = true },
             modifier = Modifier.testTag("style_open").semantics { contentDescription = tr("Text style") }
         ) { Text(tr("Text style")) }
         // Live sample in the note's own size, colour and font. No words, so it cannot be mistaken for a choice label.
         Text(
             text = "Aa",
-            fontSize = style.fontSizeSp.sp.coerceAtMost(28.sp),
+            fontSize = minOf(style.fontSizeSp, 28f).sp,
             fontFamily = style.fontFamily,
             color = style.textColor ?: MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testTag("style_sample")
@@ -242,7 +243,7 @@ fun NoteStyleEntry(style: NoteStyle, onChange: (NoteStyle) -> Unit, modifier: Mo
     }
     if (open) {
         androidx.compose.material3.ModalBottomSheet(
-            onDismissRequest = { open = false },
+            onDismissRequest = { openState.value = false },
             sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
             androidx.compose.foundation.layout.Column(
@@ -253,7 +254,7 @@ fun NoteStyleEntry(style: NoteStyle, onChange: (NoteStyle) -> Unit, modifier: Mo
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Text style"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.TextButton(onClick = { open = false }, modifier = Modifier.testTag("style_done")) { Text(tr("Done")) }
+                    androidx.compose.material3.TextButton(onClick = { openState.value = false }, modifier = Modifier.testTag("style_done")) { Text(tr("Done")) }
                 }
                 NoteStyleBar(style = style, onChange = onChange)
             }
