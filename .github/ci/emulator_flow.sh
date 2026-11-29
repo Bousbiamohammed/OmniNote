@@ -919,7 +919,7 @@ adb shell wm density reset
 # ---- UI language switching (French, Arabic, Chinese, German, English) ----
 # lang_pick: $1 drawer language row text now showing, $2 name in the list, $3 shot prefix, $4 expected drawer text, $5 to-do page title in the new language
 lang_pick() {
-  tap_text "Navigation drawer"; sleep 1.5
+  tap_text "$6"; sleep 1.5
   tap_text "$1"; sleep 1.5
   shot "$3-dialog"
   tap_text "$2"; sleep 2
@@ -933,7 +933,7 @@ lang_pick() {
   shot "$3-home-after-restart"
   dump
   if grep -q "$4" "$OUT/ui.xml" || ! grep -q "Search notes" "$OUT/ui.xml"; then echo "PASS language $2 kept after restart (home has no English search hint)" >> "$OUT/steps.txt"; else echo "FAIL language $2 lost after restart" >> "$OUT/steps.txt"; fi
-  tap_text "Navigation drawer"; sleep 1.5
+  tap_text "$7"; sleep 1.5
   tap_text "$5"; sleep 2
   shot "$3-todo"
   dump
@@ -945,11 +945,11 @@ lang_pick() {
 adb shell am force-stop $PKG
 adb shell am start -n "$ACT"
 sleep 7
-lang_pick "Language" "Français" lang1-fr "Corbeille" "Liste de tâches"
-lang_pick "Langue" "العربية" lang2-ar "سلة المحذوفات" "قائمة المهام"
-lang_pick "اللغة" "简体中文" lang3-zh "回收站" "待办清单"
-lang_pick "语言" "Deutsch" lang4-de "Papierkorb" "Aufgabenliste"
-lang_pick "Sprache" "English" lang5-en "Trash" "To-Do List"
+lang_pick "Language" "Français" lang1-fr "Corbeille" "Liste de tâches" "Navigation drawer" "Menu de navigation"
+lang_pick "Langue" "العربية" lang2-ar "سلة المحذوفات" "قائمة المهام" "Menu de navigation" "قائمة التنقل"
+lang_pick "اللغة" "简体中文" lang3-zh "回收站" "待办清单" "قائمة التنقل" "导航菜单"
+lang_pick "语言" "Deutsch" lang4-de "Papierkorb" "Aufgabenliste" "导航菜单" "Navigationsmenü"
+lang_pick "Sprache" "English" lang5-en "Trash" "To-Do List" "Navigationsmenü" "Navigation drawer"
 
 adb logcat -d -s AndroidRuntime:E > "$OUT/crash-log.txt"
 rm -f "$OUT/ui.xml" "$OUT/ui2.xml" "$OUT/tap.txt"
