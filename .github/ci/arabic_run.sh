@@ -16,3 +16,13 @@ for d in com.aistudio.omninote.hqbwr.test com.aistudio.omninote.hqbwr; do
 done
 adb shell ls -la /sdcard/Android/data/com.aistudio.omninote.hqbwr.test/files/ > ci-out-arabic/ls.txt 2>&1
 cat ci-out-arabic/exit.txt
+# Probe: force-stop (kills the process), relaunch, and check the saved Arabic note survived on Home. Not a process-death restore test.
+P=com.aistudio.omninote.hqbwr
+adb shell am force-stop $P
+sleep 2
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > ci-out-arabic/relaunch.txt 2>&1
+sleep 10
+adb exec-out screencap -p > ci-out-arabic/after-kill-home.png
+adb shell uiautomator dump /sdcard/u.xml > ci-out-arabic/dump.txt 2>&1
+adb shell cat /sdcard/u.xml > ci-out-arabic/ui.xml 2>&1
+echo "after kill: arabic title nodes=$(grep -o 'مرحبا بالعالم' ci-out-arabic/ui.xml | wc -l) untitled nodes=$(grep -o 'Untitled' ci-out-arabic/ui.xml | wc -l)" | tee -a ci-out-arabic/exit.txt
