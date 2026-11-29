@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.tr
+import com.example.R
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -98,6 +99,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -736,7 +738,7 @@ fun NoteEditorScreen(
 }
 
 @Composable
-private fun EditContentView(
+internal fun EditContentView(
     title: String,
     onTitleChange: (String) -> Unit,
     emoji: String,
@@ -783,11 +785,13 @@ private fun EditContentView(
                 placeholder = {
                     Text(
                         tr("Note Title..."),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = noteStyle.titleSizeSp.sp,
+                        fontFamily = noteStyle.fontFamily,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
                 },
-                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, textDirection = androidx.compose.ui.text.style.TextDirection.Content, textAlign = androidx.compose.ui.text.style.TextAlign.Start),
+                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, fontSize = noteStyle.titleSizeSp.sp, fontFamily = noteStyle.fontFamily ?: FontFamily.Default, textDirection = androidx.compose.ui.text.style.TextDirection.Content, textAlign = androidx.compose.ui.text.style.TextAlign.Start),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
@@ -823,6 +827,12 @@ private fun EditContentView(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
         Spacer(modifier = Modifier.height(12.dp))
+
+        // Per-note task progress, only when this note has checkbox tasks. Shared parser: TaskStats.of.
+        com.example.ui.components.TaskStats.of(contentValue.text)?.let { stats ->
+            com.example.ui.components.TaskProgressCard(stats)
+            Spacer(modifier = Modifier.height(10.dp))
+        }
 
         com.example.ui.components.NoteStyleEntry(style = noteStyle, onChange = onStyleChange)
         Spacer(modifier = Modifier.height(6.dp))
@@ -959,7 +969,7 @@ private fun PreviewContentView(
  * stored notes are unchanged, and the normal system keyboard is used.
  */
 @Composable
-private fun TypewriterPaperView(
+internal fun TypewriterPaperView(
     title: String,
     onTitleChange: (String) -> Unit,
     contentValue: TextFieldValue,
@@ -1015,9 +1025,9 @@ private fun TypewriterPaperView(
                     onValueChange = onTitleChange,
                     singleLine = true,
                     textStyle = TextStyle(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = TW_FONT,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        fontSize = 17.sp,
                         color = ink
                     ),
                     cursorBrush = SolidColor(ink),
@@ -1027,9 +1037,9 @@ private fun TypewriterPaperView(
                                 Text(
                                     text = tr("TITLE"),
                                     style = TextStyle(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = TW_FONT,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
+                                        fontSize = 17.sp,
                                         color = ink.copy(alpha = 0.35f)
                                     )
                                 )
@@ -1041,11 +1051,11 @@ private fun TypewriterPaperView(
                         .weight(1f)
                         .testTag("typewriter_title_input")
                 )
-                if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 420) Text(
+                Text(
                     text = "${text.length}",
                     style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = ink.copy(alpha = 0.6f)),
                     modifier = Modifier.padding(horizontal = 10.dp).testTag("typewriter_counter")
-                ) else Spacer(modifier = Modifier.width(8.dp))
+                )
                 Text(
                     text = if (dark) tr("Light") else tr("Dark"),
                     style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = ink),
@@ -1074,6 +1084,18 @@ private fun TypewriterPaperView(
                     if (reduceMotion) scrollState.scrollTo(targetScroll)
                     else scrollState.animateScrollTo(targetScroll, tween(durationMillis = 140))
                 }
+                // Full-width guide bar with the carriage knob in the middle, just under the typing line, like the
+                // reference reel. Drawn before the text so letters always pass over it and stay readable; it never scrolls.
+                Box(
+                    modifier = Modifier
+                        .padding(top = barY + 2.dp, start = 3.dp, end = 3.dp)
+                        .fillMaxWidth()
+                        .height(14.dp)
+                        .testTag("typewriter_guide_bar")
+                ) {
+                    Box(modifier = Modifier.align(Alignment.Center).fillMaxWidth().height(6.dp).background(barColor, RoundedCornerShape(3.dp)))
+                    Box(modifier = Modifier.align(Alignment.Center).width(52.dp).height(13.dp).background(pillColor, RoundedCornerShape(7.dp)).border(1.5.dp, barColor, RoundedCornerShape(7.dp)))
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1086,7 +1108,7 @@ private fun TypewriterPaperView(
                         onValueChange = onTyped,
                         onTextLayout = { layoutResult = it },
                         textStyle = TextStyle(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = TW_FONT,
                             fontSize = 16.sp,
                             lineHeight = 26.sp,
                             color = ink
@@ -1105,19 +1127,6 @@ private fun TypewriterPaperView(
                         .height(14.dp)
                         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pageColor, pageColor.copy(alpha = 0f))))
                 )
-                // Guide marks at the typing line. They sit in the page margins (the text column has 22dp side padding),
-                // so they never cover a letter, and they do not scroll. No handle is drawn over the text.
-                Row(
-                    modifier = Modifier
-                        .padding(top = (barY - lineHeightDp / 2 - 1.5.dp).coerceAtLeast(0.dp), start = 3.dp, end = 3.dp)
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .testTag("typewriter_guide_bar"),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Box(modifier = Modifier.width(14.dp).height(3.dp).background(barColor, RoundedCornerShape(2.dp)))
-                    Box(modifier = Modifier.width(14.dp).height(3.dp).background(barColor, RoundedCornerShape(2.dp)))
-                }
             }
             if (machine) {
                 TypewriterMachineView(
@@ -1148,6 +1157,9 @@ private val TW_PAPERS = listOf(
 private val TW_DARK = TwPaper("Night", Color(0xFF211A2E), Color(0xFFE6DDF2), Color(0xFF0C0813), Color(0xFF8E7BB0))
 
 private fun twPaperFor(dark: Boolean, idx: Int): TwPaper = if (dark) TW_DARK else TW_PAPERS[idx.coerceIn(0, TW_PAPERS.lastIndex)]
+
+/** Real typewriter face for the paper. Glyphs it does not have (Arabic, emoji) fall back to the system font. */
+private val TW_FONT = FontFamily(Font(R.font.special_elite_regular))
 
 /** Typing sounds made in code (no audio files): a short key click and a bell for a new line. Silent if audio is unavailable. */
 private class TypeSounds {
