@@ -4,7 +4,8 @@ gradle --no-daemon :app:connectedDebugAndroidTest
 RC=$?
 mkdir -p ci-out-instr
 adb shell ls -laR /sdcard/Android/media/ > ci-out-instr/media-dir-listing.txt 2>&1 || true
-adb pull /sdcard/Android/media/com.aistudio.omninote.hqbwr.test/additional_test_output ci-out-instr/device-additional/ || true
+adb pull /sdcard/Android/media/com.aistudio.omninote.hqbwr.exp/additional_test_output ci-out-instr/device-additional/ || true
+adb pull /sdcard/Android/media/com.aistudio.omninote.hqbwr.exp.test/additional_test_output ci-out-instr/device-additional-test/ || true
 # gradle's own pull lands outside the uploaded paths, so copy PNGs where the artifact upload looks.
 mkdir -p ci-out-instr/pngs
 find app/build/outputs -name '*.png' -exec cp -n {} ci-out-instr/pngs/ \; 2>/dev/null || true
