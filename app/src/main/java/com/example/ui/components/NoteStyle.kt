@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.R
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,7 +61,12 @@ data class NoteStyle(val size: Int = 1, val color: Int = 0, val font: Int = 0, v
             "Default" to null,
             "Serif" to FontFamily.Serif,
             "Mono" to FontFamily.Monospace,
-            "Cursive" to FontFamily.Cursive
+            "Cursive" to FontFamily.Cursive,
+            // Arabic fonts (SIL Open Font License, bundled in res/font). Indexes 4..7 are stored in the note, never reorder.
+            "تجوال" to FontFamily(Font(R.font.tajawal_regular)),
+            "أميري" to FontFamily(Font(R.font.amiri_regular)),
+            "رقعة" to FontFamily(Font(R.font.aref_ruqaa_regular)),
+            "كوفي" to FontFamily(Font(R.font.reem_kufi))
         )
         val COLORS = listOf(
             "Auto" to Color.Unspecified,
