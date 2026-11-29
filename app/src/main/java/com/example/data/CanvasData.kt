@@ -40,6 +40,9 @@ interface CanvasDao {
     @Insert
     suspend fun insert(doc: CanvasDocEntity): Long
 
+    @Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(doc: CanvasDocEntity): Long
+
     @Query("UPDATE canvas_docs SET title = :title, content = :content, updatedAt = :now WHERE id = :id")
     suspend fun update(id: Long, title: String, content: String, now: Long)
 
