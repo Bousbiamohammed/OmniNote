@@ -76,7 +76,7 @@ fun KeepNoteCard(
 
     // Parse checklist preview if present
     val checklistItems = remember(note.content) {
-        val lines = note.content.lines()
+        val lines = com.example.ui.components.NoteStyle.strip(note.content).lines()
         val regex = Regex("""^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$""")
         lines.mapNotNull { line ->
             regex.find(line)?.let { match ->
@@ -217,7 +217,7 @@ fun KeepNoteCard(
                 }
             } else {
                 // Regular content preview with markdown stripped for clean preview
-                val cleanPreview = note.content
+                val cleanPreview = com.example.ui.components.NoteStyle.strip(note.content)
                     .replace(Regex("""^#+\s+""", RegexOption.MULTILINE), "")
                     .replace(Regex("""\*\*(.*?)\*\*"""), "$1")
                     .replace(Regex("""\*(.*?)\*"""), "$1")
