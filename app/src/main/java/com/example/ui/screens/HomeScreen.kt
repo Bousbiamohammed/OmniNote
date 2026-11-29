@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -68,6 +70,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -633,6 +636,16 @@ fun HomeScreen(
 
                 val showCanvas = currentScreen is Screen.Home && canvasDocs.isNotEmpty() &&
                     searchQuery.isEmpty() && selectedTag == null && selectedColor == null
+                // The section can arrive after the first frame. Lists keep the item the user was looking at,
+                // so a section inserted above would sit off-screen. Scroll to the top when it appears.
+                val gridState = rememberLazyStaggeredGridState()
+                val listState = rememberLazyListState()
+                LaunchedEffect(showCanvas) {
+                    if (showCanvas) {
+                        gridState.scrollToItem(0)
+                        listState.scrollToItem(0)
+                    }
+                }
                 val canvasSection: @Composable () -> Unit = {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
@@ -697,6 +710,7 @@ fun HomeScreen(
                     if (viewMode == ViewMode.STAGGERED_GRID) {
                         LazyVerticalStaggeredGrid(
                             columns = StaggeredGridCells.Fixed(if (LocalConfiguration.current.screenWidthDp < 360) 1 else 2),
+                            state = gridState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 80.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -754,6 +768,7 @@ fun HomeScreen(
                     } else {
                         // Single Column List
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
