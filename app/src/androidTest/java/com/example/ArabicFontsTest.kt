@@ -145,6 +145,18 @@ class ArabicFontsTest {
       check("reopened note keeps the chosen Arabic font (pixels near-identical to before close)", same < 0.002)
       check("reopened note is not the default or another font", vsTajawal > 0.004)
     }
+    // Saved style marker straight from the app database (works on every API, no pixels): font index 6 = aref_ruqaa must be stored with the note.
+    try {
+      val dbFile = InstrumentationRegistry.getInstrumentation().targetContext.getDatabasePath("omninote_database")
+      val db = android.database.sqlite.SQLiteDatabase.openDatabase(dbFile.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
+      db.use {
+        it.rawQuery("select substr(content,1,40) from notes where title like ?", arrayOf(title + "%")).use { c ->
+          val first = if (c.moveToFirst()) c.getString(0) else ""
+          Log.i("FontsTest", "saved marker prefix: " + first.lineSequence().firstOrNull())
+          check("saved note stores font index 6 (omni-style marker)", Regex("^<!--omni-style:\\d+,\\d+,6[,-]").containsMatchIn(first))
+        }
+      }
+    } catch (e: Throwable) { Log.i("FontsTest", "marker read failed: $e"); check("saved style marker readable from the database", false) }
     check("title and body kept after reopen", rule.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty())
     if (failures.isNotEmpty()) fail("Font checks failed: $failures")
   }
