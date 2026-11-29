@@ -204,6 +204,10 @@ dump
 python3 .github/ci/ui.py texts > "$OUT/tw-after-resize-q.txt"
 grep -q "ZZ.\{0,3\}Q" "$OUT/tw-after-resize-q.txt" && echo "PASS typewriter cursor stayed in place after a size change" >> "$OUT/steps.txt" || echo "FAIL typewriter cursor moved after a size change" >> "$OUT/steps.txt"
 # Rotation to landscape and back
+hide_kb
+sleep 1
+dump
+python3 .github/ci/ui.py texts > "$OUT/tw-after-resize-q.txt"
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 sleep 4
