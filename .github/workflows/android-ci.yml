@@ -18,12 +18,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      TEST_KEYSTORE_PASS: ${{ secrets.TEST_KEYSTORE_PASS }}
+      TEST_KEY_ALIAS: omninotetest
     steps:
       - uses: actions/checkout@v4
       - name: Apply the import/sync/trash patch (isolated feature branch only, applied in CI, not committed)
         run: |
-          echo "BASE_HEAD=$(git rev-parse HEAD)"; sha256sum .github/workflows/import-sync-trash-v4.patch
-          git apply --index .github/workflows/import-sync-trash-v4.patch && git status --short | head -40
+          echo "BASE_HEAD=$(git rev-parse HEAD)"; sha256sum .github/workflows/import-sync-trash-v5.patch
+          git apply --index .github/workflows/import-sync-trash-v5.patch && git status --short | head -40
           sed -i 's/failFast = true/failFast = false/' app/build.gradle.kts  # CI harness only: see every failing test, not just the first class
       - uses: actions/setup-java@v4
         with:
@@ -34,8 +37,16 @@ jobs:
           gradle-version: "9.3.1"
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      - name: Create throwaway debug keystore (CI only, not a secret)
-        run: keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Stable test keystore (fails closed, no throwaway fallback)
+        env:
+          TEST_KEYSTORE_B64: ${{ secrets.TEST_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$TEST_KEYSTORE_B64" ] || [ -z "$TEST_KEYSTORE_PASS" ]; then
+            echo "::error::TEST_KEYSTORE_B64 / TEST_KEYSTORE_PASS missing. Refusing to build a deliverable APK with a throwaway key."
+            exit 1
+          fi
+          printf '%s' "$TEST_KEYSTORE_B64" | base64 -d > debug.keystore
+          keytool -list -keystore debug.keystore -storepass:env TEST_KEYSTORE_PASS -alias omninotetest > /dev/null
       - name: Create placeholder google-services.json (CI compile only, dummy values, not committed)
         run: |
           cat > app/google-services.json <<'JSON'
@@ -57,6 +68,12 @@ jobs:
           JSON
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK is signed by the stable test key (fails closed)
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -E "Verified using|certificate SHA-1|SHA-256 digest" | head -8 | tee sign.txt
+          tr -d ': ' < sign.txt | tr A-Z a-z | grep -q 2548434b75fb477cbed61139a1d75ac56cdc09ae
+          echo "Signed by stable test key SHA-1 25:48:43:4B:75:FB:47:7C:BE:D6:11:39:A1:D7:5A:C5:6C:DC:09:AE"
       - name: Run unit tests against local Firebase emulators (no real backend)
         run: |
           npx -y firebase-tools@15.37.0 emulators:exec --only firestore,auth --project demo-no-project "gradle --no-daemon :app:testDebugUnitTest --continue"
