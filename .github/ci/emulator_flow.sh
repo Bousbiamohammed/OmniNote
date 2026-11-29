@@ -916,6 +916,38 @@ shot 12-tall-screen-editor-keyboard
 adb shell wm size reset
 adb shell wm density reset
 
+# ---- UI language switching (English, French, Arabic, Chinese, German) ----
+lang_pick() { # $1 = text of the drawer language row now showing, $2 = language name in the list, $3 = shot name, $4 = expected drawer text
+  tap_text "Navigation drawer"; sleep 1.5
+  tap_text "$1"; sleep 1.5
+  shot "$3-dialog"
+  tap_text "$2"; sleep 2
+  dump
+  if grep -q "$4" "$OUT/ui.xml"; then echo "PASS language $2: drawer shows '$4'" >> "$OUT/steps.txt"; else echo "FAIL language $2: drawer lacks '$4'" >> "$OUT/steps.txt"; fi
+  shot "$3-drawer"
+  adb shell input keyevent KEYCODE_BACK; sleep 1.5
+  shot "$3-home"
+}
+adb shell am force-stop $PKG
+adb shell am start -n "$ACT"
+sleep 7
+lang_pick "Language" "Français" lang1-fr "Corbeille"
+lang_pick "Langue" "العربية" lang2-ar "سلة المحذوفات"
+lang_pick "اللغة" "简体中文" lang3-zh "回收站"
+lang_pick "语言" "Deutsch" lang4-de "Papierkorb"
+# open the to-do page and the mind map page in German to check more screens
+tap_text "Navigation drawer"; sleep 1.5
+tap_text "Aufgabenliste"; sleep 2
+shot lang5-de-todo
+adb shell input keyevent KEYCODE_BACK; sleep 1.5
+lang_pick "Sprache" "English" lang6-en "Trash"
+adb shell input keyevent KEYCODE_BACK; sleep 1
+# language choice survives a restart
+adb shell am force-stop $PKG
+adb shell am start -n "$ACT"
+sleep 6
+shot lang7-after-restart
+
 adb logcat -d -s AndroidRuntime:E > "$OUT/crash-log.txt"
 rm -f "$OUT/ui.xml" "$OUT/ui2.xml" "$OUT/tap.txt"
 ls -l "$OUT"
