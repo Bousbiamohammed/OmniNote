@@ -237,6 +237,34 @@ fun KeepNoteCard(
                 }
             }
 
+            // Per-note task progress (only for notes that contain tasks)
+            val taskStats = remember(note.content) { TaskStats.of(note.content) }
+            if (taskStats != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(taskStats.percent / 100f)
+                                .height(4.dp)
+                                .background(Color(0xFF10B981))
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${taskStats.done}/${taskStats.total}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             // Bottom metadata: WikiLink indicator + Tags
             if (wikiLinks.isNotEmpty() || tags.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
