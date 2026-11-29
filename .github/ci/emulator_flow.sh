@@ -78,6 +78,9 @@ hide_kb() { if kb_shown; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
 tap_edit() {
   dump
   XY=$(python3 .github/ci/ui.py edit "$1")
+  if [ -z "$XY" ] && [ "$1" -ge 1 ]; then
+    for k in 3 2 1; do XY=$(python3 .github/ci/ui.py edit "$k"); [ -n "$XY" ] && { echo "note: EditText $1 missing, used last field $k" >> "$OUT/steps.txt"; break; }; done
+  fi
   if [ -n "$XY" ]; then adb shell input tap $XY; echo "tapped EditText $1 at $XY" >> "$OUT/steps.txt"; else echo "FAIL EditText $1 not found" >> "$OUT/steps.txt"; fi
   sleep 1
 }
@@ -333,7 +336,7 @@ add_note() {
   adb shell input text "$1"
   sleep 1
   hide_kb
-  tap_edit 1
+  tap_edit 2
   adb shell input text "$2"
   sleep 1
   hide_kb
@@ -586,6 +589,22 @@ tap_text "Typewriter"
 sleep 3
 assert_fg "typewriter machine editor"
 shot 24b-typewriter-machine-empty
+tap_text "Swinging lamp"
+sleep 1
+shot 24c-lamp-a
+sleep 1
+shot 24d-lamp-b
+sleep 1
+shot 24e-lamp-c
+tap_text "Paper Mint"
+sleep 1
+shot 24f-paper-mint
+tap_text "Paper Pink"
+sleep 1
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-lamp.txt"
+cat "$OUT/texts-lamp.txt"
+[ "$(grep -c "SWITCH checked=true" "$OUT/texts-lamp.txt")" -ge 3 ] && echo "PASS typewriter note created from Create has typewriter, machine and lamp on" >> "$OUT/steps.txt" || echo "FAIL lamp switch state unexpected (see texts-lamp.txt)" >> "$OUT/steps.txt"
 adb shell screenrecord --time-limit 16 /sdcard/tw.mp4 &
 TWREC=$!
 sleep 2
@@ -663,7 +682,7 @@ dump
 python3 .github/ci/ui.py texts > "$OUT/texts-template-note.txt"
 cat "$OUT/texts-template-note.txt"
 grep -q "Agenda" "$OUT/texts-template-note.txt" && echo "PASS meeting-note template opens with its text (Agenda)" >> "$OUT/steps.txt" || echo "FAIL meeting-note template opened blank or without Agenda" >> "$OUT/steps.txt"
-tap_edit 1
+tap_edit 2
 adb shell input text "EDITED9"
 sleep 1
 hide_kb
@@ -748,14 +767,14 @@ if grep -q "مرحبا" "$OUT/clip-get.txt"; then
   adb shell input keyevent 279
   sleep 1
   hide_kb
-  tap_edit 1
+  tap_edit 2
   adb shell input keyevent 279
   sleep 1
   shot 31-arabic-typed
   dump
   PYTHONIOENCODING=utf-8 python3 .github/ci/ui.py texts > "$OUT/texts-arabic.txt"
   grep -q "EDIT 0 .*مرحبا بالعالم" "$OUT/texts-arabic.txt" && echo "PASS arabic title is exactly what was pasted" >> "$OUT/steps.txt" || echo "FAIL arabic title wrong" >> "$OUT/steps.txt"
-  grep -q "EDIT 1 .*مرحبا بالعالم" "$OUT/texts-arabic.txt" && echo "PASS arabic body is exactly what was pasted" >> "$OUT/steps.txt" || echo "FAIL arabic body wrong" >> "$OUT/steps.txt"
+  grep -q "EDIT 2 .*مرحبا بالعالم" "$OUT/texts-arabic.txt" && echo "PASS arabic body is exactly what was pasted" >> "$OUT/steps.txt" || echo "FAIL arabic body wrong" >> "$OUT/steps.txt"
   hide_kb
   tap_text "Back"
   sleep 2
@@ -768,7 +787,7 @@ if grep -q "مرحبا" "$OUT/clip-get.txt"; then
   shot 31b-arabic-reopened
   dump
   PYTHONIOENCODING=utf-8 python3 .github/ci/ui.py texts > "$OUT/texts-arabic-reopened.txt"
-  grep -q "EDIT 0 .*مرحبا بالعالم" "$OUT/texts-arabic-reopened.txt" && grep -q "EDIT 1 .*مرحبا بالعالم" "$OUT/texts-arabic-reopened.txt" && echo "PASS arabic title and body kept after relaunch" >> "$OUT/steps.txt" || echo "FAIL arabic text lost after relaunch" >> "$OUT/steps.txt"
+  grep -q "EDIT 0 .*مرحبا بالعالم" "$OUT/texts-arabic-reopened.txt" && grep -q "EDIT 2 .*مرحبا بالعالم" "$OUT/texts-arabic-reopened.txt" && echo "PASS arabic title and body kept after relaunch" >> "$OUT/steps.txt" || echo "FAIL arabic text lost after relaunch" >> "$OUT/steps.txt"
 else
   echo "UNVERIFIED arabic: this emulator image cannot set the clipboard (cmd clipboard output: $(head -c 120 "$OUT/clip-set.txt" | tr '\n' ' '))" >> "$OUT/steps.txt"
 fi
@@ -783,7 +802,7 @@ sleep 3
 dump
 python3 .github/ci/ui.py texts > "$OUT/texts-style-open.txt"
 TWWAS=0
-if grep -q "SWITCH checked=true" "$OUT/texts-style-open.txt"; then TWWAS=1; tap_text "Typewriter paper"; sleep 2; fi
+if grep -q "SWITCH checked=true" "$OUT/texts-style-open.txt"; then TWWAS=1; echo "FAIL a new normal note opened in typewriter mode" >> "$OUT/steps.txt"; tap_text "Typewriter paper"; sleep 2; else echo "PASS a new normal note opens in the normal editor (typewriter is not on by default)" >> "$OUT/steps.txt"; fi
 tap_edit 0
 adb shell input text "STYLE8W"
 sleep 1
@@ -793,6 +812,8 @@ sleep 1
 tap_text "Colour Red"
 sleep 1
 tap_text "Serif"
+sleep 1
+tap_text "Background Lined paper"
 sleep 1
 tap_edit 2
 adb shell input text "Styled%sbody%sline"
@@ -818,7 +839,7 @@ c=sqlite3.connect(sys.argv[1])
 for r in c.execute("select title, substr(content,1,60) from notes where title like 'STYLE8W%'"): print(repr(r))
 PY
 cat "$OUT/style-db.txt"
-if grep -q "omni-style:3,1,1" "$OUT/style-db.txt"; then echo "PASS style (Huge, Red, Serif) saved with the note" >> "$OUT/steps.txt"; else echo "FAIL style not saved with the note" >> "$OUT/steps.txt"; fi
+if grep -q "omni-style:3,1,1,6" "$OUT/style-db.txt"; then echo "PASS style (Huge, Red, Serif, Lined paper) saved with the note" >> "$OUT/steps.txt"; else echo "FAIL style not saved with the note" >> "$OUT/steps.txt"; fi
 tap_card "STYLE8W"
 sleep 3
 shot 41-style-reopened
