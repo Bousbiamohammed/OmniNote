@@ -9,10 +9,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-@Database(entities = [NoteEntity::class, NoteLinkEntity::class, TaskEntity::class], version = 3, exportSchema = true)
+@Database(entities = [NoteEntity::class, NoteLinkEntity::class, TaskEntity::class, DemoSeedStateEntity::class], version = 4, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
     abstract fun taskDao(): TaskDao
+    abstract fun seedStateDao(): DemoSeedStateDao
 
     companion object {
         @Volatile
@@ -34,6 +35,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 -> v4: adds the empty demo_seed_state marker table. Existing installs get no marker, so they are never seeded. */
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `demo_seed_state` (`k` TEXT NOT NULL, PRIMARY KEY(`k`))")
+            }
+        }
+
         fun getDatabase(context: Context, scope: CoroutineScope): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -41,8 +49,8 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "omninote_database"
                 )
-                    .addMigrations(MIGRATION_2_3)
-                    .addCallback(DatabaseCallback(scope))
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .addCallback(DatabaseCallback(scope, context.applicationContext))
                     .build()
                 INSTANCE = instance
                 instance
@@ -51,14 +59,16 @@ abstract class AppDatabase : RoomDatabase() {
     }
 
     private class DatabaseCallback(
-        private val scope: CoroutineScope
+        private val scope: CoroutineScope,
+        private val appContext: Context
     ) : RoomDatabase.Callback() {
         override fun onCreate(db: SupportSQLiteDatabase) {
             super.onCreate(db)
+            DemoSeed.markPending(db)
             INSTANCE?.let { database ->
                 scope.launch(Dispatchers.IO) {
                     populateInitialData(database.noteDao(), database.taskDao())
-                }
+                                    }
             }
         }
 
@@ -81,6 +91,8 @@ Your notes are saved on this device.
 - [ ] Use [[double brackets]] to link notes
 - [ ] Add #tags to find notes later
 - [ ] Turn on Typewriter paper inside a note for a distraction-free page
+
+The notes in the Examples folder and the sample drawing and mind map are examples. Edit or delete them whenever you like. Nothing is uploaded unless you sign in and turn sync on.
 
 Delete this note whenever you like.
                     """.trimIndent(),
