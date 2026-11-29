@@ -1,0 +1,2247 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 7e104ce..39b2268 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -70,6 +70,8 @@ android {
+     buildConfig = true
+   }
+   testOptions { unitTests { isIncludeAndroidResources = true } }
++  // Room MigrationTestHelper reads the exported schema JSON (app/schemas) as test assets.
++  sourceSets.getByName("test").assets.srcDir("$projectDir/schemas")
+   dependenciesInfo {
+     includeInApk = false
+     includeInBundle = true
+@@ -147,6 +149,7 @@ dependencies {
+   testImplementation(libs.androidx.junit)
+   testImplementation(libs.junit)
+   testImplementation(libs.kotlinx.coroutines.test)
++  testImplementation(libs.androidx.room.testing)
+   testImplementation(libs.robolectric)
+   androidTestImplementation(platform(libs.androidx.compose.bom))
+   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+diff --git a/app/schemas/com.example.data.AppDatabase/2.json b/app/schemas/com.example.data.AppDatabase/2.json
+new file mode 100644
+index 0000000..fa46356
+--- /dev/null
++++ b/app/schemas/com.example.data.AppDatabase/2.json
+@@ -0,0 +1,346 @@
++{
++  "formatVersion": 1,
++  "database": {
++    "version": 2,
++    "identityHash": "882fc8d54e2415ff36df4521608d046f",
++    "entities": [
++      {
++        "tableName": "notes",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `content` TEXT NOT NULL, `emoji` TEXT NOT NULL, `colorHex` TEXT NOT NULL, `bannerColor` TEXT, `isPinned` INTEGER NOT NULL, `isArchived` INTEGER NOT NULL, `isTrashed` INTEGER NOT NULL, `tags` TEXT NOT NULL, `folder` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
++        "fields": [
++          {
++            "fieldPath": "id",
++            "columnName": "id",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "title",
++            "columnName": "title",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "content",
++            "columnName": "content",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "emoji",
++            "columnName": "emoji",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "colorHex",
++            "columnName": "colorHex",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "bannerColor",
++            "columnName": "bannerColor",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "isPinned",
++            "columnName": "isPinned",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "isArchived",
++            "columnName": "isArchived",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "isTrashed",
++            "columnName": "isTrashed",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "tags",
++            "columnName": "tags",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "folder",
++            "columnName": "folder",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "createdAt",
++            "columnName": "createdAt",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "updatedAt",
++            "columnName": "updatedAt",
++            "affinity": "INTEGER",
++            "notNull": true
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": true,
++          "columnNames": [
++            "id"
++          ]
++        },
++        "indices": [
++          {
++            "name": "index_notes_title",
++            "unique": false,
++            "columnNames": [
++              "title"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_notes_title` ON `${TABLE_NAME}` (`title`)"
++          },
++          {
++            "name": "index_notes_isPinned",
++            "unique": false,
++            "columnNames": [
++              "isPinned"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_notes_isPinned` ON `${TABLE_NAME}` (`isPinned`)"
++          },
++          {
++            "name": "index_notes_isArchived_isTrashed",
++            "unique": false,
++            "columnNames": [
++              "isArchived",
++              "isTrashed"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_notes_isArchived_isTrashed` ON `${TABLE_NAME}` (`isArchived`, `isTrashed`)"
++          }
++        ]
++      },
++      {
++        "tableName": "note_links",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`linkId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceNoteId` INTEGER NOT NULL, `targetTitle` TEXT NOT NULL, `targetNoteId` INTEGER, `alias` TEXT, `contextSnippet` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, FOREIGN KEY(`sourceNoteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
++        "fields": [
++          {
++            "fieldPath": "linkId",
++            "columnName": "linkId",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "sourceNoteId",
++            "columnName": "sourceNoteId",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "targetTitle",
++            "columnName": "targetTitle",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "targetNoteId",
++            "columnName": "targetNoteId",
++            "affinity": "INTEGER"
++          },
++          {
++            "fieldPath": "alias",
++            "columnName": "alias",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "contextSnippet",
++            "columnName": "contextSnippet",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "createdAt",
++            "columnName": "createdAt",
++            "affinity": "INTEGER",
++            "notNull": true
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": true,
++          "columnNames": [
++            "linkId"
++          ]
++        },
++        "indices": [
++          {
++            "name": "index_note_links_sourceNoteId",
++            "unique": false,
++            "columnNames": [
++              "sourceNoteId"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_note_links_sourceNoteId` ON `${TABLE_NAME}` (`sourceNoteId`)"
++          },
++          {
++            "name": "index_note_links_targetTitle",
++            "unique": false,
++            "columnNames": [
++              "targetTitle"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_note_links_targetTitle` ON `${TABLE_NAME}` (`targetTitle`)"
++          },
++          {
++            "name": "index_note_links_sourceNoteId_targetTitle",
++            "unique": true,
++            "columnNames": [
++              "sourceNoteId",
++              "targetTitle"
++            ],
++            "orders": [],
++            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_note_links_sourceNoteId_targetTitle` ON `${TABLE_NAME}` (`sourceNoteId`, `targetTitle`)"
++          }
++        ],
++        "foreignKeys": [
++          {
++            "table": "notes",
++            "onDelete": "CASCADE",
++            "onUpdate": "NO ACTION",
++            "columns": [
++              "sourceNoteId"
++            ],
++            "referencedColumns": [
++              "id"
++            ]
++          }
++        ]
++      },
++      {
++        "tableName": "tasks",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `isCompleted` INTEGER NOT NULL, `priority` TEXT NOT NULL, `dueDateMillis` INTEGER, `tag` TEXT NOT NULL, `parentNoteId` INTEGER, `parentNoteTitle` TEXT, `createdAt` INTEGER NOT NULL, `completedAt` INTEGER, FOREIGN KEY(`parentNoteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
++        "fields": [
++          {
++            "fieldPath": "id",
++            "columnName": "id",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "title",
++            "columnName": "title",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "isCompleted",
++            "columnName": "isCompleted",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "priority",
++            "columnName": "priority",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "dueDateMillis",
++            "columnName": "dueDateMillis",
++            "affinity": "INTEGER"
++          },
++          {
++            "fieldPath": "tag",
++            "columnName": "tag",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "parentNoteId",
++            "columnName": "parentNoteId",
++            "affinity": "INTEGER"
++          },
++          {
++            "fieldPath": "parentNoteTitle",
++            "columnName": "parentNoteTitle",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "createdAt",
++            "columnName": "createdAt",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "completedAt",
++            "columnName": "completedAt",
++            "affinity": "INTEGER"
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": true,
++          "columnNames": [
++            "id"
++          ]
++        },
++        "indices": [
++          {
++            "name": "index_tasks_isCompleted",
++            "unique": false,
++            "columnNames": [
++              "isCompleted"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_tasks_isCompleted` ON `${TABLE_NAME}` (`isCompleted`)"
++          },
++          {
++            "name": "index_tasks_priority",
++            "unique": false,
++            "columnNames": [
++              "priority"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_tasks_priority` ON `${TABLE_NAME}` (`priority`)"
++          },
++          {
++            "name": "index_tasks_dueDateMillis",
++            "unique": false,
++            "columnNames": [
++              "dueDateMillis"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_tasks_dueDateMillis` ON `${TABLE_NAME}` (`dueDateMillis`)"
++          },
++          {
++            "name": "index_tasks_parentNoteId",
++            "unique": false,
++            "columnNames": [
++              "parentNoteId"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_tasks_parentNoteId` ON `${TABLE_NAME}` (`parentNoteId`)"
++          }
++        ],
++        "foreignKeys": [
++          {
++            "table": "notes",
++            "onDelete": "SET NULL",
++            "onUpdate": "NO ACTION",
++            "columns": [
++              "parentNoteId"
++            ],
++            "referencedColumns": [
++              "id"
++            ]
++          }
++        ]
++      }
++    ],
++    "setupQueries": [
++      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
++      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '882fc8d54e2415ff36df4521608d046f')"
++    ]
++  }
++}
+diff --git a/app/src/main/java/com/example/auth/AuthManager.kt b/app/src/main/java/com/example/auth/AuthManager.kt
+index b1c7e27..cf34bc2 100644
+--- a/app/src/main/java/com/example/auth/AuthManager.kt
++++ b/app/src/main/java/com/example/auth/AuthManager.kt
+@@ -17,6 +17,7 @@ import com.google.firebase.Firebase
+ import com.google.firebase.auth.FirebaseAuth
+ import com.google.firebase.auth.FirebaseUser
+ import com.google.firebase.auth.GoogleAuthProvider
++import com.google.firebase.auth.OAuthProvider
+ import com.google.firebase.auth.auth
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.flow.MutableStateFlow
+@@ -26,6 +27,14 @@ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.tasks.await
+ 
+ class AuthManager(private val context: Context) {
++    companion object {
++        /**
++         * Turn on only after the Microsoft provider is enabled in the Firebase project (Azure app registration)
++         * and a real sign-in was tested. Until then the button is disabled and explains why.
++         */
++        const val MICROSOFT_SIGN_IN_CONFIGURED = false
++    }
++
+     private val auth: FirebaseAuth get() = Firebase.auth
+     private val credentialManager = CredentialManager.create(context)
+ 
+@@ -131,6 +140,40 @@ class AuthManager(private val context: Context) {
+         }
+     }
+ 
++    /**
++     * Sign in with a Microsoft account (Outlook.com, Hotmail, Microsoft 365) through Firebase Auth.
++     * Works only after the Microsoft provider is enabled in the Firebase project with an Azure app
++     * registration. Until then Firebase returns an error, which is shown to the user as is.
++     */
++    fun signInWithMicrosoft(
++        activity: Activity,
++        scope: CoroutineScope,
++        onSuccess: () -> Unit = {},
++        onError: (String) -> Unit = {}
++    ) {
++        if (!MICROSOFT_SIGN_IN_CONFIGURED) {
++            onError("Microsoft sign-in is not set up yet")
++            return
++        }
++        val provider = OAuthProvider.newBuilder("microsoft.com")
++            .setScopes(listOf("openid", "email", "profile"))
++            .build()
++        _isLoading.value = true
++        scope.launch {
++            try {
++                val pending = auth.pendingAuthResult
++                if (pending != null) pending.await() else auth.startActivityForSignInWithProvider(activity, provider).await()
++                _currentUser.value = auth.currentUser
++                _isLoading.value = false
++                onSuccess()
++            } catch (e: Exception) {
++                Log.e("Auth", "Microsoft sign-in failed", e)
++                _isLoading.value = false
++                onError(e.localizedMessage ?: "Microsoft sign-in failed")
++            }
++        }
++    }
++
+     /**
+      * Sign out from Firebase and clear Credential Manager state
+      */
+diff --git a/app/src/main/java/com/example/data/AppDatabase.kt b/app/src/main/java/com/example/data/AppDatabase.kt
+index a38f12a..c9226b7 100644
+--- a/app/src/main/java/com/example/data/AppDatabase.kt
++++ b/app/src/main/java/com/example/data/AppDatabase.kt
+@@ -9,7 +9,7 @@ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.launch
+ 
+-@Database(entities = [NoteEntity::class, NoteLinkEntity::class, TaskEntity::class], version = 2, exportSchema = true)
++@Database(entities = [NoteEntity::class, NoteLinkEntity::class, TaskEntity::class], version = 3, exportSchema = true)
+ abstract class AppDatabase : RoomDatabase() {
+     abstract fun noteDao(): NoteDao
+     abstract fun taskDao(): TaskDao
+@@ -18,6 +18,22 @@ abstract class AppDatabase : RoomDatabase() {
+         @Volatile
+         private var INSTANCE: AppDatabase? = null
+ 
++        /**
++         * v2 -> v3: adds trashedAt (null for every existing note, so nothing is ever treated as
++         * expired by the 30 day option) and syncId (a unique id per existing note).
++         * No rows are deleted or rewritten except for filling the new syncId column.
++         * There is deliberately no destructive fallback: an unknown older version fails instead of
++         * silently erasing notes.
++         */
++        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
++            override fun migrate(db: SupportSQLiteDatabase) {
++                db.execSQL("ALTER TABLE notes ADD COLUMN trashedAt INTEGER")
++                db.execSQL("ALTER TABLE notes ADD COLUMN syncId TEXT NOT NULL DEFAULT ''")
++                db.execSQL("UPDATE notes SET syncId = lower(hex(randomblob(16))) WHERE syncId = ''")
++                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_notes_syncId ON notes (syncId)")
++            }
++        }
++
+         fun getDatabase(context: Context, scope: CoroutineScope): AppDatabase {
+             return INSTANCE ?: synchronized(this) {
+                 val instance = Room.databaseBuilder(
+@@ -25,7 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
+                     AppDatabase::class.java,
+                     "omninote_database"
+                 )
+-                    .fallbackToDestructiveMigration()
++                    .addMigrations(MIGRATION_2_3)
+                     .addCallback(DatabaseCallback(scope))
+                     .build()
+                 INSTANCE = instance
+diff --git a/app/src/main/java/com/example/data/NoteDao.kt b/app/src/main/java/com/example/data/NoteDao.kt
+index 3ee2a8a..ce6eb8d 100644
+--- a/app/src/main/java/com/example/data/NoteDao.kt
++++ b/app/src/main/java/com/example/data/NoteDao.kt
+@@ -108,10 +108,10 @@ interface NoteDao {
+     @Query("UPDATE notes SET isArchived = :isArchived, isPinned = 0, updatedAt = :updatedAt WHERE id = :id")
+     suspend fun updateArchiveStatus(id: Long, isArchived: Boolean, updatedAt: Long = System.currentTimeMillis())
+ 
+-    @Query("UPDATE notes SET isTrashed = 1, isArchived = 0, updatedAt = :updatedAt WHERE id = :id")
++    @Query("UPDATE notes SET isTrashed = 1, isArchived = 0, trashedAt = :updatedAt, updatedAt = :updatedAt WHERE id = :id")
+     suspend fun moveToTrash(id: Long, updatedAt: Long = System.currentTimeMillis())
+ 
+-    @Query("UPDATE notes SET isTrashed = 0, updatedAt = :updatedAt WHERE id = :id")
++    @Query("UPDATE notes SET isTrashed = 0, trashedAt = NULL, updatedAt = :updatedAt WHERE id = :id")
+     suspend fun restoreFromTrash(id: Long, updatedAt: Long = System.currentTimeMillis())
+ 
+     // ==========================================
+@@ -127,6 +127,19 @@ interface NoteDao {
+     @Query("DELETE FROM notes WHERE isTrashed = 1")
+     suspend fun emptyTrash()
+ 
++    /** Gives trashed notes with an unknown trash time the time `now`. Never deletes. */
++    @Query("UPDATE notes SET trashedAt = :now WHERE isTrashed = 1 AND trashedAt IS NULL")
++    suspend fun stampUnknownTrashTimes(now: Long): Int
++
++    @Query("SELECT id, syncId FROM notes WHERE isTrashed = 1 AND trashedAt IS NOT NULL AND :now - trashedAt >= :retentionMs")
++    suspend fun getExpiredTrashed(now: Long, retentionMs: Long): List<TrashedRef>
++
++    @Query("SELECT * FROM notes")
++    suspend fun getEverything(): List<NoteEntity>
++
++    @Query("SELECT * FROM notes WHERE syncId = :syncId LIMIT 1")
++    suspend fun getBySyncId(syncId: String): NoteEntity?
++
+     // ==========================================
+     // 5. Obsidian Bidirectional Linking Queries
+     // ==========================================
+@@ -302,3 +315,6 @@ interface NoteDao {
+         return noteId
+     }
+ }
++
++/** Small projection used by the trash cleanup. */
++data class TrashedRef(val id: Long, val syncId: String)
+diff --git a/app/src/main/java/com/example/data/NoteEntity.kt b/app/src/main/java/com/example/data/NoteEntity.kt
+index 789e94a..4d8a995 100644
+--- a/app/src/main/java/com/example/data/NoteEntity.kt
++++ b/app/src/main/java/com/example/data/NoteEntity.kt
+@@ -1,5 +1,6 @@
+ package com.example.data
+ 
++import androidx.room.ColumnInfo
+ import androidx.room.Entity
+ import androidx.room.Index
+ import androidx.room.PrimaryKey
+@@ -9,7 +10,8 @@ import androidx.room.PrimaryKey
+     indices = [
+         Index(value = ["title"]),
+         Index(value = ["isPinned"]),
+-        Index(value = ["isArchived", "isTrashed"])
++        Index(value = ["isArchived", "isTrashed"]),
++        Index(value = ["syncId"], unique = true)
+     ]
+ )
+ data class NoteEntity(
+@@ -26,7 +28,12 @@ data class NoteEntity(
+     val tags: String = "", // Comma-separated: "work,ideas,dev"
+     val folder: String = "Vault",
+     val createdAt: Long = System.currentTimeMillis(),
+-    val updatedAt: Long = System.currentTimeMillis()
++    val updatedAt: Long = System.currentTimeMillis(),
++    /** When the note was moved to Trash (epoch ms). Null when not trashed or when the time is unknown. */
++    val trashedAt: Long? = null,
++    /** Stable cross-device identity used by cloud sync. Never reused, never derived from the local row id. */
++    @ColumnInfo(defaultValue = "''")
++    val syncId: String = java.util.UUID.randomUUID().toString()
+ ) {
+     fun getTagList(): List<String> {
+         return tags.split(",")
+diff --git a/app/src/main/java/com/example/data/NoteRepository.kt b/app/src/main/java/com/example/data/NoteRepository.kt
+index 835fd8b..8b656bf 100644
+--- a/app/src/main/java/com/example/data/NoteRepository.kt
++++ b/app/src/main/java/com/example/data/NoteRepository.kt
+@@ -73,6 +73,20 @@ class NoteRepository(private val noteDao: NoteDao) {
+ 
+     suspend fun emptyTrash() = noteDao.emptyTrash()
+ 
++    /** Called when the 30 day option is turned on: notes already in Trash get 30 days from now. */
++    suspend fun stampUnknownTrashTimes(now: Long): Int = noteDao.stampUnknownTrashTimes(now)
++
++    /**
++     * Permanently deletes trashed notes that are at least 30 days old (see [TrashPolicy]).
++     * Only call when the user has turned the option on. Returns the sync ids that were deleted so the
++     * cloud copies can be removed too.
++     */
++    suspend fun purgeExpiredTrash(now: Long): List<String> {
++        val expired = noteDao.getExpiredTrashed(now, TrashPolicy.RETENTION_MS)
++        for (ref in expired) noteDao.deletePermanently(ref.id)
++        return expired.map { it.syncId }
++    }
++
+     /**
+      * Toggles a checkbox markdown task item at a specific line in note content
+      * e.g. "- [ ] Task" <-> "- [x] Task"
+@@ -133,31 +147,22 @@ class NoteRepository(private val noteDao: NoteDao) {
+     }
+ 
+     /**
+-     * Imports notes from a JSON string into Room
++     * Imports an OmniNote JSON backup. Never replaces or changes existing notes: exact duplicates are
++     * skipped and same-title notes with different text are added with an "(imported)" title.
++     * Returns the number of notes added.
+      */
+     suspend fun importVaultFromJson(jsonString: String): Int {
+-        val wrapper = JSONObject(jsonString)
+-        val array = wrapper.getJSONArray("notes")
+-        val imported = mutableListOf<NoteEntity>()
+-        for (i in 0 until array.length()) {
+-            val obj = array.getJSONObject(i)
+-            val note = NoteEntity(
+-                title = obj.optString("title", "Untitled"),
+-                content = obj.optString("content", ""),
+-                emoji = obj.optString("emoji", "📝"),
+-                colorHex = obj.optString("colorHex", "#202124"),
+-                bannerColor = obj.optString("bannerColor").ifEmpty { null },
+-                isPinned = obj.optBoolean("isPinned", false),
+-                isArchived = obj.optBoolean("isArchived", false),
+-                isTrashed = obj.optBoolean("isTrashed", false),
+-                tags = obj.optString("tags", ""),
+-                folder = obj.optString("folder", "Vault"),
+-                createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
+-                updatedAt = System.currentTimeMillis()
+-            )
+-            imported.add(note)
+-        }
+-        noteDao.insertAll(imported)
+-        return imported.size
++        val parsed = com.example.data.importer.NoteImport.parseOmniNote(jsonString)
++        return importNotes(parsed).toAdd.size
++    }
++
++    suspend fun planImport(incoming: List<com.example.data.importer.ImportedNote>): com.example.data.importer.ImportPlan =
++        com.example.data.importer.ImportPlanner.plan(incoming, noteDao.getEverything(), System.currentTimeMillis())
++
++    /** Saves the plan. Each note is a plain insert with a fresh sync id, so nothing existing is replaced. */
++    suspend fun importNotes(incoming: List<com.example.data.importer.ImportedNote>): com.example.data.importer.ImportPlan {
++        val plan = planImport(incoming)
++        for (n in plan.toAdd) noteDao.upsertNoteWithExtractedLinks(n)
++        return plan
+     }
+ }
+diff --git a/app/src/main/java/com/example/data/NoteSaveCoordinator.kt b/app/src/main/java/com/example/data/NoteSaveCoordinator.kt
+index 9acca98..500837c 100644
+--- a/app/src/main/java/com/example/data/NoteSaveCoordinator.kt
++++ b/app/src/main/java/com/example/data/NoteSaveCoordinator.kt
+@@ -66,6 +66,8 @@ class NoteSaveCoordinator(private val repository: NoteRepository) {
+                     createdAt = existing.createdAt,
+                     isArchived = existing.isArchived,
+                     isTrashed = existing.isTrashed,
++                    trashedAt = existing.trashedAt,
++                    syncId = existing.syncId,
+                     folder = existing.folder,
+                     updatedAt = now
+                 )
+diff --git a/app/src/main/java/com/example/data/TrashPolicy.kt b/app/src/main/java/com/example/data/TrashPolicy.kt
+new file mode 100644
+index 0000000..4bc3365
+--- /dev/null
++++ b/app/src/main/java/com/example/data/TrashPolicy.kt
+@@ -0,0 +1,30 @@
++package com.example.data
++
++/**
++ * Rules for the optional "delete trash after 30 days" setting.
++ *
++ * Deliberate semantics:
++ * - A note is expired when its age is at least 30 full days (age >= 30 days). At exactly 30 days it goes.
++ * - A note with no trashedAt (unknown time) is never expired. It is stamped when the option is turned on.
++ * - A trashedAt in the future (clock changed) gives a negative age, so it is not expired.
++ * - Turning the option on stamps every trashed note that has no time with "now", so notes already in
++ *   Trash get a full 30 days from that moment and nothing is deleted at once.
++ */
++object TrashPolicy {
++    const val RETENTION_DAYS = 30
++    const val DAY_MS = 24L * 60 * 60 * 1000
++    const val RETENTION_MS = RETENTION_DAYS * DAY_MS
++
++    fun isExpired(trashedAt: Long?, now: Long): Boolean {
++        if (trashedAt == null) return false
++        return now - trashedAt >= RETENTION_MS
++    }
++
++    /** Whole days left (rounded up), or null when unknown. 0 means it goes on the next cleanup. */
++    fun daysLeft(trashedAt: Long?, now: Long): Int? {
++        if (trashedAt == null) return null
++        val leftMs = trashedAt + RETENTION_MS - now
++        if (leftMs <= 0) return 0
++        return minOf(RETENTION_DAYS.toLong(), (leftMs + DAY_MS - 1) / DAY_MS).toInt()
++    }
++}
+diff --git a/app/src/main/java/com/example/data/importer/NoteImport.kt b/app/src/main/java/com/example/data/importer/NoteImport.kt
+new file mode 100644
+index 0000000..eafe72e
+--- /dev/null
++++ b/app/src/main/java/com/example/data/importer/NoteImport.kt
+@@ -0,0 +1,262 @@
++package com.example.data.importer
++
++import com.example.data.NoteEntity
++import com.example.ui.components.NoteStyle
++import org.json.JSONArray
++import org.json.JSONObject
++import java.security.MessageDigest
++import java.util.Locale
++import java.util.TimeZone
++
++/** One note read from a file, before it is saved. */
++data class ImportedNote(
++    val title: String,
++    val content: String,
++    val tags: List<String> = emptyList(),
++    val createdAt: Long? = null,
++    val updatedAt: Long? = null,
++    val isPinned: Boolean = false,
++    val isArchived: Boolean = false,
++    val isTrashed: Boolean = false
++)
++
++/** The formats we really parse. Anything else is reported as unsupported, never guessed. */
++enum class ImportFormat(val label: String) {
++    OMNINOTE_JSON("OmniNote backup (.json)"),
++    KEEP_JSON("Google Keep Takeout note (.json)"),
++    EVERNOTE_ENEX("Evernote export (.enex)"),
++    MARKDOWN("Markdown or text (.md, .markdown, .txt)")
++}
++
++data class FileImportResult(val fileName: String, val notes: List<ImportedNote>, val error: String? = null)
++
++object NoteImport {
++    const val MAX_FILE_CHARS = 5_000_000
++
++    fun formatFor(fileName: String, text: String): ImportFormat? {
++        val lower = fileName.lowercase(Locale.ROOT)
++        return when {
++            lower.endsWith(".enex") -> ImportFormat.EVERNOTE_ENEX
++            lower.endsWith(".json") -> {
++                val t = text.trimStart()
++                when {
++                    t.startsWith("{") && t.contains("\"notes\"") && t.contains("\"vaultName\"") -> ImportFormat.OMNINOTE_JSON
++                    t.startsWith("{") && (t.contains("textContent") || t.contains("listContent") || t.contains("userEditedTimestampUsec")) -> ImportFormat.KEEP_JSON
++                    else -> null
++                }
++            }
++            lower.endsWith(".md") || lower.endsWith(".markdown") || lower.endsWith(".txt") -> ImportFormat.MARKDOWN
++            else -> null
++        }
++    }
++
++    /** Reads one file. Never throws: a bad file becomes a result with an error and no notes. */
++    fun parse(fileName: String, text: String): FileImportResult {
++        if (text.length > MAX_FILE_CHARS) return FileImportResult(fileName, emptyList(), "File is too large to import")
++        val format = formatFor(fileName, text)
++            ?: return FileImportResult(fileName, emptyList(), "Unsupported file type. Supported: OmniNote JSON, Google Keep JSON, Evernote ENEX, Markdown and text.")
++        return try {
++            val notes = when (format) {
++                ImportFormat.OMNINOTE_JSON -> parseOmniNote(text)
++                ImportFormat.KEEP_JSON -> listOf(parseKeep(text))
++                ImportFormat.EVERNOTE_ENEX -> parseEnex(text)
++                ImportFormat.MARKDOWN -> listOf(parseMarkdown(fileName, text))
++            }
++            if (notes.isEmpty()) FileImportResult(fileName, emptyList(), "No notes found in this file")
++            else FileImportResult(fileName, notes)
++        } catch (e: Exception) {
++            FileImportResult(fileName, emptyList(), "Could not read this file: ${e.message ?: "invalid format"}")
++        }
++    }
++
++    fun parseOmniNote(text: String): List<ImportedNote> {
++        val array = JSONObject(text).getJSONArray("notes")
++        val out = ArrayList<ImportedNote>()
++        for (i in 0 until array.length()) {
++            val o = array.getJSONObject(i)
++            out.add(
++                ImportedNote(
++                    title = o.optString("title", "Untitled"),
++                    content = o.optString("content", ""),
++                    tags = splitTags(o.optString("tags", "")),
++                    createdAt = o.optLong("createdAt", 0L).takeIf { it > 0 },
++                    isPinned = o.optBoolean("isPinned", false),
++                    isArchived = o.optBoolean("isArchived", false),
++                    isTrashed = o.optBoolean("isTrashed", false)
++                )
++            )
++        }
++        return out
++    }
++
++    fun parseKeep(text: String): ImportedNote {
++        val o = JSONObject(text)
++        val body = StringBuilder(o.optString("textContent", ""))
++        val list: JSONArray? = o.optJSONArray("listContent")
++        if (list != null) {
++            for (i in 0 until list.length()) {
++                val item = list.getJSONObject(i)
++                val t = item.optString("text", "")
++                if (t.isBlank()) continue
++                if (body.isNotEmpty()) body.append('\n')
++                body.append(if (item.optBoolean("isChecked", false)) "- [x] " else "- [ ] ").append(t)
++            }
++        }
++        val tags = ArrayList<String>()
++        val labels = o.optJSONArray("labels")
++        if (labels != null) for (i in 0 until labels.length()) {
++            val n = labels.getJSONObject(i).optString("name", "")
++            if (n.isNotBlank()) tags.add(cleanTag(n))
++        }
++        val title = o.optString("title", "").ifBlank { body.lineSequence().firstOrNull { it.isNotBlank() }?.take(60) ?: "Untitled" }
++        return ImportedNote(
++            title = title.trim(),
++            content = body.toString(),
++            tags = tags.filter { it.isNotEmpty() },
++            createdAt = o.optLong("createdTimestampUsec", 0L).takeIf { it > 0 }?.div(1000),
++            updatedAt = o.optLong("userEditedTimestampUsec", 0L).takeIf { it > 0 }?.div(1000),
++            isPinned = o.optBoolean("isPinned", false),
++            isArchived = o.optBoolean("isArchived", false),
++            isTrashed = o.optBoolean("isTrashed", false)
++        )
++    }
++
++    fun parseMarkdown(fileName: String, text: String): ImportedNote {
++        var body = text.replace("\r\n", "\n")
++        var fmTitle: String? = null
++        val tags = ArrayList<String>()
++        if (body.startsWith("---\n")) {
++            val end = body.indexOf("\n---", 4)
++            if (end > 0) {
++                val fm = body.substring(4, end)
++                var inTags = false
++                for (line in fm.lines()) {
++                    val l = line.trim()
++                    if (l.startsWith("title:")) { fmTitle = l.removePrefix("title:").trim().trim('"', '\''); inTags = false }
++                    else if (l.startsWith("tags:")) {
++                        val rest = l.removePrefix("tags:").trim()
++                        inTags = rest.isEmpty()
++                        if (rest.isNotEmpty()) tags.addAll(splitTags(rest.trim('[', ']').replace(',', ' ')))
++                    } else if (inTags && l.startsWith("- ")) tags.add(cleanTag(l.removePrefix("- ")))
++                    else if (l.isNotEmpty() && !l.startsWith("-")) inTags = false
++                }
++                // Front matter is kept as part of the note text: nothing from the original is dropped.
++            }
++        }
++        val base = fileName.substringAfterLast('/').substringBeforeLast('.', fileName.substringAfterLast('/'))
++        val firstHeading = body.lineSequence().firstOrNull { it.startsWith("# ") }?.removePrefix("# ")?.trim()
++        val title = (fmTitle?.takeIf { it.isNotBlank() } ?: firstHeading?.takeIf { it.isNotBlank() } ?: base).take(200)
++        return ImportedNote(title = title, content = body, tags = tags.filter { it.isNotEmpty() })
++    }
++
++    fun parseEnex(text: String): List<ImportedNote> {
++        val noteRegex = Regex("<note>(.*?)</note>", RegexOption.DOT_MATCHES_ALL)
++        val out = ArrayList<ImportedNote>()
++        for (m in noteRegex.findAll(text)) {
++            val block = m.groupValues[1]
++            val title = Regex("<title>(.*?)</title>", RegexOption.DOT_MATCHES_ALL).find(block)?.groupValues?.get(1)?.let { unescape(stripCdata(it)) }?.trim().orEmpty()
++            val enml = Regex("<content>(.*?)</content>", RegexOption.DOT_MATCHES_ALL).find(block)?.groupValues?.get(1)?.let { stripCdata(it) }.orEmpty()
++            val tags = Regex("<tag>(.*?)</tag>", RegexOption.DOT_MATCHES_ALL).findAll(block).map { cleanTag(unescape(it.groupValues[1])) }.filter { it.isNotEmpty() }.toList()
++            val created = Regex("<created>(.*?)</created>").find(block)?.groupValues?.get(1)?.let { parseEnexDate(it) }
++            val updated = Regex("<updated>(.*?)</updated>").find(block)?.groupValues?.get(1)?.let { parseEnexDate(it) }
++            val body = enmlToText(enml)
++            out.add(ImportedNote(title = title.ifBlank { body.lineSequence().firstOrNull { it.isNotBlank() }?.take(60) ?: "Untitled" }, content = body, tags = tags, createdAt = created, updatedAt = updated))
++        }
++        return out
++    }
++
++    internal fun enmlToText(enml: String): String {
++        var s = enml
++        s = s.replace(Regex("<\\?xml.*?\\?>|<!DOCTYPE.*?>", RegexOption.DOT_MATCHES_ALL), "")
++        s = s.replace(Regex("<en-todo[^>]*checked=\"true\"[^>]*/?>"), "- [x] ")
++        s = s.replace(Regex("<en-todo[^>]*/?>"), "- [ ] ")
++        s = s.replace(Regex("<li[^>]*>"), "- ")
++        s = s.replace(Regex("<br\\s*/?>|</div>|</p>|</li>|</h[1-6]>|</tr>"), "\n")
++        s = s.replace(Regex("<en-media[^>]*/?>"), "[attachment not imported]")
++        s = s.replace(Regex("<[^>]+>"), "")
++        s = unescape(s)
++        return s.lines().joinToString("\n") { it.trimEnd() }.replace(Regex("\n{3,}"), "\n\n").trim()
++    }
++
++    private fun stripCdata(s: String): String = s.trim().removePrefix("<![CDATA[").removeSuffix("]]>")
++
++    private fun unescape(s: String): String = s
++        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'")
++        .replace("&nbsp;", " ").replace("&amp;", "&")
++
++    internal fun parseEnexDate(s: String): Long? = try {
++        val f = java.text.SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US)
++        f.timeZone = TimeZone.getTimeZone("UTC")
++        f.isLenient = false
++        f.parse(s.trim())?.time
++    } catch (e: Exception) { null }
++
++    private fun cleanTag(t: String): String = t.trim().removePrefix("#").replace(Regex("[\\s,]+"), "-")
++    private fun splitTags(s: String): List<String> = s.split(',', ' ').map { cleanTag(it) }.filter { it.isNotEmpty() }
++}
++
++/** What would happen on import, shown to the user before anything is saved. */
++data class ImportPlan(
++    val toAdd: List<NoteEntity>,
++    val duplicates: Int,
++    val renamed: Int
++)
++
++object ImportPlanner {
++    /** Same title and same visible text (ignoring the hidden style marker) means the same note. */
++    fun contentKey(title: String, content: String): String {
++        val norm = title.trim().lowercase(Locale.ROOT) + "\u0000" + NoteStyle.strip(content).replace("\r\n", "\n").trim()
++        val d = MessageDigest.getInstance("SHA-256").digest(norm.toByteArray(Charsets.UTF_8))
++        return d.joinToString("") { "%02x".format(it) }
++    }
++
++    /**
++     * Builds the notes to insert. Existing notes are never changed or replaced:
++     * - exact duplicates (of existing notes, including Trash, or earlier in this import) are skipped;
++     * - same title but different text is added as "Title (imported)" (numbered if needed);
++     * - every new note gets its own new syncId.
++     */
++    fun plan(incoming: List<ImportedNote>, existing: List<NoteEntity>, now: Long, newSyncId: () -> String = { java.util.UUID.randomUUID().toString() }): ImportPlan {
++        val seenKeys = HashSet<String>()
++        val usedTitles = HashSet<String>()
++        val importedSuffix = Regex("\\s\\(imported(?: \\d+)?\\)$")
++        for (n in existing) {
++            seenKeys.add(contentKey(n.title, n.content))
++            // A note we renamed on an earlier import still counts as the same note, so importing the file again adds nothing.
++            seenKeys.add(contentKey(n.title.replace(importedSuffix, ""), n.content))
++            usedTitles.add(n.title.trim().lowercase(Locale.ROOT))
++        }
++        val add = ArrayList<NoteEntity>()
++        var dup = 0
++        var renamed = 0
++        for (n in incoming) {
++            val key = contentKey(n.title, n.content)
++            if (!seenKeys.add(key)) { dup++; continue }
++            var title = n.title.trim().ifEmpty { "Untitled" }
++            if (usedTitles.contains(title.lowercase(Locale.ROOT))) {
++                var candidate = "$title (imported)"
++                var i = 2
++                while (usedTitles.contains(candidate.lowercase(Locale.ROOT))) { candidate = "$title (imported $i)"; i++ }
++                title = candidate
++                renamed++
++            }
++            usedTitles.add(title.lowercase(Locale.ROOT))
++            val created = n.createdAt ?: now
++            add.add(
++                NoteEntity(
++                    title = title,
++                    content = n.content,
++                    tags = n.tags.joinToString(","),
++                    isPinned = n.isPinned,
++                    isArchived = n.isArchived && !n.isTrashed,
++                    isTrashed = n.isTrashed,
++                    trashedAt = if (n.isTrashed) now else null,
++                    createdAt = created,
++                    updatedAt = n.updatedAt ?: now,
++                    syncId = newSyncId()
++                )
++            )
++        }
++        return ImportPlan(add, dup, renamed)
++    }
++}
+diff --git a/app/src/main/java/com/example/data/sync/FirestoreSyncRepository.kt b/app/src/main/java/com/example/data/sync/FirestoreSyncRepository.kt
+index f336273..8647362 100644
+--- a/app/src/main/java/com/example/data/sync/FirestoreSyncRepository.kt
++++ b/app/src/main/java/com/example/data/sync/FirestoreSyncRepository.kt
+@@ -92,7 +92,7 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
+         } catch (e: Exception) {
+             return Result.failure(e)
+         }
+-        val docId = "note_${note.id}"
++        val docId = note.syncId
+         val docRef = db.collection("users").document(uid).collection("notes").document(docId)
+ 
+         return try {
+@@ -132,15 +132,14 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
+     }
+ 
+     /**
+-     * Deletes a note in Firestore
++     * Deletes one cloud note by document id. Only used for notes the user permanently deleted.
+      */
+-    suspend fun deleteNote(localNoteId: Long): Result<Unit> {
++    suspend fun deleteNote(docId: String): Result<Unit> {
+         val uid = try {
+             requireUserId()
+         } catch (e: Exception) {
+             return Result.failure(e)
+         }
+-        val docId = "note_$localNoteId"
+         val docRef = db.collection("users").document(uid).collection("notes").document(docId)
+ 
+         return try {
+@@ -153,4 +152,34 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
+             Result.failure(e)
+         }
+     }
++
++    /**
++     * Permanent-delete records ("tombstones") so other devices know a note was really deleted and not just missing.
++     * Needs the matching rules in firestore.rules deployed; until then both calls fail with permission denied
++     * and callers must treat that as "cross-device delete is not available".
++     */
++    suspend fun writeTombstone(syncId: String): Result<Unit> {
++        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
++        val ref = db.collection("users").document(uid).collection("deletedNotes").document(syncId)
++        return try {
++            ref.set(mapOf("userId" to uid, "deletedAt" to FieldValue.serverTimestamp())).await()
++            Result.success(Unit)
++        } catch (e: CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            Result.failure(e)
++        }
++    }
++
++    suspend fun getTombstones(): Result<Set<String>> {
++        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
++        return try {
++            val snap = db.collection("users").document(uid).collection("deletedNotes").get().await()
++            Result.success(snap.documents.map { it.id }.toSet())
++        } catch (e: CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            Result.failure(e)
++        }
++    }
+ }
+diff --git a/app/src/main/java/com/example/data/sync/SyncEngine.kt b/app/src/main/java/com/example/data/sync/SyncEngine.kt
+new file mode 100644
+index 0000000..3e1b76d
+--- /dev/null
++++ b/app/src/main/java/com/example/data/sync/SyncEngine.kt
+@@ -0,0 +1,184 @@
++package com.example.data.sync
++
++import android.content.Context
++import com.example.data.NoteDao
++import com.example.data.NoteEntity
++import org.json.JSONArray
++import org.json.JSONObject
++
++/**
++ * Runs one sync: reads both sides, asks [SyncPlanner] what to do, applies it, and records what it saw.
++ * Sync state is kept per signed-in account, so switching accounts never mixes marks or pending deletes.
++ * Notes on this device are never deleted by a sync (a note missing from the cloud goes to Trash).
++ */
++class SyncEngine(
++    context: Context,
++    private val dao: NoteDao,
++    private val cloud: FirestoreSyncRepository,
++    private val clock: () -> Long = System::currentTimeMillis
++) {
++    private val prefs = context.applicationContext.getSharedPreferences("omninote_sync", Context.MODE_PRIVATE)
++
++    data class Report(
++        val uploaded: Int, val downloaded: Int, val updatedHere: Int, val keptBoth: Int, val movedToTrash: Int,
++        val errors: List<String>,
++        /** False when the user has not allowed uploading to this account: the sync only downloaded. */
++        val uploadAllowed: Boolean,
++        /** False when the cloud rules for delete records are not deployed: permanent deletes stay on this device. */
++        val crossDeviceDeletes: Boolean
++    )
++
++    /** null = not asked yet, true = user allowed uploading this device's notes to this account, false = user declined. */
++    fun uploadConsent(uid: String): Boolean? = when (prefs.getString(key(uid, "upload"), null)) { "yes" -> true; "no" -> false; else -> null }
++
++    fun setUploadConsent(uid: String, allowed: Boolean) {
++        prefs.edit().putString(key(uid, "upload"), if (allowed) "yes" else "no").apply()
++    }
++
++    private fun key(uid: String, what: String) = "$what.$uid"
++
++    private fun loadMarks(uid: String): MutableMap<String, SyncMark> {
++        val out = HashMap<String, SyncMark>()
++        val raw = prefs.getString(key(uid, "marks"), null) ?: return out
++        try {
++            val o = JSONObject(raw)
++            for (k in o.keys()) {
++                val m = o.getJSONObject(k)
++                out[k] = SyncMark(m.getLong("l"), if (m.has("r")) m.getLong("r") else null)
++            }
++        } catch (e: Exception) { out.clear() }  // unreadable state only means "treat as first sync": nothing is lost
++        return out
++    }
++
++    private fun saveMarks(uid: String, marks: Map<String, SyncMark>) {
++        val o = JSONObject()
++        for ((k, v) in marks) o.put(k, JSONObject().put("l", v.localUpdatedAt).also { j -> v.remoteUpdatedAt?.let { j.put("r", it) } })
++        prefs.edit().putString(key(uid, "marks"), o.toString()).apply()
++    }
++
++    private fun loadPending(uid: String): MutableSet<String> {
++        val raw = prefs.getString(key(uid, "pendingDeletes"), null) ?: return HashSet()
++        return try { val a = JSONArray(raw); (0 until a.length()).map { a.getString(it) }.toMutableSet() } catch (e: Exception) { HashSet() }
++    }
++
++    private fun savePending(uid: String, set: Set<String>) {
++        prefs.edit().putString(key(uid, "pendingDeletes"), JSONArray(set.toList()).toString()).apply()
++    }
++
++    /**
++     * Call after a note was permanently deleted on this device. Removes the cloud copy now, or remembers
++     * to do it at the next sync if offline, so the note is not brought back.
++     */
++    suspend fun onPermanentlyDeleted(syncId: String) {
++        if (!cloud.isUserSignedIn()) return
++        val uid = cloud.requireUserId()
++        if (uploadConsent(uid) != true) return  // this device never uploaded to this account, so there is nothing of ours to remove
++        val tomb = cloud.writeTombstone(syncId)
++        prefs.edit().putBoolean(key(uid, "tombstones"), tomb.isSuccess).apply()
++        if (cloud.deleteNote(syncId).isFailure) {
++            val p = loadPending(uid); p.add(syncId); savePending(uid, p)
++        }
++    }
++
++    /**
++     * Full two-way sync, only when the user turned sync on for this account. When it is off or not answered
++     * yet, nothing is read from or sent to the cloud. [downloadOnly] is the separate explicit "download this
++     * account's notes" action: it only adds notes that are not on this phone and uploads nothing.
++     */
++    suspend fun sync(downloadOnly: Boolean = false): Result<Report> {
++        if (!cloud.isUserSignedIn()) return Result.failure(IllegalStateException("Not signed in"))
++        val uid = cloud.requireUserId()
++        if (!downloadOnly && uploadConsent(uid) != true) {
++            return Result.success(Report(0, 0, 0, 0, 0, emptyList(), uploadAllowed = false, crossDeviceDeletes = true))
++        }
++        val remoteResult = cloud.getCloudNotes()
++        if (remoteResult.isFailure) return Result.failure(remoteResult.exceptionOrNull() ?: IllegalStateException("Could not read the cloud"))
++        val remote = remoteResult.getOrThrow().map { it.toRemote() }
++        val local = dao.getEverything()
++        val marks = loadMarks(uid)
++        val pending = loadPending(uid)
++        val consent = !downloadOnly
++        val tombResult = cloud.getTombstones()
++        val tombstonesWork = tombResult.isSuccess
++        val tombstones = tombResult.getOrNull() ?: emptySet()
++        val planned = SyncPlanner.plan(local, remote, marks, pending, tombstones)
++        // Without the user's go-ahead for this account the sync only downloads new notes: nothing is uploaded or changed here.
++        val actions = if (consent) planned else SyncPlanner.restrictToDownloads(planned)
++
++        var up = 0; var down = 0; var upd = 0; var both = 0; var trash = 0
++        val errors = ArrayList<String>()
++        val now = clock()
++        for (a in actions) {
++            try {
++                when (a) {
++                    is SyncAction.DeleteRemote -> { if (cloud.deleteNote(a.docId).isSuccess) pending.remove(a.docId) else errors.add("Could not remove a deleted note from the cloud") }
++                    is SyncAction.Upload -> { val n = dao.getBySyncId(a.syncId); if (n != null) { val r = cloud.uploadNote(n); if (r.isSuccess) up++ else errors.add(r.exceptionOrNull()?.localizedMessage ?: "Upload failed") } }
++                    is SyncAction.CreateLocal -> { dao.upsertNoteWithExtractedLinks(a.remote.toEntity(a.syncId, now)); down++ }
++                    is SyncAction.UpdateLocal -> {
++                        val cur = dao.getBySyncId(a.syncId)
++                        if (cur != null) {
++                            val r = a.remote
++                            val trashedNow = r.isTrashed
++                            dao.upsertNoteWithExtractedLinks(cur.copy(
++                                title = r.title, content = r.content, emoji = r.emoji, colorHex = r.colorHex, bannerColor = r.bannerColor,
++                                isPinned = r.isPinned, isArchived = r.isArchived, isTrashed = trashedNow, tags = r.tags, folder = r.folder,
++                                trashedAt = if (trashedNow) (cur.trashedAt ?: now) else null,
++                                updatedAt = now
++                            ))
++                            upd++
++                        }
++                    }
++                    is SyncAction.KeepBoth -> {
++                        val copy = a.remote.toEntity(a.newCopySyncId, now)
++                        dao.upsertNoteWithExtractedLinks(copy.copy(title = (copy.title + " (sync conflict)").take(200)))
++                        both++
++                    }
++                    is SyncAction.TrashLocal -> {
++                        val cur = dao.getBySyncId(a.syncId)
++                        if (cur != null && !cur.isTrashed) { dao.upsertNoteWithExtractedLinks(cur.copy(isTrashed = true, isArchived = false, trashedAt = now, updatedAt = now)); trash++ }
++                    }
++                    is SyncAction.MarkSynced -> {}
++                }
++            } catch (e: kotlinx.coroutines.CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                errors.add(e.localizedMessage ?: "Sync step failed")
++            }
++        }
++
++        // Record what both sides look like now. Only notes that really match get a mark, so a failed upload is retried.
++        val after = if (consent) cloud.getCloudNotes().getOrNull()?.map { it.toRemote() } else null
++        if (after != null) {
++            val remoteById = after.associateBy { it.id }
++            val newMarks = HashMap<String, SyncMark>()
++            for (l in dao.getEverything()) {
++                val r = remoteById[l.syncId]
++                if (r == null) {
++                    // Gone from the cloud. A note now in Trash because of that is remembered so it is not uploaded again.
++                    val old = marks[l.syncId]
++                    if (old != null) newMarks[l.syncId] = if (l.isTrashed) SyncMark(l.updatedAt, null) else old
++                    continue
++                }
++                if (SyncPlanner.sameContent(l, r)) newMarks[l.syncId] = SyncMark(l.updatedAt, r.updatedAtMs)
++                else marks[l.syncId]?.let { newMarks[l.syncId] = it }
++            }
++            // A note that vanished from the cloud keeps its old mark so TrashLocal logic still applies next time; drop marks for notes gone locally.
++            saveMarks(uid, newMarks)
++            pending.removeAll { !remoteById.containsKey(it) }
++        }
++        if (consent) savePending(uid, pending)
++        return Result.success(Report(up, down, upd, both, trash, errors, consent, tombstonesWork))
++    }
++
++    private fun FirestoreNote.toRemote() = RemoteNote(
++        id = id, title = title, content = content, emoji = emoji, colorHex = colorHex, bannerColor = bannerColor,
++        isPinned = isPinned, isArchived = isArchived, isTrashed = isTrashed, tags = tags, folder = folder,
++        createdAtMs = createdAt?.toDate()?.time, updatedAtMs = updatedAt?.toDate()?.time
++    )
++
++    private fun RemoteNote.toEntity(syncId: String, now: Long) = NoteEntity(
++        title = title.ifBlank { "Untitled" }, content = content, emoji = emoji, colorHex = colorHex, bannerColor = bannerColor,
++        isPinned = isPinned, isArchived = isArchived && !isTrashed, isTrashed = isTrashed, tags = tags, folder = folder,
++        createdAt = createdAtMs ?: now, updatedAt = now, trashedAt = if (isTrashed) now else null, syncId = syncId
++    )
++}
+diff --git a/app/src/main/java/com/example/data/sync/SyncPlanner.kt b/app/src/main/java/com/example/data/sync/SyncPlanner.kt
+new file mode 100644
+index 0000000..f8bc9d8
+--- /dev/null
++++ b/app/src/main/java/com/example/data/sync/SyncPlanner.kt
+@@ -0,0 +1,118 @@
++package com.example.data.sync
++
++import com.example.data.NoteEntity
++import com.example.data.importer.ImportPlanner
++
++/** A note as stored in the cloud. [id] is the Firestore document id. */
++data class RemoteNote(
++    val id: String,
++    val title: String,
++    val content: String,
++    val emoji: String,
++    val colorHex: String,
++    val bannerColor: String?,
++    val isPinned: Boolean,
++    val isArchived: Boolean,
++    val isTrashed: Boolean,
++    val tags: String,
++    val folder: String,
++    val createdAtMs: Long?,
++    val updatedAtMs: Long?
++) {
++    /** Old app versions used "note_<local row id>" as the document id. Those ids are not stable across devices. */
++    val isLegacyId: Boolean get() = id.startsWith("note_") && id.drop(5).all { it.isDigit() } && id.length > 5
++}
++
++/** What this device last saw for one note when it last synced. Keeps conflicts detectable without comparing device and server clocks. */
++data class SyncMark(val localUpdatedAt: Long, val remoteUpdatedAt: Long?)
++
++sealed class SyncAction {
++    data class Upload(val syncId: String) : SyncAction()
++    /** Remote note not on this device: create it locally with this sync id. */
++    data class CreateLocal(val remote: RemoteNote, val syncId: String) : SyncAction()
++    /** Remote changed, local did not: take the remote version. */
++    data class UpdateLocal(val syncId: String, val remote: RemoteNote) : SyncAction()
++    /** Both sides changed differently: keep the local note and save the cloud version as a separate local note. Nothing is lost. */
++    data class KeepBoth(val syncId: String, val remote: RemoteNote, val newCopySyncId: String) : SyncAction()
++    /** Another device recorded a permanent delete (tombstone) and this note is unchanged here: move to Trash (recoverable), never delete. */
++    data class TrashLocal(val syncId: String) : SyncAction()
++    /** A permanent delete made on this device while offline: remove the cloud copy. */
++    data class DeleteRemote(val docId: String) : SyncAction()
++    /** Nothing to change, but remember the state as in sync. */
++    data class MarkSynced(val syncId: String, val remoteUpdatedAt: Long?) : SyncAction()
++}
++
++/**
++ * Pure two-way merge decision. No I/O, so it is fully unit tested.
++ * Principles: a note missing from the cloud is NOT treated as deleted (it may be permissions, network or an old
++ * cloud layout); only an explicit tombstone moves a note to Trash, never delete a local note, never overwrite a
++ * changed note on either side (keep both), never bring back a note permanently deleted on this device,
++ * and match notes by sync id only (never by title).
++ */
++object SyncPlanner {
++    fun plan(
++        local: List<NoteEntity>,
++        remote: List<RemoteNote>,
++        marks: Map<String, SyncMark>,
++        pendingRemoteDeletes: Set<String>,
++        tombstones: Set<String> = emptySet(),
++        newId: () -> String = { java.util.UUID.randomUUID().toString() }
++    ): List<SyncAction> {
++        val actions = ArrayList<SyncAction>()
++        val localBySync = local.associateBy { it.syncId }
++        val remoteById = remote.associateBy { it.id }
++        val localKeys = local.associate { ImportPlanner.contentKey(it.title, it.content) to it.syncId }
++
++        for (docId in pendingRemoteDeletes) {
++            if (remoteById.containsKey(docId)) actions.add(SyncAction.DeleteRemote(docId))
++        }
++
++        for (r in remote) {
++            if (r.id in pendingRemoteDeletes) continue
++            if (r.id in tombstones && localBySync[r.id] == null) continue // deleted elsewhere: do not bring it back
++            if (r.isLegacyId) {
++                // Old-style cloud copy: adopt it only if no local note has the same text. The old doc is left alone.
++                val same = localKeys[ImportPlanner.contentKey(r.title, r.content)]
++                if (same == null && r.title.isNotBlank()) actions.add(SyncAction.CreateLocal(r, newId()))
++                continue
++            }
++            val l = localBySync[r.id]
++            if (l == null) {
++                actions.add(SyncAction.CreateLocal(r, r.id))
++                continue
++            }
++            val mark = marks[l.syncId]
++            val remoteChanged = mark == null || r.updatedAtMs != mark.remoteUpdatedAt
++            val localChanged = mark == null || l.updatedAt != mark.localUpdatedAt
++            when {
++                sameContent(l, r) -> if (mark == null || remoteChanged || localChanged) actions.add(SyncAction.MarkSynced(l.syncId, r.updatedAtMs))
++                localChanged && remoteChanged -> {
++                    actions.add(SyncAction.KeepBoth(l.syncId, r, newId()))
++                    actions.add(SyncAction.Upload(l.syncId))
++                }
++                localChanged -> actions.add(SyncAction.Upload(l.syncId))
++                remoteChanged -> actions.add(SyncAction.UpdateLocal(l.syncId, r))
++            }
++        }
++
++        for (l in local) {
++            if (remoteById.containsKey(l.syncId)) continue
++            val mark = marks[l.syncId]
++            val unchangedSinceSync = mark != null && l.updatedAt == mark.localUpdatedAt
++            when {
++                l.syncId in tombstones && unchangedSinceSync -> { if (!l.isTrashed) actions.add(SyncAction.TrashLocal(l.syncId)) }
++                // Missing from the cloud with no tombstone: keep it here and put a copy back in the cloud.
++                else -> actions.add(SyncAction.Upload(l.syncId))
++            }
++        }
++        return actions
++    }
++
++    /** Without the user's consent for an account the sync may only download notes that are not on this device. */
++    fun restrictToDownloads(actions: List<SyncAction>): List<SyncAction> = actions.filterIsInstance<SyncAction.CreateLocal>()
++
++    fun sameContent(l: NoteEntity, r: RemoteNote): Boolean =
++        l.title == r.title && l.content == r.content && l.emoji == r.emoji && l.colorHex == r.colorHex &&
++            l.bannerColor == r.bannerColor && l.isPinned == r.isPinned && l.isArchived == r.isArchived &&
++            l.isTrashed == r.isTrashed && l.tags == r.tags && l.folder == r.folder
++}
+diff --git a/app/src/main/java/com/example/ui/components/ImportTrashSection.kt b/app/src/main/java/com/example/ui/components/ImportTrashSection.kt
+new file mode 100644
+index 0000000..0b5612a
+--- /dev/null
++++ b/app/src/main/java/com/example/ui/components/ImportTrashSection.kt
+@@ -0,0 +1,143 @@
++package com.example.ui.components
++
++import android.app.Activity
++import android.net.Uri
++import android.provider.OpenableColumns
++import android.widget.Toast
++import androidx.activity.compose.rememberLauncherForActivityResult
++import androidx.activity.result.contract.ActivityResultContracts
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.material3.Button
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.OutlinedButton
++import androidx.compose.material3.Switch
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.getValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.unit.dp
++import androidx.lifecycle.ViewModelProvider
++import com.example.ui.viewmodel.NotesViewModel
++import com.google.firebase.auth.FirebaseUser
++
++/**
++ * Microsoft sign-in, "Import from other apps" and the 30 day trash option, shown inside the sync dialog.
++ * Uses the activity's NotesViewModel so no other screen needs new parameters.
++ */
++@Composable
++fun ImportTrashSection(currentUser: FirebaseUser?) {
++    val context = LocalContext.current
++    val activity = context as? androidx.activity.ComponentActivity ?: return
++    val vm = ViewModelProvider(activity)[NotesViewModel::class.java]
++    val autoDelete by vm.trashAutoDelete.collectAsState()
++    val consentNeeded by vm.syncConsentNeeded.collectAsState()
++
++    val syncEnabled by vm.syncEnabled.collectAsState()
++
++    if (consentNeeded && currentUser != null) {
++        androidx.compose.material3.AlertDialog(
++            onDismissRequest = { /* must choose */ },
++            title = { Text("Sync notes with this account?") },
++            text = {
++                Text(
++                    "Signed in as ${currentUser.email ?: currentUser.displayName ?: "this account"}. " +
++                        "Sync both ways copies the text notes on this phone to that account's cloud storage and brings its notes here (drawings and mind maps are not included). " +
++                        "Keep on phone only means nothing is uploaded or downloaded. You can change this later in this dialog."
++                )
++            },
++            confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.answerSyncConsent(true) }, modifier = Modifier.testTag("sync_upload_confirm")) { Text("Sync both ways") } },
++            dismissButton = { androidx.compose.material3.TextButton(onClick = { vm.answerSyncConsent(false) }, modifier = Modifier.testTag("sync_upload_decline")) { Text("Keep on phone only") } }
++        )
++    }
++
++    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
++        if (uris.isEmpty()) return@rememberLauncherForActivityResult
++        val files = ArrayList<Pair<String, String>>()
++        for (uri in uris) {
++            var name = "note"
++            try {
++                context.contentResolver.query(uri, null, null, null, null)?.use { c ->
++                    val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
++                    if (i >= 0 && c.moveToFirst()) name = c.getString(i) ?: name
++                }
++                val text = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
++                files.add(name to text)
++            } catch (e: Exception) {
++                files.add(name to "")
++            }
++        }
++        vm.importFiles(files) { msg -> Toast.makeText(context, msg, Toast.LENGTH_LONG).show() }
++    }
++
++    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
++        if (currentUser == null) {
++            OutlinedButton(
++                onClick = { vm.signInWithMicrosoft(activity) { msg -> Toast.makeText(context, msg, Toast.LENGTH_LONG).show() } },
++                enabled = com.example.auth.AuthManager.MICROSOFT_SIGN_IN_CONFIGURED,
++                modifier = Modifier.fillMaxWidth().testTag("microsoft_sign_in_button")
++            ) { Text("Sign in with Outlook / Microsoft") }
++            if (!com.example.auth.AuthManager.MICROSOFT_SIGN_IN_CONFIGURED) {
++                Text(
++                    "Outlook / Microsoft sign-in is not available yet. It needs a one-time setup of the app's cloud project. Google sign-in works.",
++                    style = MaterialTheme.typography.bodySmall,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant,
++                    modifier = Modifier.padding(top = 4.dp)
++                )
++            }
++            Spacer(Modifier.height(8.dp))
++        }
++        if (currentUser != null) {
++            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
++                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
++                    Text("Sync notes with this account", style = MaterialTheme.typography.titleSmall)
++                    Text(
++                        if (syncEnabled) "On: text notes are copied to and from the cloud. Turn off to stop all transfer."
++                        else "Off: nothing is uploaded or downloaded.",
++                        style = MaterialTheme.typography.bodySmall,
++                        color = MaterialTheme.colorScheme.onSurfaceVariant
++                    )
++                }
++                Switch(checked = syncEnabled, onCheckedChange = { vm.answerSyncConsent(it) }, modifier = Modifier.testTag("sync_enabled_switch"))
++            }
++            if (!syncEnabled) {
++                OutlinedButton(
++                    onClick = { vm.downloadFromCloud { msg -> Toast.makeText(context, msg, Toast.LENGTH_LONG).show() } },
++                    modifier = Modifier.fillMaxWidth().testTag("download_from_cloud_button")
++                ) { Text("Download this account's notes (adds new notes, uploads nothing)") }
++            }
++            Spacer(Modifier.height(8.dp))
++        }
++        Button(
++            onClick = { picker.launch(arrayOf("*/*")) },
++            modifier = Modifier.fillMaxWidth().testTag("import_files_button")
++        ) { Text("Import notes from files") }
++        Text(
++            "Reads .json (OmniNote backup, Google Keep Takeout), .enex (Evernote), .md and .txt files. Your original files are not changed, and notes you already have are never replaced.",
++            style = MaterialTheme.typography.bodySmall,
++            color = MaterialTheme.colorScheme.onSurfaceVariant,
++            modifier = Modifier.padding(top = 4.dp)
++        )
++        Spacer(Modifier.height(10.dp))
++        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
++            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
++                Text("Delete Trash after 30 days", style = MaterialTheme.typography.titleSmall)
++                Text(
++                    "When on, notes are permanently deleted 30 days after they were moved to Trash. Notes already in Trash get 30 days from the moment you turn this on. Off by default.",
++                    style = MaterialTheme.typography.bodySmall,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant
++                )
++            }
++            Switch(checked = autoDelete, onCheckedChange = { vm.setTrashAutoDelete(it) }, modifier = Modifier.testTag("trash_auto_delete_switch"))
++        }
++    }
++}
+diff --git a/app/src/main/java/com/example/ui/components/VaultSyncDialog.kt b/app/src/main/java/com/example/ui/components/VaultSyncDialog.kt
+index e8bac74..0cbfdd6 100644
+--- a/app/src/main/java/com/example/ui/components/VaultSyncDialog.kt
++++ b/app/src/main/java/com/example/ui/components/VaultSyncDialog.kt
+@@ -7,6 +7,8 @@ import android.content.Context
+ import android.widget.Toast
+ import androidx.compose.animation.AnimatedVisibility
+ import androidx.compose.foundation.background
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.verticalScroll
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -117,6 +119,7 @@ fun VaultSyncDialog(
+             Column(
+                 modifier = Modifier
+                     .fillMaxWidth()
++                    .verticalScroll(rememberScrollState())
+                     .testTag("vault_sync_dialog")
+             ) {
+                 if (!isImportMode) {
+@@ -324,7 +327,7 @@ fun VaultSyncDialog(
+                                 horizontalArrangement = Arrangement.SpaceBetween
+                             ) {
+                                 Text("Local Persistence", style = MaterialTheme.typography.bodySmall)
+-                                Text("● Room SQLite Encrypted", fontWeight = FontWeight.Bold, color = Color(0xFF10B981), style = MaterialTheme.typography.bodySmall)
++                                Text("● Room SQLite (on this device)", fontWeight = FontWeight.Bold, color = Color(0xFF10B981), style = MaterialTheme.typography.bodySmall)
+                             }
+                         }
+                     }
+@@ -346,6 +349,8 @@ fun VaultSyncDialog(
+                         Text("Export Vault Backup (JSON)")
+                     }
+ 
++                    ImportTrashSection(currentUser)
++
+                     Spacer(modifier = Modifier.height(8.dp))
+ 
+                     // Import Button
+diff --git a/app/src/main/java/com/example/ui/viewmodel/NotesViewModel.kt b/app/src/main/java/com/example/ui/viewmodel/NotesViewModel.kt
+index 64c04b3..492442b 100644
+--- a/app/src/main/java/com/example/ui/viewmodel/NotesViewModel.kt
++++ b/app/src/main/java/com/example/ui/viewmodel/NotesViewModel.kt
+@@ -81,6 +81,84 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
+     val repository = NoteRepository(database.noteDao())
+     val authManager = AuthManager(application)
+     val firestoreSyncRepository = FirestoreSyncRepository(application)
++    private val syncEngine = com.example.data.sync.SyncEngine(application, database.noteDao(), firestoreSyncRepository)
++
++    private val settingsPrefs = application.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE)
++    private val _trashAutoDelete = MutableStateFlow(settingsPrefs.getBoolean("trash_auto_delete_30d", false))
++    /** Opt-in. Off by default: nothing is ever deleted automatically unless the user turns this on. */
++    val trashAutoDelete: StateFlow<Boolean> = _trashAutoDelete.asStateFlow()
++
++    fun setTrashAutoDelete(enabled: Boolean) {
++        viewModelScope.launch(Dispatchers.IO) {
++            if (enabled) repository.stampUnknownTrashTimes(System.currentTimeMillis())
++            settingsPrefs.edit().putBoolean("trash_auto_delete_30d", enabled).apply()
++            _trashAutoDelete.value = enabled
++            if (enabled) purgeExpiredTrashNow()
++        }
++    }
++
++    /** Deletes trash older than 30 days, only when the option is on. */
++    fun purgeExpiredTrashNow() {
++        if (!_trashAutoDelete.value) return
++        viewModelScope.launch(Dispatchers.IO) {
++            for (syncId in repository.purgeExpiredTrash(System.currentTimeMillis())) syncEngine.onPermanentlyDeleted(syncId)
++        }
++    }
++
++    private val _syncConsentNeeded = MutableStateFlow(false)
++    /** True after sign-in until the user answers whether this device's notes may be uploaded to the account. */
++    val syncConsentNeeded: StateFlow<Boolean> = _syncConsentNeeded.asStateFlow()
++
++    private val _syncEnabled = MutableStateFlow(false)
++    /** True when the user turned two-way sync on for the signed-in account. */
++    val syncEnabled: StateFlow<Boolean> = _syncEnabled.asStateFlow()
++
++    private fun refreshConsent() {
++        val signedIn = firestoreSyncRepository.isUserSignedIn()
++        val c = if (signedIn) syncEngine.uploadConsent(firestoreSyncRepository.requireUserId()) else null
++        _syncConsentNeeded.value = signedIn && c == null
++        _syncEnabled.value = signedIn && c == true
++    }
++
++    /** Turns two-way sync on or off for this account. Off means no transfer in either direction. Can be changed any time. */
++    fun answerSyncConsent(enabled: Boolean) {
++        if (!firestoreSyncRepository.isUserSignedIn()) return
++        syncEngine.setUploadConsent(firestoreSyncRepository.requireUserId(), enabled)
++        refreshConsent()
++        if (enabled) syncWithCloud()
++    }
++
++    /** Explicit one-time action: adds this account's notes that are not on the phone. Uploads nothing, changes no existing note. */
++    fun downloadFromCloud(onComplete: (String) -> Unit) {
++        if (!firestoreSyncRepository.isUserSignedIn()) { onComplete("Please sign in first"); return }
++        viewModelScope.launch(Dispatchers.IO) {
++            val r = syncEngine.sync(downloadOnly = true)
++            val msg = r.getOrNull()?.let { "Added ${it.downloaded} note(s) from the cloud" + (if (it.errors.isNotEmpty()) ". Problem: ${it.errors.first()}" else "") }
++                ?: (r.exceptionOrNull()?.localizedMessage ?: "Download failed")
++            launch(Dispatchers.Main) { onComplete(msg) }
++        }
++    }
++
++    fun signInWithMicrosoft(activity: Activity, onError: (String) -> Unit) {
++        authManager.signInWithMicrosoft(activity = activity, scope = viewModelScope, onSuccess = { syncWithCloud() }, onError = onError)
++    }
++
++    /** Imports the chosen files. Reads only; the original files are never changed. */
++    fun importFiles(files: List<Pair<String, String>>, onDone: (String) -> Unit) {
++        viewModelScope.launch(Dispatchers.IO) {
++            val parsed = files.map { (name, text) -> com.example.data.importer.NoteImport.parse(name, text) }
++            val plan = repository.importNotes(parsed.flatMap { it.notes })
++            val errors = parsed.filter { it.error != null }
++            val msg = buildString {
++                append("Imported ${plan.toAdd.size} note(s)")
++                if (plan.duplicates > 0) append(", skipped ${plan.duplicates} already here")
++                if (plan.renamed > 0) append(", ${plan.renamed} renamed with (imported)")
++                if (errors.isNotEmpty()) append(". Not imported: " + errors.joinToString("; ") { "${it.fileName}: ${it.error}" })
++            }
++            if (firestoreSyncRepository.isUserSignedIn()) syncWithCloud()
++            launch(Dispatchers.Main) { onDone(msg) }
++        }
++    }
+     val taskRepository = TaskRepository(database.taskDao(), database.noteDao())
+ 
+     val currentUser: StateFlow<FirebaseUser?> = authManager.currentUser
+@@ -211,10 +289,12 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
+     init {
+         // Silent auto-sign-in on startup
+         authManager.attemptAutoSignIn(viewModelScope)
++        purgeExpiredTrashNow()
+ 
+         // Observe auth state and trigger auto-sync when user is active
+         viewModelScope.launch {
+             currentUser.collect { user ->
++                refreshConsent()
+                 if (user != null) {
+                     syncWithCloud()
+                 }
+@@ -478,47 +558,24 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
+ 
+     fun syncWithCloud(onComplete: ((Boolean, String) -> Unit)? = null) {
+         if (!firestoreSyncRepository.isUserSignedIn()) {
+-            onComplete?.invoke(false, "Please sign in with Google first")
++            onComplete?.invoke(false, "Please sign in first")
+             return
+         }
+         viewModelScope.launch(Dispatchers.IO) {
+             _isSyncing.value = true
+             try {
+-                // 1. Upload local active notes to Firestore
+-                val allLocal = repository.getAllActiveNotesList()
+-                for (note in allLocal) {
+-                    firestoreSyncRepository.uploadNote(note)
+-                }
+-
+-                // 2. Fetch remote notes to merge any missing notes into local Room SQLite
+-                val remoteResult = firestoreSyncRepository.getCloudNotes()
+-                if (remoteResult.isSuccess) {
+-                    val remoteNotes = remoteResult.getOrThrow()
+-                    for (remote in remoteNotes) {
+-                        val localExists = allLocal.any { it.title.equals(remote.title, ignoreCase = true) }
+-                        if (!localExists && remote.title.isNotBlank()) {
+-                            val newLocal = NoteEntity(
+-                                title = remote.title,
+-                                content = remote.content,
+-                                emoji = remote.emoji,
+-                                colorHex = remote.colorHex,
+-                                bannerColor = remote.bannerColor,
+-                                isPinned = remote.isPinned,
+-                                isArchived = remote.isArchived,
+-                                isTrashed = remote.isTrashed,
+-                                tags = remote.tags,
+-                                folder = remote.folder,
+-                                createdAt = remote.createdAt?.toDate()?.time ?: System.currentTimeMillis(),
+-                                updatedAt = remote.updatedAt?.toDate()?.time ?: System.currentTimeMillis()
+-                            )
+-                            repository.insert(newLocal)
+-                        }
+-                    }
+-                }
+-
+-                _lastSyncTime.value = System.currentTimeMillis()
++                val result = syncEngine.sync()
+                 _isSyncing.value = false
+-                onComplete?.invoke(true, "Synchronized with Google Firestore")
++                val r = result.getOrNull()
++                if (r == null) {
++                    onComplete?.invoke(false, result.exceptionOrNull()?.localizedMessage ?: "Sync error")
++                } else {
++                    _lastSyncTime.value = System.currentTimeMillis()
++                    val ok = r.errors.isEmpty()
++                    if (!r.uploadAllowed) { onComplete?.invoke(false, "Sync is off for this account. Turn it on in the account dialog."); return@launch }
++                    val note = if (!r.crossDeviceDeletes) " Permanent deletes will not reach your other devices yet." else ""
++                    onComplete?.invoke(ok, (if (ok) "Synced: ${r.uploaded} up, ${r.downloaded} new, ${r.updatedHere} updated, ${r.keptBoth} kept as copies." else "Sync finished with problems: ${r.errors.first()}.") + note)
++                }
+             } catch (e: Exception) {
+                 _isSyncing.value = false
+                 onComplete?.invoke(false, e.localizedMessage ?: "Sync error")
+@@ -568,17 +625,17 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
+ 
+     fun deletePermanently(id: Long) {
+         viewModelScope.launch(Dispatchers.IO) {
++            val syncId = repository.getNoteById(id)?.syncId
+             repository.deletePermanently(id)
+-            if (firestoreSyncRepository.isUserSignedIn()) {
+-                firestoreSyncRepository.deleteNote(id)
+-            }
++            if (syncId != null) syncEngine.onPermanentlyDeleted(syncId)
+         }
+     }
+ 
+     fun emptyTrash() {
+         viewModelScope.launch(Dispatchers.IO) {
+-            val trashed = repository.trashedNotes
++            val ids = database.noteDao().getEverything().filter { it.isTrashed }.map { it.syncId }
+             repository.emptyTrash()
++            for (syncId in ids) syncEngine.onPermanentlyDeleted(syncId)
+         }
+     }
+ 
+diff --git a/app/src/test/java/com/example/data/MigrationTest.kt b/app/src/test/java/com/example/data/MigrationTest.kt
+new file mode 100644
+index 0000000..656b14c
+--- /dev/null
++++ b/app/src/test/java/com/example/data/MigrationTest.kt
+@@ -0,0 +1,69 @@
++package com.example.data
++
++import androidx.room.testing.MigrationTestHelper
++import androidx.test.platform.app.InstrumentationRegistry
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Assert.fail
++import org.junit.Rule
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++
++/**
++ * Migrates a database created from the EXACT version 2 schema (app/schemas/.../2.json, captured from the
++ * repo's own v2 entities by CI, identityHash 882fc8d5...) and validates the result against 3.json.
++ * It proves the migration from the schema the repo built. It does not prove what any individual
++ * phone already has: no schema JSON was ever committed before, so older installs are unverified.
++ */
++@RunWith(RobolectricTestRunner::class)
++class MigrationTest {
++    private val dbName = "migration-test"
++
++    @get:Rule
++    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), AppDatabase::class.java)
++
++    private fun insertV2(db: androidx.sqlite.db.SupportSQLiteDatabase, n: Int) {
++        for (i in 1..n) {
++            db.execSQL("INSERT INTO notes (id, title, content, emoji, colorHex, bannerColor, isPinned, isArchived, isTrashed, tags, folder, createdAt, updatedAt) VALUES ($i, 't$i', 'c$i', 'x', '#202124', ${if (i % 3 == 0) "'#112233'" else "NULL"}, ${i % 2}, 0, ${i % 2}, 'a,b', 'Vault', 10, 20)")
++        }
++    }
++
++    @Test fun migrationKeepsEveryRowAndRelatedTables() {
++        helper.createDatabase(dbName, 2).use { db ->
++            insertV2(db, 50)
++            db.execSQL("INSERT INTO note_links (linkId, sourceNoteId, targetTitle, targetNoteId, alias, contextSnippet, createdAt) VALUES (1, 1, 't2', 2, 'al', 'ctx', 5)")
++            db.execSQL("INSERT INTO note_links (linkId, sourceNoteId, targetTitle, targetNoteId, alias, contextSnippet, createdAt) VALUES (2, 3, 'missing', NULL, NULL, 'ctx2', 6)")
++            db.execSQL("INSERT INTO tasks (id, title, isCompleted, priority, dueDateMillis, tag, parentNoteId, parentNoteTitle, createdAt, completedAt) VALUES (1, 'task1', 0, 'HIGH', 99, 'tg', 4, 't4', 7, NULL)")
++            db.execSQL("INSERT INTO tasks (id, title, isCompleted, priority, dueDateMillis, tag, parentNoteId, parentNoteTitle, createdAt, completedAt) VALUES (2, 'loose', 1, 'LOW', NULL, '', NULL, NULL, 8, 9)")
++        }
++        val db = helper.runMigrationsAndValidate(dbName, 3, true, AppDatabase.MIGRATION_2_3)
++
++        db.query("SELECT COUNT(*), COUNT(DISTINCT syncId), SUM(CASE WHEN syncId = '' THEN 1 ELSE 0 END), SUM(CASE WHEN trashedAt IS NULL THEN 1 ELSE 0 END), SUM(isTrashed) FROM notes").use { c ->
++            assertTrue(c.moveToFirst())
++            assertEquals(50, c.getInt(0)); assertEquals(50, c.getInt(1)); assertEquals(0, c.getInt(2)); assertEquals(50, c.getInt(3)); assertEquals(25, c.getInt(4))
++        }
++        db.query("SELECT title, content, bannerColor, isPinned, isTrashed, tags, folder, createdAt, updatedAt FROM notes WHERE id = 9").use { c ->
++            assertTrue(c.moveToFirst())
++            assertEquals("t9", c.getString(0)); assertEquals("c9", c.getString(1)); assertEquals("#112233", c.getString(2))
++            assertEquals(1, c.getInt(3)); assertEquals(1, c.getInt(4)); assertEquals("a,b", c.getString(5)); assertEquals("Vault", c.getString(6))
++            assertEquals(10L, c.getLong(7)); assertEquals(20L, c.getLong(8))
++        }
++        db.query("SELECT COUNT(*), SUM(targetNoteId IS NULL) FROM note_links").use { c ->
++            assertTrue(c.moveToFirst()); assertEquals(2, c.getInt(0)); assertEquals(1, c.getInt(1))
++        }
++        db.query("SELECT title, priority, dueDateMillis, parentNoteId, parentNoteTitle, completedAt FROM tasks ORDER BY id").use { c ->
++            assertTrue(c.moveToFirst()); assertEquals("task1", c.getString(0)); assertEquals("HIGH", c.getString(1)); assertEquals(99L, c.getLong(2)); assertEquals(4, c.getInt(3)); assertEquals("t4", c.getString(4)); assertTrue(c.isNull(5))
++            assertTrue(c.moveToNext()); assertEquals("loose", c.getString(0)); assertTrue(c.isNull(3)); assertEquals(9L, c.getLong(5))
++        }
++        try { db.execSQL("UPDATE notes SET syncId = (SELECT syncId FROM notes WHERE id = 1) WHERE id = 2"); fail("duplicate syncId must be rejected") } catch (e: Exception) { /* expected */ }
++        db.close()
++    }
++
++    @Test fun emptyDatabaseMigrates() {
++        helper.createDatabase(dbName, 2).close()
++        val db = helper.runMigrationsAndValidate(dbName, 3, true, AppDatabase.MIGRATION_2_3)
++        db.query("SELECT COUNT(*) FROM notes").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
++        db.close()
++    }
++}
+diff --git a/app/src/test/java/com/example/data/NoteDataSafetyTest.kt b/app/src/test/java/com/example/data/NoteDataSafetyTest.kt
+new file mode 100644
+index 0000000..d1da04a
+--- /dev/null
++++ b/app/src/test/java/com/example/data/NoteDataSafetyTest.kt
+@@ -0,0 +1,90 @@
++package com.example.data
++
++import android.content.Context
++import androidx.room.Room
++import androidx.test.core.app.ApplicationProvider
++import kotlinx.coroutines.runBlocking
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Before
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import com.example.data.importer.ImportedNote
++
++/** Real Room database (in memory): trash timing, import and purge must not touch other notes, their links or their tasks. */
++@RunWith(RobolectricTestRunner::class)
++class NoteDataSafetyTest {
++    private lateinit var db: AppDatabase
++    private lateinit var dao: NoteDao
++    private lateinit var tasks: TaskDao
++    private lateinit var repo: NoteRepository
++    private val day = TrashPolicy.DAY_MS
++
++    @Before fun setUp() {
++        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).allowMainThreadQueries().build()
++        dao = db.noteDao(); tasks = db.taskDao(); repo = NoteRepository(dao)
++    }
++    @After fun tearDown() = db.close()
++
++    private fun linksOf(id: Long) = runBlocking { db.query("SELECT COUNT(*) FROM note_links WHERE sourceNoteId = $id", null).use { c -> c.moveToFirst(); c.getInt(0) } }
++
++    @Test fun purgeDeletesOnlyExpiredTrashAndKeepsEverythingElse() = runBlocking {
++        val now = 2_000_000_000_000L
++        val keep = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Keep", content = "see [[Old]] and [[Fresh]]\n<!--omni-style:2,3,1-->"))
++        val old = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Old", content = "has [[Keep]]", isTrashed = true, trashedAt = now - 31 * day))
++        val edge = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Edge", content = "x", isTrashed = true, trashedAt = now - 30 * day))
++        val fresh = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Fresh", content = "x", isTrashed = true, trashedAt = now - 29 * day))
++        val unknown = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Unknown", content = "x", isTrashed = true, trashedAt = null))
++        val future = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "Future", content = "x", isTrashed = true, trashedAt = now + 9 * day))
++        val taskOnOld = tasks.insertTask(TaskEntity(title = "t-old", parentNoteId = old))
++        val taskOnKeep = tasks.insertTask(TaskEntity(title = "t-keep", parentNoteId = keep))
++
++        val deleted = repo.purgeExpiredTrash(now)
++        assertEquals(2, deleted.size)
++        assertNull(dao.getNoteById(old)); assertNull(dao.getNoteById(edge))
++        for (id in listOf(keep, fresh, unknown, future)) assertNotNull(dao.getNoteById(id))
++        assertEquals("see [[Old]] and [[Fresh]]\n<!--omni-style:2,3,1-->", dao.getNoteById(keep)!!.content)
++        assertEquals(2, linksOf(keep))                       // links of untouched notes retained
++        assertEquals(0, linksOf(old))                        // only the deleted note's own links go
++        assertNotNull(tasks.getTaskById(taskOnKeep))
++        assertNull(tasks.getTaskById(taskOnOld)!!.parentNoteId) // task survives (SET_NULL), it is not cascaded away
++    }
++
++    @Test fun turningOnStampsUnknownTrashWithoutDeletingAnything() = runBlocking {
++        val now = 2_000_000_000_000L
++        val a = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "A", content = "x", isTrashed = true, trashedAt = null, updatedAt = 1L))
++        assertEquals(1, repo.stampUnknownTrashTimes(now))
++        assertEquals(now, dao.getNoteById(a)!!.trashedAt)
++        assertTrue(repo.purgeExpiredTrash(now + 29 * day).isEmpty())
++        assertEquals(1, repo.purgeExpiredTrash(now + 30 * day).size)
++    }
++
++    @Test fun trashAndRestoreSetAndClearTrashedAtAndKeepSyncId() = runBlocking {
++        val id = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "N", content = "c", syncId = "sid-1"))
++        dao.moveToTrash(id, 5000L)
++        assertEquals(5000L, dao.getNoteById(id)!!.trashedAt)
++        dao.restoreFromTrash(id, 6000L)
++        val n = dao.getNoteById(id)!!
++        assertNull(n.trashedAt); assertEquals("sid-1", n.syncId); assertEquals(false, n.isTrashed)
++    }
++
++    @Test fun importNeverTouchesExistingNotesLinksOrTasks() = runBlocking {
++        val a = dao.upsertNoteWithExtractedLinks(NoteEntity(title = "A", content = "link [[B]]\n<!--omni-style:1,1,0-->"))
++        val t = tasks.insertTask(TaskEntity(title = "t", parentNoteId = a))
++        val incoming = listOf(ImportedNote("A", "different"), ImportedNote("A", "link [[B]]\n<!--omni-style:1,1,0-->"), ImportedNote("New", "n"))
++        val plan = repo.importNotes(incoming)
++        assertEquals(2, plan.toAdd.size)
++        assertEquals(1, plan.duplicates)
++        assertEquals("link [[B]]\n<!--omni-style:1,1,0-->", dao.getNoteById(a)!!.content)
++        assertEquals(1, linksOf(a))
++        assertEquals(a, tasks.getTaskById(t)!!.parentNoteId)
++        assertEquals(3, dao.getEverything().size)
++        assertEquals(3, dao.getEverything().map { it.syncId }.toSet().size)
++        // second import of the same files adds nothing
++        assertEquals(0, repo.importNotes(incoming).toAdd.size)
++    }
++}
+diff --git a/app/src/test/java/com/example/data/NoteImportTest.kt b/app/src/test/java/com/example/data/NoteImportTest.kt
+new file mode 100644
+index 0000000..f2f3477
+--- /dev/null
++++ b/app/src/test/java/com/example/data/NoteImportTest.kt
+@@ -0,0 +1,75 @@
++package com.example.data
++
++import com.example.data.importer.ImportPlanner
++import com.example.data.importer.ImportedNote
++import com.example.data.importer.NoteImport
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++
++@RunWith(RobolectricTestRunner::class)
++class NoteImportTest {
++    @Test fun keepNote() {
++        val json = """{"title":"Shop","textContent":"milk","listContent":[{"text":"eggs","isChecked":true},{"text":"tea","isChecked":false}],
++            "labels":[{"name":"home life"}],"isTrashed":false,"isPinned":true,"createdTimestampUsec":1600000000000000,"userEditedTimestampUsec":1600000100000000}"""
++        val r = NoteImport.parse("Shop.json", json)
++        assertNull(r.error)
++        val n = r.notes.single()
++        assertEquals("Shop", n.title)
++        assertEquals("milk\n- [x] eggs\n- [ ] tea", n.content)
++        assertEquals(listOf("home-life"), n.tags)
++        assertEquals(1600000000000L, n.createdAt)
++        assertTrue(n.isPinned)
++    }
++
++    @Test fun enex() {
++        val enex = """<?xml version="1.0"?><en-export><note><title>Plan &amp; goals</title>
++            <content><![CDATA[<?xml version="1.0"?><en-note><div>Line one</div><div><en-todo checked="true"/>done</div><div><en-todo/>todo</div></en-note>]]></content>
++            <created>20200102T030405Z</created><tag>work</tag></note><note><title>Two</title><content><![CDATA[<en-note>x</en-note>]]></content></note></en-export>"""
++        val r = NoteImport.parse("a.enex", enex)
++        assertEquals(2, r.notes.size)
++        assertEquals("Plan & goals", r.notes[0].title)
++        assertEquals("Line one\n- [x] done\n- [ ] todo", r.notes[0].content)
++        assertEquals(listOf("work"), r.notes[0].tags)
++        assertNotNull(r.notes[0].createdAt)
++    }
++
++    @Test fun markdownKeepsEverything() {
++        val md = "---\ntitle: Hello\ntags:\n  - a\n  - b\n---\nBody [[Link]]"
++        val n = NoteImport.parse("x.md", md).notes.single()
++        assertEquals("Hello", n.title)
++        assertEquals(md, n.content)
++        assertEquals(listOf("a", "b"), n.tags)
++        assertEquals("fallback", NoteImport.parse("fallback.txt", "no heading").notes.single().title)
++    }
++
++    @Test fun badAndUnsupportedFilesReportErrors() {
++        assertNotNull(NoteImport.parse("a.docx", "x").error)
++        assertNotNull(NoteImport.parse("a.json", "{not json").error)
++        assertNotNull(NoteImport.parse("a.json", """{"vaultName":"x","notes":5}""").error)
++        assertNotNull(NoteImport.parse("a.enex", "<en-export></en-export>").error)
++    }
++
++    @Test fun planSkipsDuplicatesAndNeverReplaces() {
++        val existing = listOf(NoteEntity(id = 1, title = "A", content = "same"), NoteEntity(id = 2, title = "B", content = "old", isTrashed = true))
++        val incoming = listOf(
++            ImportedNote("a", "same"),            // duplicate of existing (title case ignored)
++            ImportedNote("B", "new text"),        // same title, other text
++            ImportedNote("B", "new text"),        // duplicate within batch
++            ImportedNote("C", "c", isTrashed = true)
++        )
++        val plan = ImportPlanner.plan(incoming, existing, 1000L)
++        assertEquals(2, plan.duplicates)
++        assertEquals(listOf("B (imported)", "C"), plan.toAdd.map { it.title })
++        assertTrue(plan.toAdd.all { it.id == 0L && it.syncId.isNotEmpty() })
++        assertEquals(1000L, plan.toAdd[1].trashedAt)
++        assertEquals(2, plan.toAdd.map { it.syncId }.toSet().size)
++        // running the same plan again against the result adds nothing
++        val again = ImportPlanner.plan(incoming, existing + plan.toAdd, 2000L)
++        assertTrue(again.toAdd.isEmpty())
++    }
++}
+diff --git a/app/src/test/java/com/example/data/TrashPolicyTest.kt b/app/src/test/java/com/example/data/TrashPolicyTest.kt
+new file mode 100644
+index 0000000..091ee4f
+--- /dev/null
++++ b/app/src/test/java/com/example/data/TrashPolicyTest.kt
+@@ -0,0 +1,31 @@
++package com.example.data
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class TrashPolicyTest {
++    private val day = TrashPolicy.DAY_MS
++    private val now = 1_800_000_000_000L
++
++    @Test fun nullTimeIsNeverExpired() = assertFalse(TrashPolicy.isExpired(null, now))
++
++    @Test fun futureTimeIsNotExpired() = assertFalse(TrashPolicy.isExpired(now + 5 * day, now))
++
++    @Test fun boundary() {
++        assertFalse(TrashPolicy.isExpired(now - 30 * day + 1, now))   // 1 ms short of 30 days
++        assertTrue(TrashPolicy.isExpired(now - 30 * day, now))        // exactly 30 days goes
++        assertTrue(TrashPolicy.isExpired(now - 400 * day, now))
++        assertFalse(TrashPolicy.isExpired(now - 29 * day, now))
++    }
++
++    @Test fun daysLeft() {
++        assertNull(TrashPolicy.daysLeft(null, now))
++        assertEquals(30, TrashPolicy.daysLeft(now, now))
++        assertEquals(1, TrashPolicy.daysLeft(now - 30 * day + 1, now))
++        assertEquals(0, TrashPolicy.daysLeft(now - 30 * day, now))
++        assertEquals(30, TrashPolicy.daysLeft(now + 9 * day, now)) // future time is capped
++    }
++}
+diff --git a/app/src/test/java/com/example/data/sync/FirestoreSyncRuleTest.kt b/app/src/test/java/com/example/data/sync/FirestoreSyncRuleTest.kt
+index a7daad5..c2269f6 100644
+--- a/app/src/test/java/com/example/data/sync/FirestoreSyncRuleTest.kt
++++ b/app/src/test/java/com/example/data/sync/FirestoreSyncRuleTest.kt
+@@ -21,6 +21,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
+ 
+         val note = NoteEntity(
+             id = 101L,
++            syncId = "sync-101",
+             title = "Alice Work Note",
+             content = "# Meeting notes\n- [ ] Follow up with team",
+             emoji = "📝",
+@@ -36,7 +37,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
+             repository.uploadNote(note)
+         }
+         assertTrue(result.isSuccess)
+-        assertEquals("note_101", result.getOrNull())
++        assertEquals("sync-101", result.getOrNull())
+ 
+         val cloudNotes = withTimeout(DEFAULT_TIMEOUT_MS) {
+             repository.getCloudNotes()
+@@ -54,6 +55,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
+ 
+         val note = NoteEntity(
+             id = 202L,
++            syncId = "sync-202",
+             title = "Alice Secret",
+             content = "Confidential",
+             emoji = "🔒",
+@@ -65,7 +67,7 @@ class FirestoreSyncRuleTest : FirestoreEmulatorTestBase() {
+ 
+         // Now Bob signs in
+         signInTestUser(BOB_EMAIL)
+-        val bobDocRef = firestore.collection("users").document(aliceUid).collection("notes").document("note_202")
++        val bobDocRef = firestore.collection("users").document(aliceUid).collection("notes").document("sync-202")
+ 
+         val exception = assertThrows(FirebaseFirestoreException::class.java) {
+             runBlocking {
+diff --git a/app/src/test/java/com/example/data/sync/SyncPlannerTest.kt b/app/src/test/java/com/example/data/sync/SyncPlannerTest.kt
+new file mode 100644
+index 0000000..1d41c4f
+--- /dev/null
++++ b/app/src/test/java/com/example/data/sync/SyncPlannerTest.kt
+@@ -0,0 +1,97 @@
++package com.example.data.sync
++
++import com.example.data.NoteEntity
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class SyncPlannerTest {
++    private var n = 0
++    private fun id() = "gen-${n++}"
++    private fun local(sync: String, title: String = "T", content: String = "c", updated: Long = 100, trashed: Boolean = false) =
++        NoteEntity(id = 1, title = title, content = content, updatedAt = updated, syncId = sync, isTrashed = trashed)
++    private fun remote(id: String, title: String = "T", content: String = "c", updated: Long? = 500, trashed: Boolean = false) =
++        RemoteNote(id, title, content, "📝", "#202124", null, false, false, trashed, "", "Vault", 1, updated)
++    private fun plan(l: List<NoteEntity>, r: List<RemoteNote>, m: Map<String, SyncMark> = emptyMap(), del: Set<String> = emptySet()) =
++        SyncPlanner.plan(l, r, m, del, newId = ::id)
++
++    @Test fun twoDevicesSameTitleDistinctIdsKeepBoth() {
++        val a = plan(listOf(local("A", "Ideas", "mine")), listOf(remote("B", "Ideas", "theirs")))
++        assertTrue(a.contains(SyncAction.Upload("A")))
++        assertTrue(a.any { it is SyncAction.CreateLocal && it.syncId == "B" })
++        assertEquals(2, a.size)
++    }
++
++    @Test fun firstPairingWithDifferentTextKeepsBoth() {
++        val a = plan(listOf(local("A", content = "mine")), listOf(remote("A", content = "theirs")))
++        assertTrue(a.any { it is SyncAction.KeepBoth })
++        assertTrue(a.contains(SyncAction.Upload("A")))
++    }
++
++    @Test fun localOnlyEditUploads_remoteOnlyEditUpdatesLocal() {
++        val mark = mapOf("A" to SyncMark(100, 500))
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), plan(listOf(local("A", content = "new", updated = 200)), listOf(remote("A", content = "c")), mark))
++        val r = plan(listOf(local("A")), listOf(remote("A", content = "new", updated = 900)), mark)
++        assertTrue(r.single() is SyncAction.UpdateLocal)
++    }
++
++    @Test fun bothChangedKeepsBoth() {
++        val mark = mapOf("A" to SyncMark(100, 500))
++        val a = plan(listOf(local("A", content = "L", updated = 200)), listOf(remote("A", content = "R", updated = 900)), mark)
++        assertTrue(a.any { it is SyncAction.KeepBoth })
++    }
++
++    @Test fun trashRestoreAreContentChangesNotDeletes() {
++        val mark = mapOf("A" to SyncMark(100, 500))
++        val a = plan(listOf(local("A")), listOf(remote("A", trashed = true, updated = 900)), mark)
++        val u = a.single() as SyncAction.UpdateLocal
++        assertTrue(u.remote.isTrashed)
++    }
++
++    @Test fun missingCloudDocAloneNeverTrashesOrDeletesLocal() {
++        val mark = mapOf("A" to SyncMark(100, 500))
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), plan(listOf(local("A")), emptyList(), mark))
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), plan(listOf(local("A", updated = 300)), emptyList(), mark))
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), plan(listOf(local("A")), emptyList()))
++    }
++
++    @Test fun tombstoneTrashesOnlyUnchangedLocalNotes() {
++        val mark = mapOf("A" to SyncMark(100, 500))
++        val t = setOf("A")
++        assertEquals(listOf<SyncAction>(SyncAction.TrashLocal("A")), SyncPlanner.plan(listOf(local("A")), emptyList(), mark, emptySet(), t, ::id))
++        // edited after the last sync: kept and uploaded again
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), SyncPlanner.plan(listOf(local("A", updated = 300)), emptyList(), mark, emptySet(), t, ::id))
++        // never synced here: never trashed by a tombstone
++        assertEquals(listOf<SyncAction>(SyncAction.Upload("A")), SyncPlanner.plan(listOf(local("A")), emptyList(), emptyMap(), emptySet(), t, ::id))
++        // stale cloud doc of a tombstoned note is not recreated locally
++        assertTrue(SyncPlanner.plan(emptyList(), listOf(remote("A")), emptyMap(), emptySet(), t, ::id).isEmpty())
++    }
++
++    @Test fun noResurrectionAfterOfflinePermanentDelete() {
++        val a = plan(emptyList(), listOf(remote("A")), pendingRemoteDeletes())
++        assertEquals(listOf<SyncAction>(SyncAction.DeleteRemote("A")), a)
++    }
++    private fun pendingRemoteDeletes() = emptyMap<String, SyncMark>() to setOf("A")
++    private fun plan(l: List<NoteEntity>, r: List<RemoteNote>, p: Pair<Map<String, SyncMark>, Set<String>>) = plan(l, r, p.first, p.second)
++
++    @Test fun legacyIdsAreAdoptedOnceAndNeverMatchedByTitleAlone() {
++        val legacy = remote("note_12", "Old", "text")
++        assertTrue(plan(emptyList(), listOf(legacy)).single() is SyncAction.CreateLocal)
++        assertTrue(plan(listOf(local("A", "Old", "text")), listOf(legacy)).none { it is SyncAction.CreateLocal })
++        // same title, different text: kept as a separate note, not merged by title
++        assertTrue(plan(listOf(local("A", "Old", "other")), listOf(legacy)).any { it is SyncAction.CreateLocal })
++    }
++
++    @Test fun identicalNotesJustGetMarked() {
++        val a = plan(listOf(local("A")), listOf(remote("A")))
++        assertTrue(a.single() is SyncAction.MarkSynced)
++        assertTrue(plan(listOf(local("A")), listOf(remote("A")), mapOf("A" to SyncMark(100, 500))).isEmpty())
++    }
++
++    @Test fun withoutConsentOnlyNewNotesAreDownloaded() {
++        val planned = plan(listOf(local("A", content = "mine"), local("C")), listOf(remote("A", content = "theirs"), remote("B")))
++        val limited = SyncPlanner.restrictToDownloads(planned)
++        assertTrue(limited.isNotEmpty() && limited.all { it is SyncAction.CreateLocal })
++        assertEquals("B", (limited.single() as SyncAction.CreateLocal).syncId)
++    }
++}
+diff --git a/app/src/test/java/com/example/data/sync/TombstoneRuleTest.kt b/app/src/test/java/com/example/data/sync/TombstoneRuleTest.kt
+new file mode 100644
+index 0000000..1c7785b
+--- /dev/null
++++ b/app/src/test/java/com/example/data/sync/TombstoneRuleTest.kt
+@@ -0,0 +1,71 @@
++package com.example.data.sync
++
++import com.example.base.FirestoreEmulatorTestBase
++import com.google.firebase.Timestamp
++import com.google.firebase.firestore.FieldValue
++import com.google.firebase.firestore.FirebaseFirestoreException
++import kotlinx.coroutines.runBlocking
++import kotlinx.coroutines.tasks.await
++import kotlinx.coroutines.withTimeout
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Assert.assertThrows
++import org.junit.Test
++
++/** Rules for users/{uid}/deletedNotes/{id}. Run against the local emulator only; the rules are not deployed anywhere. */
++class TombstoneRuleTest : FirestoreEmulatorTestBase() {
++    private fun denied(block: suspend () -> Unit) {
++        val e = assertThrows(Throwable::class.java) { runBlocking { withTimeout(T) { block() } } }
++        assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, e.unwrapFirestoreException()?.code)
++    }
++    private fun col(uid: String) = firestore.collection("users").document(uid).collection("deletedNotes")
++
++    @Test fun ownerCanCreateAndReadThroughRepository() = runBlocking {
++        signInTestUser(ALICE)
++        val repo = FirestoreSyncRepository(firestore)
++        assertTrue(repo.writeTombstone("tomb-own-1").isSuccess)
++        assertTrue(repo.getTombstones().getOrThrow().contains("tomb-own-1"))
++    }
++
++    @Test fun otherUserCannotWriteOrReadSomeoneElsesTombstones() = runBlocking {
++        val alice = signInTestUser(ALICE)
++        assertTrue(FirestoreSyncRepository(firestore).writeTombstone("tomb-alice-2").isSuccess)
++        signInTestUser(BOB)
++        denied { col(alice).document("tomb-bob-writes").set(mapOf("userId" to alice, "deletedAt" to FieldValue.serverTimestamp())).await() }
++        denied { col(alice).document("tomb-alice-2").get().await() }
++        denied { col(alice).get().await() }
++    }
++
++    @Test fun invalidDocumentsAreRejected() = runBlocking {
++        val alice = signInTestUser(ALICE)
++        // client supplied time instead of the server time
++        denied { col(alice).document("tomb-bad-time").set(mapOf("userId" to alice, "deletedAt" to Timestamp(1, 0))).await() }
++        // userId of somebody else
++        denied { col(alice).document("tomb-bad-user").set(mapOf("userId" to "someone-else", "deletedAt" to FieldValue.serverTimestamp())).await() }
++        // extra field
++        denied { col(alice).document("tomb-extra").set(mapOf("userId" to alice, "deletedAt" to FieldValue.serverTimestamp(), "x" to 1)).await() }
++        // missing field
++        denied { col(alice).document("tomb-missing").set(mapOf("userId" to alice)).await() }
++        // invalid id characters
++        denied { col(alice).document("bad id!").set(mapOf("userId" to alice, "deletedAt" to FieldValue.serverTimestamp())).await() }
++    }
++
++    @Test fun existingTombstonesCannotBeEditedOrRemoved() = runBlocking {
++        val alice = signInTestUser(ALICE)
++        assertTrue(FirestoreSyncRepository(firestore).writeTombstone("tomb-fixed-3").isSuccess)
++        denied { col(alice).document("tomb-fixed-3").update(mapOf("deletedAt" to FieldValue.serverTimestamp())).await() }
++        denied { col(alice).document("tomb-fixed-3").delete().await() }
++    }
++
++    @Test fun unauthenticatedCannotTouchTombstones() = runBlocking {
++        auth.signOut()
++        denied { col("any_uid").document("tomb-anon").set(mapOf("userId" to "any_uid", "deletedAt" to FieldValue.serverTimestamp())).await() }
++        denied { col("any_uid").get().await() }
++    }
++
++    private companion object {
++        const val ALICE = "alice_tomb@test.com"
++        const val BOB = "bob_tomb@test.com"
++        const val T = 5000L
++    }
++}
+diff --git a/firestore.rules b/firestore.rules
+index f23a961..694330a 100644
+--- a/firestore.rules
++++ b/firestore.rules
+@@ -60,5 +60,17 @@ service cloud.firestore {
+ 
+       allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(noteId);
+     }
++
++    // Records that a note was permanently deleted, so other devices can tell "deleted" from "missing".
++    // Create and read only: a record can never be edited or removed from the app.
++    match /users/{userId}/deletedNotes/{noteId} {
++      allow get, list: if isSignedIn() && request.auth.uid == userId;
++      allow create: if isSignedIn() &&
++                       request.auth.uid == userId &&
++                       isValidId(noteId) &&
++                       incoming().keys().hasOnly(['userId', 'deletedAt']) &&
++                       incoming().userId == request.auth.uid &&
++                       incoming().deletedAt == request.time;
++    }
+   }
+ }
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index ab356f2..e8030a4 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -61,6 +61,7 @@ androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-te
+ androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
+ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "roomRuntime" }
+ androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "roomKtx" }
++androidx-room-testing = { group = "androidx.room", name = "room-testing", version.ref = "roomRuntime" }
+ androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "roomCompiler" }
+ kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
+ androidx-core = { group = "androidx.test", name = "core", version.ref = "core" }
