@@ -416,6 +416,25 @@ dump
 for w in Project Alpha Beta "Beta detail"; do
   if grep -q "$w" "$OUT/ui.xml"; then echo "PASS mind map shows '$w' after relaunch" >> "$OUT/steps.txt"; else echo "FAIL mind map lacks '$w' after relaunch" >> "$OUT/steps.txt"; fi
 done
+node_x() {  # left edge x of the node whose text is exactly $1 (empty if absent)
+  dump
+  python3 - "$1" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+for n in ET.parse('ci-out/ui.xml').iter('node'):
+    if (n.get('text') or '')==sys.argv[1]:
+        print(re.findall(r'\d+',n.get('bounds'))[0]); break
+PY
+}
+PX0=$(node_x "Project")
+adb shell input swipe 250 150 150 150 400
+sleep 1
+PX1=$(node_x "Project")
+shot 22b-mindmap-panned
+adb shell input swipe 150 150 250 150 400
+sleep 1
+PX2=$(node_x "Project")
+if [ -n "$PX0" ] && [ -n "$PX1" ] && [ "$PX1" -le $((PX0-60)) ]; then echo "PASS mind map pans when dragging the canvas (Project left edge x $PX0 to $PX1)" >> "$OUT/steps.txt"; else echo "FAIL mind map did not pan (Project x $PX0 to $PX1)" >> "$OUT/steps.txt"; fi
+if [ -n "$PX2" ] && [ "$PX2" -ge $((PX0-10)) ] && [ "$PX2" -le $((PX0+10)) ]; then echo "PASS dragging back restores the position (x $PX2)" >> "$OUT/steps.txt"; else echo "FAIL drag back did not restore the position (x $PX0 to $PX2)" >> "$OUT/steps.txt"; fi
 tap_text "Beta detail"
 sleep 1
 tap_text "Delete"
@@ -589,6 +608,43 @@ for cyc in 1 2 3; do
   PREV_ROWS=$ROWS
   if grep -q 'DRAWINGS AND MIND MAPS' "$OUT/ui.xml"; then echo "PASS restart $cyc: home shows the drawings and mind maps section" >> "$OUT/steps.txt"; else echo "FAIL restart $cyc: rows are in the database (rows=$ROWS) but the home section is not shown" >> "$OUT/steps.txt"; fi
 done
+
+# Arabic text: set the clipboard, paste into title and body, check the exact values, relaunch and reopen
+AR="مرحبا بالعالم"
+adb shell cmd clipboard set-text "$AR" > "$OUT/clip-set.txt" 2>&1 || true
+adb shell cmd clipboard get-text > "$OUT/clip-get.txt" 2>&1 || true
+if grep -q "مرحبا" "$OUT/clip-get.txt"; then
+  adb shell input tap 276 582
+  sleep 3
+  assert_fg "arabic note editor"
+  tap_edit 0
+  adb shell input keyevent 279
+  sleep 1
+  hide_kb
+  tap_edit 1
+  adb shell input keyevent 279
+  sleep 1
+  shot 31-arabic-typed
+  dump
+  PYTHONIOENCODING=utf-8 python3 .github/ci/ui.py texts > "$OUT/texts-arabic.txt"
+  grep -q "EDIT 0 .*مرحبا بالعالم" "$OUT/texts-arabic.txt" && echo "PASS arabic title is exactly what was pasted" >> "$OUT/steps.txt" || echo "FAIL arabic title wrong" >> "$OUT/steps.txt"
+  grep -q "EDIT 1 .*مرحبا بالعالم" "$OUT/texts-arabic.txt" && echo "PASS arabic body is exactly what was pasted" >> "$OUT/steps.txt" || echo "FAIL arabic body wrong" >> "$OUT/steps.txt"
+  hide_kb
+  tap_text "Back"
+  sleep 2
+  adb shell am force-stop $PKG
+  sleep 2
+  adb shell am start -n "$ACT"
+  sleep 10
+  tap_card "مرحبا"
+  sleep 3
+  shot 31b-arabic-reopened
+  dump
+  PYTHONIOENCODING=utf-8 python3 .github/ci/ui.py texts > "$OUT/texts-arabic-reopened.txt"
+  grep -q "EDIT 0 .*مرحبا بالعالم" "$OUT/texts-arabic-reopened.txt" && grep -q "EDIT 1 .*مرحبا بالعالم" "$OUT/texts-arabic-reopened.txt" && echo "PASS arabic title and body kept after relaunch" >> "$OUT/steps.txt" || echo "FAIL arabic text lost after relaunch" >> "$OUT/steps.txt"
+else
+  echo "UNVERIFIED arabic: this emulator image cannot set the clipboard (cmd clipboard output: $(head -c 120 "$OUT/clip-set.txt" | tr '\n' ' '))" >> "$OUT/steps.txt"
+fi
 
 # Wider phone size
 adb shell wm size 1080x2400
