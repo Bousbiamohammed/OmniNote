@@ -251,6 +251,20 @@ adb shell am start -n "$ACT"
 sleep 8
 
 # ---- Drawing / handwriting and Mind map: create, edit, leave, relaunch, reopen ----
+pull_canvas() {  # diagnostic: copy the canvas database out of the debug app and list its rows
+  for f in omninote_canvas omninote_canvas-wal omninote_canvas-shm; do
+    adb exec-out run-as $PKG cat databases/$f > "$OUT/canvas-$1-$f" 2>/dev/null || true
+  done
+  adb shell run-as $PKG ls -la databases > "$OUT/dbls-$1.txt" 2>&1 || true
+  python3 - "$OUT/canvas-$1-omninote_canvas" > "$OUT/canvas-rows-$1.txt" 2>&1 <<'PY' || true
+import sqlite3,sys
+c=sqlite3.connect(sys.argv[1])
+for r in c.execute("select * from sqlite_master where type='table'"): print(r[1])
+cols=[d[1] for d in c.execute("pragma table_info(canvas_docs)")]
+print(cols)
+for r in c.execute("select * from canvas_docs"): print([str(x)[:60] for x in r])
+PY
+}
 tap_card() {  # tap a home card whose text contains $1, skipping the section header
   for _try in 1 2 3 4 5 6; do
   dump
@@ -339,11 +353,15 @@ tap_text "Back"
 sleep 2
 assert_home "after mind map"
 shot 21-home-with-mindmap
+pull_canvas before-kill
 adb shell am force-stop $PKG
 sleep 2
 adb shell am start -n "$ACT"
 sleep 8
+pull_canvas after-relaunch-early
 tap_card "project"
+pull_canvas after-relaunch
+adb logcat -d -t 400 > "$OUT/logcat-after-relaunch.txt" 2>&1 || true
 sleep 3
 assert_fg "reopened mind map"
 shot 22-mindmap-reopened
