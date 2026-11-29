@@ -1028,7 +1028,7 @@ private fun TypewriterPaperView(
                         .weight(1f)
                         .testTag("typewriter_title_input")
                 )
-                if (maxWidth >= 420.dp) Text(
+                if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 420) Text(
                     text = "${text.length}",
                     style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = ink.copy(alpha = 0.6f)),
                     modifier = Modifier.padding(horizontal = 10.dp).testTag("typewriter_counter")
