@@ -513,13 +513,13 @@ fun HomeScreen(
                                 modifier = Modifier.testTag("create_mindmap")
                             )
                             DropdownMenuItem(
-                                text = { Column { Text("Typewriter", fontWeight = FontWeight.SemiBold); Text("Reel style paper with a fixed bar", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                text = { Column { Text("Typewriter", fontWeight = FontWeight.SemiBold); Text("Optional page with a fixed bar and a swinging lamp", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                                 onClick = {
                                     createMenuOpen = false
                                     // New note that opens on the typewriter paper with the drawn machine.
                                     twContext.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE).edit()
-                                        .putBoolean("typewriter_mode", true).putBoolean("typewriter_machine", true).apply()
+                                        .putBoolean("typewriter_new_note", true).putBoolean("typewriter_machine", true).apply()
                                     onCreateNote()
                                 },
                                 modifier = Modifier.testTag("create_typewriter")
