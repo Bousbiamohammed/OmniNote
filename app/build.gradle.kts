@@ -56,8 +56,8 @@ android {
     }
     debug {
       // Test builds install next to the real app: different package, different name, same code.
-      applicationIdSuffix = ".test"
-      versionNameSuffix = "-test"
+      applicationIdSuffix = ".exp"
+      versionNameSuffix = "-exp"
       manifestPlaceholders["appLabel"] = "@string/debug_app_name"
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
