@@ -258,33 +258,42 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                     } else emptyList()
                 }
 
-                NoteEditorScreen(
-                    initialNote = note,
-                    allNotes = allActiveNotes,
-                    backlinks = backlinks,
-                    onSaveNote = { noteToSave ->
-                        viewModel.saveNote(noteToSave, newNoteSession)
-                    },
-                    saveStatus = newNoteSession.status.collectAsState().value,
-                    onDeleteNote = { noteToDelete ->
-                        viewModel.moveToTrash(noteToDelete)
-                    },
-                    onTogglePin = { noteToToggle ->
-                        viewModel.togglePin(noteToToggle)
-                    },
-                    onToggleArchive = { noteToToggle ->
-                        viewModel.toggleArchive(noteToToggle)
-                    },
-                    onWikiLinkClick = { title ->
-                        viewModel.handleWikiLinkClick(title)
-                    },
-                    onBack = {
-                        viewModel.navigateBack()
-                    },
-                    onOpenInGraph = { noteId ->
-                        viewModel.navigateTo(Screen.Graph(focusNoteId = noteId))
-                    }
-                )
+                // Do not show an editable empty editor while the saved row is still loading after a recreate
+                // (it would autosave empty content over the row). Give up after 3 s if the row is gone.
+                var gaveUp by remember(screen) { mutableStateOf(false) }
+                LaunchedEffect(screen) { kotlinx.coroutines.delay(3000); gaveUp = true }
+                val waitingForRow = screen.noteId == null && restoredRowId != 0L && note == null && !gaveUp
+                if (waitingForRow) {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize())
+                } else {
+                    NoteEditorScreen(
+                        initialNote = note,
+                        allNotes = allActiveNotes,
+                        backlinks = backlinks,
+                        onSaveNote = { noteToSave ->
+                            viewModel.saveNote(noteToSave, newNoteSession)
+                        },
+                        saveStatus = newNoteSession.status.collectAsState().value,
+                        onDeleteNote = { noteToDelete ->
+                            viewModel.moveToTrash(noteToDelete)
+                        },
+                        onTogglePin = { noteToToggle ->
+                            viewModel.togglePin(noteToToggle)
+                        },
+                        onToggleArchive = { noteToToggle ->
+                            viewModel.toggleArchive(noteToToggle)
+                        },
+                        onWikiLinkClick = { title ->
+                            viewModel.handleWikiLinkClick(title)
+                        },
+                        onBack = {
+                            viewModel.navigateBack()
+                        },
+                        onOpenInGraph = { noteId ->
+                            viewModel.navigateTo(Screen.Graph(focusNoteId = noteId))
+                        }
+                    )
+                }
             }
 
             is Screen.Graph -> {
