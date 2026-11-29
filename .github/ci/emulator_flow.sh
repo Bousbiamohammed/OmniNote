@@ -526,6 +526,23 @@ cat "$OUT/texts-template-letter.txt"
 grep -q "Dear friend" "$OUT/texts-template-letter.txt" && echo "PASS typewriter letter template opens with its text" >> "$OUT/steps.txt" || echo "FAIL typewriter letter template opened blank" >> "$OUT/steps.txt"
 cat "$OUT/steps.txt" > "$OUT/steps-templates.txt"
 
+# Repeated restarts without clearing data: canvas rows in the database must stay, and the home section must show them
+PREV_ROWS=-1
+for cyc in 1 2 3; do
+  adb shell am force-stop $PKG
+  sleep 2
+  adb shell am start -n "$ACT"
+  sleep 10
+  pull_canvas restart-$cyc
+  ROWS=$(grep -c "^\['[0-9]" "$OUT/canvas-rows-restart-$cyc.txt" || true)
+  dump
+  shot 30-restart-$cyc
+  if [ "$ROWS" -lt 2 ]; then echo "FAIL restart $cyc: canvas rows lost in the database (rows=$ROWS)" >> "$OUT/steps.txt"; else echo "PASS restart $cyc: canvas rows in the database (rows=$ROWS)" >> "$OUT/steps.txt"; fi
+  if [ "$PREV_ROWS" -ge 0 ] && [ "$ROWS" -ne "$PREV_ROWS" ]; then echo "FAIL restart $cyc: row count changed from $PREV_ROWS to $ROWS" >> "$OUT/steps.txt"; fi
+  PREV_ROWS=$ROWS
+  if grep -q 'DRAWINGS AND MIND MAPS' "$OUT/ui.xml"; then echo "PASS restart $cyc: home shows the drawings and mind maps section" >> "$OUT/steps.txt"; else echo "FAIL restart $cyc: rows are in the database (rows=$ROWS) but the home section is not shown" >> "$OUT/steps.txt"; fi
+done
+
 # Wider phone size
 adb shell wm size 1080x2400
 adb shell wm density 420
