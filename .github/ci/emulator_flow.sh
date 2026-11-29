@@ -916,8 +916,9 @@ shot 12-tall-screen-editor-keyboard
 adb shell wm size reset
 adb shell wm density reset
 
-# ---- UI language switching (English, French, Arabic, Chinese, German) ----
-lang_pick() { # $1 = text of the drawer language row now showing, $2 = language name in the list, $3 = shot name, $4 = expected drawer text
+# ---- UI language switching (French, Arabic, Chinese, German, English) ----
+# lang_pick: $1 drawer language row text now showing, $2 name in the list, $3 shot prefix, $4 expected drawer text, $5 to-do page title in the new language
+lang_pick() {
   tap_text "Navigation drawer"; sleep 1.5
   tap_text "$1"; sleep 1.5
   shot "$3-dialog"
@@ -925,28 +926,30 @@ lang_pick() { # $1 = text of the drawer language row now showing, $2 = language 
   dump
   if grep -q "$4" "$OUT/ui.xml"; then echo "PASS language $2: drawer shows '$4'" >> "$OUT/steps.txt"; else echo "FAIL language $2: drawer lacks '$4'" >> "$OUT/steps.txt"; fi
   shot "$3-drawer"
-  adb shell input keyevent KEYCODE_BACK; sleep 1.5
-  shot "$3-home"
+  # restart the app: the language must survive, and the home page shows in the new language
+  adb shell am force-stop $PKG
+  adb shell am start -n "$ACT"
+  sleep 6
+  shot "$3-home-after-restart"
+  dump
+  if grep -q "$4" "$OUT/ui.xml" || ! grep -q "Search notes" "$OUT/ui.xml"; then echo "PASS language $2 kept after restart (home has no English search hint)" >> "$OUT/steps.txt"; else echo "FAIL language $2 lost after restart" >> "$OUT/steps.txt"; fi
+  tap_text "Navigation drawer"; sleep 1.5
+  tap_text "$5"; sleep 2
+  shot "$3-todo"
+  dump
+  if grep -q "$5" "$OUT/ui.xml"; then echo "PASS language $2: to-do page title '$5'" >> "$OUT/steps.txt"; else echo "FAIL language $2: to-do page lacks '$5'" >> "$OUT/steps.txt"; fi
+  adb shell am force-stop $PKG
+  adb shell am start -n "$ACT"
+  sleep 6
 }
 adb shell am force-stop $PKG
 adb shell am start -n "$ACT"
 sleep 7
-lang_pick "Language" "Français" lang1-fr "Corbeille"
-lang_pick "Langue" "العربية" lang2-ar "سلة المحذوفات"
-lang_pick "اللغة" "简体中文" lang3-zh "回收站"
-lang_pick "语言" "Deutsch" lang4-de "Papierkorb"
-# open the to-do page and the mind map page in German to check more screens
-tap_text "Navigation drawer"; sleep 1.5
-tap_text "Aufgabenliste"; sleep 2
-shot lang5-de-todo
-adb shell input keyevent KEYCODE_BACK; sleep 1.5
-lang_pick "Sprache" "English" lang6-en "Trash"
-adb shell input keyevent KEYCODE_BACK; sleep 1
-# language choice survives a restart
-adb shell am force-stop $PKG
-adb shell am start -n "$ACT"
-sleep 6
-shot lang7-after-restart
+lang_pick "Language" "Français" lang1-fr "Corbeille" "Liste de tâches"
+lang_pick "Langue" "العربية" lang2-ar "سلة المحذوفات" "قائمة المهام"
+lang_pick "اللغة" "简体中文" lang3-zh "回收站" "待办清单"
+lang_pick "语言" "Deutsch" lang4-de "Papierkorb" "Aufgabenliste"
+lang_pick "Sprache" "English" lang5-en "Trash" "To-Do List"
 
 adb logcat -d -s AndroidRuntime:E > "$OUT/crash-log.txt"
 rm -f "$OUT/ui.xml" "$OUT/ui2.xml" "$OUT/tap.txt"
