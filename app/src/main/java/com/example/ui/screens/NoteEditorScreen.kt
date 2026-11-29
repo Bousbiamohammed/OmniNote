@@ -130,8 +130,10 @@ fun NoteEditorScreen(
 
     var id by remember { mutableStateOf(initialNote?.id ?: 0L) }
     var title by remember { mutableStateOf(initialNote?.title ?: "") }
+    val initialSplit = remember { com.example.ui.components.NoteStyle.split(initialNote?.content ?: "") }
+    var noteStyle by remember { mutableStateOf(initialSplit.first) }
     var contentValue by remember {
-        mutableStateOf(TextFieldValue(initialNote?.content ?: ""))
+        mutableStateOf(TextFieldValue(initialSplit.second))
     }
     var emoji by remember { mutableStateOf(initialNote?.emoji ?: "📝") }
     var colorHex by remember { mutableStateOf(initialNote?.colorHex ?: "#202124") }
@@ -161,7 +163,7 @@ fun NoteEditorScreen(
         val noteToSave = NoteEntity(
             id = id,
             title = title.ifBlank { "Untitled" },
-            content = contentValue.text,
+            content = com.example.ui.components.NoteStyle.join(noteStyle, contentValue.text),
             emoji = emoji,
             colorHex = colorHex,
             bannerColor = bannerColor,
@@ -454,6 +456,8 @@ fun NoteEditorScreen(
                             persistCurrentState()
                         },
                         contentValue = contentValue,
+                        noteStyle = noteStyle,
+                        onStyleChange = { noteStyle = it; persistCurrentState() },
                         onContentChange = {
                             contentValue = it
                             persistCurrentState()
@@ -605,6 +609,8 @@ private fun EditContentView(
     onTagsChange: (String) -> Unit,
     contentValue: TextFieldValue,
     onContentChange: (TextFieldValue) -> Unit,
+    noteStyle: com.example.ui.components.NoteStyle = com.example.ui.components.NoteStyle(),
+    onStyleChange: (com.example.ui.components.NoteStyle) -> Unit = {},
     showBacklinks: Boolean,
     backlinks: List<com.example.data.BacklinkItem>,
     onSelectBacklink: (Long) -> Unit
@@ -682,6 +688,8 @@ private fun EditContentView(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
         Spacer(modifier = Modifier.height(12.dp))
 
+        com.example.ui.components.NoteStyleBar(style = noteStyle, onChange = onStyleChange)
+        Spacer(modifier = Modifier.height(6.dp))
         // Raw Markdown text editor
         TextField(
             value = contentValue,
@@ -695,9 +703,10 @@ private fun EditContentView(
                 )
             },
             textStyle = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = FontFamily.Monospace,
-                lineHeight = 22.sp,
-                fontSize = 15.sp
+                fontFamily = noteStyle.fontFamily ?: FontFamily.Monospace,
+                lineHeight = (noteStyle.fontSizeSp * 1.5f).sp,
+                fontSize = noteStyle.fontSizeSp.sp,
+                color = noteStyle.textColor ?: MaterialTheme.colorScheme.onSurface
             ),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
