@@ -108,6 +108,39 @@ jobs:
             exit 1
           fi
           echo "Real Firebase config for project omniinote is packaged."
+      - name: Inspect packaged APK resources (project, app id, web client, database id; fails closed)
+        run: |
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          "$AAPT" dump --values resources app/build/outputs/apk/debug/app-debug.apk > res.txt
+          python3 - <<'PY'
+          import re,sys
+          lines=open('res.txt',errors='replace').read().split('\n')
+          want=['project_id','google_app_id','default_web_client_id','gcm_defaultSenderId','firestore_database_id','google_api_key']
+          vals={}
+          for i,l in enumerate(lines):
+              m=re.search(r'^\s+resource 0x[0-9a-f]+ \S*string/(\w+)',l)
+              if m and m.group(1) in want:
+                  for j in range(i+1,min(i+4,len(lines))):
+                      v=re.search(r'\(string8\) "(.*)"',lines[j])
+                      if v:
+                          vals.setdefault(m.group(1),[]).append(v.group(1)); break
+          for k in want:
+              if k=='google_api_key':
+                  print(k,'present' if vals.get(k) and len(vals[k][0])>=30 else 'MISSING', 'len', len(vals.get(k,[''])[0]))
+              else:
+                  print(k,vals.get(k))
+          bad=[]
+          if vals.get('project_id',[None])[0]!='omniinote': bad.append('project_id')
+          if vals.get('google_app_id',[None])[0]!='1:893242267450:android:d68371579f76b9eadc6203': bad.append('google_app_id')
+          w=vals.get('default_web_client_id',[''])[0]
+          if not w.startswith('893242267450-') or not w.endswith('.apps.googleusercontent.com'): bad.append('web_client')
+          if vals.get('firestore_database_id',[None])[0]!='(default)': bad.append('firestore_database_id')
+          k=vals.get('google_api_key',[''])[0]
+          if len(k)<30 or 'placeholder' in k: bad.append('api_key')
+          if bad:
+              print('::error::Packaged APK resources do not match the real omniinote config: '+','.join(bad)); sys.exit(1)
+          print('APK resources match: project omniinote, app id for .exp, web client of project 893242267450, database (default), API key present (not printed).')
+          PY
       - name: Run unit tests against local Firebase emulators (no real backend)
         run: |
           npx -y firebase-tools@15.37.0 emulators:exec --only firestore,auth --project demo-no-project "gradle --no-daemon :app:testDebugUnitTest --continue"
