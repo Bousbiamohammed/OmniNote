@@ -97,6 +97,8 @@ import com.example.ui.viewmodel.SearchSuggestion
 import com.example.ui.viewmodel.ViewMode
 import kotlinx.coroutines.launch
 
+private var canvasTopScrollDone = false
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -641,7 +643,9 @@ fun HomeScreen(
                 val gridState = rememberLazyStaggeredGridState()
                 val listState = rememberLazyListState()
                 LaunchedEffect(showCanvas) {
-                    if (showCanvas) {
+                    // Only the first time per process (the launch case), so later updates never jump the user.
+                    if (showCanvas && !canvasTopScrollDone) {
+                        canvasTopScrollDone = true
                         gridState.scrollToItem(0)
                         listState.scrollToItem(0)
                     }
