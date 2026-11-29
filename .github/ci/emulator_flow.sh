@@ -146,10 +146,41 @@ shot 07c-typewriter-dark-typed
 wait $TWDREC 2>/dev/null || true
 sleep 2
 adb pull /sdcard/twd.mp4 "$OUT/typewriter-dark.mp4" || true
+# Edit an earlier line: cursor up two lines, type, check nothing was lost
+adb shell input keyevent KEYCODE_DPAD_UP
+adb shell input keyevent KEYCODE_DPAD_UP
+sleep 1
+adb shell input text "ZZ"
+sleep 2
+shot 07c2-typewriter-edit-earlier-line
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-typewriter-edit.txt"
+cat "$OUT/texts-typewriter-edit.txt"
+grep -q "ZZ.*Second line of paper.*Third line feeds up" "$OUT/texts-typewriter-edit.txt" && grep -q "This app is smooth" "$OUT/texts-typewriter-edit.txt" && echo "PASS typewriter edit of an earlier line kept all text" >> "$OUT/steps.txt" || echo "FAIL typewriter edit of an earlier line lost or misplaced text" >> "$OUT/steps.txt"
 hide_kb
 tap_text "Light"
 sleep 1
 shot 07d-typewriter-light-again
+# 320dp-wide phone: typewriter page with the keyboard open
+adb shell wm size 720x1520
+adb shell wm density 360
+sleep 3
+shot 07e-typewriter-320dp-closed
+dump
+XY=$(python3 .github/ci/ui.py editend 1)
+adb shell input tap $XY
+sleep 1
+adb shell input keyevent KEYCODE_ENTER
+adb shell input text "Narrow%sphone%sline%sone"
+adb shell input keyevent KEYCODE_ENTER
+adb shell input text "Narrow%sphone%sline%stwo%swith%sa%slonger%sbit%sto%swrap"
+sleep 2
+shot 07f-typewriter-320dp-keyboard
+assert_fg "typewriter at 320dp"
+hide_kb
+adb shell wm size reset
+adb shell wm density reset
+sleep 2
 dump
 python3 .github/ci/ui.py texts > "$OUT/texts-typewriter-before.txt"
 cat "$OUT/texts-typewriter-before.txt"
