@@ -184,7 +184,7 @@ fun KeepNoteCard(
                 Text(
                     text = note.title.ifEmpty { tr("Untitled") },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     color = if (isDark) Color.White else Color(0xFF0F172A)
                 )
@@ -230,7 +230,7 @@ fun KeepNoteCard(
                     Text(
                         text = cleanPreview,
                         style = MaterialTheme.typography.bodySmall,
-                        maxLines = 4,
+                        maxLines = 5,
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
