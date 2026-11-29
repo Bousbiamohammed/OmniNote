@@ -426,16 +426,18 @@ for n in ET.parse('ci-out/ui.xml').iter('node'):
 PY
 }
 PX0=$(node_x "Project")
+AX0=$(node_x "Alpha")
 adb shell input swipe 250 150 150 150 400
 sleep 1
-PX1=$(node_x "Project")
+AX1=$(node_x "Alpha")
 shot 22b-mindmap-panned
 adb shell input swipe 150 150 250 150 400
 sleep 1
 PX2=$(node_x "Project")
-# After a 100px drag the root node is partly off the left edge, so it may be missing from the UI dump: that also counts as moved.
-if [ -n "$PX0" ] && { [ -z "$PX1" ] || [ "$PX1" -le $((PX0-60)) ]; }; then echo "PASS mind map pans when dragging the canvas (Project left edge x $PX0 to ${PX1:-off-screen}; see 22b-mindmap-panned.png)" >> "$OUT/steps.txt"; else echo "FAIL mind map did not pan (Project x $PX0 to $PX1)" >> "$OUT/steps.txt"; fi
-if [ -n "$PX2" ] && [ "$PX2" -ge $((PX0-10)) ] && [ "$PX2" -le $((PX0+10)) ]; then echo "PASS dragging back restores the position (x $PX2)" >> "$OUT/steps.txt"; else echo "FAIL drag back did not restore the position (x $PX0 to $PX2)" >> "$OUT/steps.txt"; fi
+AX2=$(node_x "Alpha")
+# The root may leave the UI dump while partly off-screen, so the pan is judged on the visible node Alpha, and the root must be back after dragging back.
+if [ -n "$AX0" ] && [ -n "$AX1" ] && [ "$AX1" -le $((AX0-60)) ]; then echo "PASS mind map pans when dragging the canvas (Alpha left edge x $AX0 to $AX1; see 22b-mindmap-panned.png)" >> "$OUT/steps.txt"; else echo "FAIL mind map did not pan (Alpha x $AX0 to $AX1)" >> "$OUT/steps.txt"; fi
+if [ -n "$PX0" ] && [ -n "$PX2" ] && [ "$PX2" -ge $((PX0-10)) ] && [ "$PX2" -le $((PX0+10)) ] && [ -n "$AX2" ] && [ "$AX2" -ge $((AX0-10)) ] && [ "$AX2" -le $((AX0+10)) ]; then echo "PASS dragging back restores both nodes (Project x $PX2, Alpha x $AX2)" >> "$OUT/steps.txt"; else echo "FAIL drag back did not restore the nodes (Project $PX0 to $PX2, Alpha $AX0 to $AX2)" >> "$OUT/steps.txt"; fi
 tap_text "Beta detail"
 sleep 1
 tap_text "Delete"
