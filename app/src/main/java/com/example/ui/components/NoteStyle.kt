@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -41,11 +43,14 @@ import com.example.ui.canvas.MindMapCodec
  * first-line HTML comment, so it survives closing and reopening the note without any database change.
  * The comment is invisible in rendered markdown and is stripped everywhere the text is shown.
  */
-data class NoteStyle(val size: Int = 1, val color: Int = 0, val font: Int = 0) {
-    val isDefault: Boolean get() = size == 1 && color == 0 && font == 0
+data class NoteStyle(val size: Int = 1, val color: Int = 0, val font: Int = 0, val bg: Int = 0, val tw: Int = 0) {
+    /** tw: 0 normal note, 1 typewriter page, 2 typewriter page with the lamp. Chosen per note, never global. */
+    val isDefault: Boolean get() = size == 1 && color == 0 && font == 0 && bg == 0 && tw == 0
+    val background: NoteBg? get() = if (bg <= 0) null else BACKGROUNDS[bg.coerceIn(0, BACKGROUNDS.lastIndex)]
     val fontSizeSp: Float get() = SIZES[size.coerceIn(0, SIZES.lastIndex)].second
     val fontFamily: FontFamily? get() = FONTS[font.coerceIn(0, FONTS.lastIndex)].second
-    val textColor: Color? get() = if (color <= 0) null else COLORS[color.coerceIn(0, COLORS.lastIndex)].second
+    /** Chosen colour, else a readable ink for the chosen page background, else null (theme colour). */
+    val textColor: Color? get() = if (color > 0) COLORS[color.coerceIn(0, COLORS.lastIndex)].second else background?.ink
 
     companion object {
         val SIZES = listOf("Small" to 13f, "Normal" to 15f, "Large" to 19f, "Huge" to 25f)
@@ -65,19 +70,49 @@ data class NoteStyle(val size: Int = 1, val color: Int = 0, val font: Int = 0) {
             "Pink" to Color(0xFFD81B60),
             "Brown" to Color(0xFF795548)
         )
-        private val MARK = Regex("""^<!--omni-style:(\d+),(\d+),(\d+)-->\n?""")
+        val BACKGROUNDS = listOf(
+            NoteBg("None", Color.Transparent, 0, Color.Unspecified),
+            NoteBg("Cream paper", Color(0xFFFBF3E0), 0, Color(0xFF2B2520)),
+            NoteBg("Mint", Color(0xFFDDF3E4), 0, Color(0xFF1F2A24)),
+            NoteBg("Sky", Color(0xFFDDEBFA), 0, Color(0xFF1E2733)),
+            NoteBg("Lavender", Color(0xFFEADFF7), 0, Color(0xFF28203A)),
+            NoteBg("Peach", Color(0xFFFBE3D6), 0, Color(0xFF33231C)),
+            NoteBg("Lined paper", Color(0xFFFFFDF5), 1, Color(0xFF222222)),
+            NoteBg("Grid paper", Color(0xFFF4FAFF), 2, Color(0xFF222222)),
+            NoteBg("Dotted paper", Color(0xFFFFF8F0), 3, Color(0xFF222222)),
+            NoteBg("Night", Color(0xFF161B2E), 0, Color(0xFFE8ECF8)),
+            NoteBg("Night grid", Color(0xFF14202B), 2, Color(0xFFE6F2F8))
+        )
+        private val MARK = Regex("""^<!--omni-style:(\d+),(\d+),(\d+)(?:,(\d+))?(?:,(\d+))?-->\n?""")
 
         /** Returns the style stored in [content] and the content without the marker line. */
         fun split(content: String): Pair<NoteStyle, String> {
             val m = MARK.find(content) ?: return NoteStyle() to content
-            val s = NoteStyle(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+            val s = NoteStyle(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt(), m.groupValues[4].ifEmpty { "0" }.toInt(), m.groupValues[5].ifEmpty { "0" }.toInt())
             return s to content.substring(m.range.last + 1)
         }
 
         fun strip(content: String): String = split(content).second
 
         fun join(style: NoteStyle, body: String): String =
-            if (style.isDefault) body else "<!--omni-style:${style.size},${style.color},${style.font}-->\n$body"
+            if (style.isDefault) body else "<!--omni-style:${style.size},${style.color},${style.font}${if (style.bg > 0 || style.tw > 0) "," + style.bg else ""}${if (style.tw > 0) "," + style.tw else ""}-->\n$body"
+    }
+}
+
+/** A page background: base colour, optional pattern (0 none, 1 lines, 2 grid, 3 dots) and a readable text colour. */
+data class NoteBg(val name: String, val base: Color, val pattern: Int, val ink: Color)
+
+fun Modifier.noteBackground(bg: NoteBg?): Modifier = if (bg == null) this else this.drawBehind {
+    drawRect(bg.base)
+    val line = if (bg.base.luminance() < 0.4f) Color(0x33FFFFFF) else Color(0x33406080)
+    val step = 30.dp.toPx()
+    when (bg.pattern) {
+        1 -> { var y = step; while (y < size.height) { drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx()); y += step } }
+        2 -> {
+            var y = step; while (y < size.height) { drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx()); y += step }
+            var x = step; while (x < size.width) { drawLine(line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx()); x += step }
+        }
+        3 -> { var y = step; while (y < size.height) { var x = step; while (x < size.width) { drawCircle(line, 1.5.dp.toPx(), Offset(x, y)); x += step }; y += step } }
     }
 }
 
@@ -132,6 +167,27 @@ fun NoteStyleBar(style: NoteStyle, onChange: (NoteStyle) -> Unit, modifier: Modi
                         .testTag("style_color_$i"),
                     contentAlignment = Alignment.Center
                 ) { if (i == 0) Text("A", fontSize = 12.sp, color = MaterialTheme.colorScheme.surface) }
+            }
+        }
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NoteStyle.BACKGROUNDS.forEachIndexed { i, bgItem ->
+                val picked = style.bg == i
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .noteBackground(if (i == 0) null else bgItem)
+                        .background(if (i == 0) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                        .border(if (picked) 3.dp else 1.dp, if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+                        .clickable { onChange(style.copy(bg = i)) }
+                        .semantics { contentDescription = "Background ${bgItem.name}" }
+                        .testTag("style_bg_$i"),
+                    contentAlignment = Alignment.Center
+                ) { if (i == 0) Text("-", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface) }
             }
         }
         Row(
