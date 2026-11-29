@@ -311,6 +311,20 @@ shot 09c-graph-from-overflow
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 
+# Settings screen from the overflow menu
+adb shell input tap 292 56
+sleep 1
+tap_text "Settings"
+sleep 3
+shot 09d-settings
+dump
+if grep -q 'Cloud backup' "$OUT/ui.xml" && grep -q 'About' "$OUT/ui.xml"; then echo "PASS Settings screen opens with Cloud backup and About sections" >> "$OUT/steps.txt"; else echo "FAIL Settings screen sections missing" >> "$OUT/steps.txt"; fi
+adb shell input swipe 540 1800 540 600 300
+sleep 1
+shot 09e-settings-scrolled
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+
 # Dark mode
 adb shell cmd uimode night yes
 sleep 3
