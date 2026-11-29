@@ -859,6 +859,8 @@ tap_edit 0
 adb shell input text "STYLE8W"
 sleep 1
 hide_kb
+tap_text "Text style"
+sleep 2
 tap_text "Huge"
 sleep 1
 tap_text "Colour Red"
@@ -866,6 +868,9 @@ sleep 1
 tap_text "Serif"
 sleep 1
 tap_text "Background Lined paper"
+sleep 1
+shot 40a-style-sheet
+tap_text "Done"
 sleep 1
 tap_edit 2
 adb shell input text "Styled%sbody%sline"
@@ -894,7 +899,7 @@ tap_card "STYLE8W"
 sleep 3
 shot 41-style-reopened
 dump
-if grep -q 'text="Huge"' "$OUT/ui.xml" && grep -q 'text="Serif"' "$OUT/ui.xml" && grep -q 'text="Large"' "$OUT/ui.xml"; then echo "PASS style bar shows sizes and fonts in the editor" >> "$OUT/steps.txt"; else echo "FAIL style bar missing in the editor" >> "$OUT/steps.txt"; fi
+if grep -q 'Text style' "$OUT/ui.xml"; then echo "PASS style entry is visible in the editor" >> "$OUT/steps.txt"; else echo "FAIL style bar missing in the editor" >> "$OUT/steps.txt"; fi
 dump
 python3 .github/ci/ui.py texts > "$OUT/texts-style-reopened.txt"
 cat "$OUT/texts-style-reopened.txt"
