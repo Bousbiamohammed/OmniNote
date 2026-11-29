@@ -168,6 +168,22 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     val canvasDocs: StateFlow<List<CanvasDocEntity>> = canvasDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** False until first-install seeding (if any) has finished, so the UI never shows or edits a half-seeded library. */
+    private val _seedSettled = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val seedSettled: StateFlow<Boolean> = _seedSettled
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                com.example.data.DemoSeed.seedIfPending(database, CanvasDatabase.get(application))
+            } catch (e: Exception) {
+                android.util.Log.w("DemoSeed", "sample content will retry at next start: " + e.javaClass.simpleName)
+            } finally {
+                _seedSettled.value = true
+            }
+        }
+    }
+
     fun createCanvas(kind: String) {
         viewModelScope.launch {
             val now = System.currentTimeMillis()
