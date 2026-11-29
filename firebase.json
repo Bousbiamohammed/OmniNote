@@ -3,6 +3,10 @@
     {
       "database": "ai-studio-android-omninote-b6f388a4-a66e-49c0-b988-6c05096a2037",
       "rules": "firestore.rules"
+    },
+    {
+      "database": "(default)",
+      "rules": "firestore.rules"
     }
   ],
   "emulators": {
