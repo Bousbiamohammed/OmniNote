@@ -56,6 +56,7 @@ object SyncPlanner {
         marks: Map<String, SyncMark>,
         pendingRemoteDeletes: Set<String>,
         tombstones: Set<String> = emptySet(),
+        pristineDemo: Set<String> = emptySet(),
         newId: () -> String = { java.util.UUID.randomUUID().toString() }
     ): List<SyncAction> {
         val actions = ArrayList<SyncAction>()
@@ -82,6 +83,11 @@ object SyncPlanner {
                 continue
             }
             val mark = marks[l.syncId]
+            if (mark == null && l.syncId in pristineDemo) {
+                // First-install sample, never synced and never edited here: the cloud copy (edited, trashed or equal) is authoritative.
+                if (sameContent(l, r)) actions.add(SyncAction.MarkSynced(l.syncId, r.updatedAtMs)) else actions.add(SyncAction.UpdateLocal(l.syncId, r))
+                continue
+            }
             val remoteChanged = mark == null || r.updatedAtMs != mark.remoteUpdatedAt
             val localChanged = mark == null || l.updatedAt != mark.localUpdatedAt
             when {
@@ -100,6 +106,8 @@ object SyncPlanner {
             val mark = marks[l.syncId]
             val unchangedSinceSync = mark != null && l.updatedAt == mark.localUpdatedAt
             when {
+                // Pristine sample deleted for good on another device: do not upload it back, move it to Trash.
+                mark == null && l.syncId in pristineDemo && l.syncId in tombstones -> { if (!l.isTrashed) actions.add(SyncAction.TrashLocal(l.syncId)) }
                 l.syncId in tombstones && unchangedSinceSync -> { if (!l.isTrashed) actions.add(SyncAction.TrashLocal(l.syncId)) }
                 // Missing from the cloud with no tombstone: keep it here and put a copy back in the cloud.
                 else -> actions.add(SyncAction.Upload(l.syncId))
