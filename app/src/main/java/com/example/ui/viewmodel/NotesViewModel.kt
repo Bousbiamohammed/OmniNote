@@ -125,11 +125,11 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
             )
             "typewriter" -> {
                 getApplication<Application>().getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE).edit()
-                    .putBoolean("typewriter_mode", true).putBoolean("typewriter_machine", true).apply()
+                    .putBoolean("typewriter_machine", true).apply()
                 insertTemplateNote(
                     title = "Letter",
                     emoji = "✉️",
-                    content = "Dear friend,\n\nThis page is typed on the typewriter paper.\nEvery key you press moves the machine below.\n\nYours,"
+                    content = "<!--omni-style:1,0,0,0,1-->\nDear friend,\n\nThis page is typed on the typewriter paper.\nEvery key you press moves the machine below.\n\nYours,"
                 )
             }
             "drawing" -> viewModelScope.launch {
@@ -358,7 +358,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 else -> {
                     note.title.contains(trimmedQuery, ignoreCase = true) ||
-                    note.content.contains(trimmedQuery, ignoreCase = true) ||
+                    com.example.ui.components.NoteStyle.strip(note.content).contains(trimmedQuery, ignoreCase = true) ||
                     note.tags.contains(trimmedQuery, ignoreCase = true) ||
                     note.extractWikiLinks().any { it.contains(trimmedQuery, ignoreCase = true) }
                 }
@@ -387,12 +387,12 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         else {
             notes.filter { note ->
                 note.title.contains(trimmed, ignoreCase = true) ||
-                note.content.contains(trimmed, ignoreCase = true)
+                com.example.ui.components.NoteStyle.strip(note.content).contains(trimmed, ignoreCase = true)
             }.take(5).map { note ->
                 val snippet = if (note.title.contains(trimmed, ignoreCase = true)) {
                     "Title match: ${note.title}"
                 } else {
-                    val line = note.content.lines().find { it.contains(trimmed, ignoreCase = true) } ?: ""
+                    val line = com.example.ui.components.NoteStyle.strip(note.content).lines().find { it.contains(trimmed, ignoreCase = true) } ?: ""
                     if (line.length > 60) line.take(57) + "…" else line
                 }
                 SearchSuggestion(
