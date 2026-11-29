@@ -2,7 +2,7 @@
 # CI-only emulator walkthrough: screenshots, a short screen recording and cold-start timings.
 # Debug build with a dummy Firebase config. Not a release build and not production.
 set -u
-PKG=com.aistudio.omninote.hqbwr.test
+PKG=com.aistudio.omninote.hqbwr.exp
 ACT=$PKG/com.example.MainActivity
 OUT=ci-out
 mkdir -p "$OUT"
