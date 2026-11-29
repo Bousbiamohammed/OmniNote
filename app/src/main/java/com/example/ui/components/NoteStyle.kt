@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -126,6 +128,7 @@ fun NoteStyleBar(style: NoteStyle, onChange: (NoteStyle) -> Unit, modifier: Modi
                         .background(if (i == 0) MaterialTheme.colorScheme.onSurface else c)
                         .border(if (picked) 3.dp else 1.dp, if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
                         .clickable { onChange(style.copy(color = i)) }
+                        .semantics { contentDescription = "Colour $name" }
                         .testTag("style_color_$i"),
                     contentAlignment = Alignment.Center
                 ) { if (i == 0) Text("A", fontSize = 12.sp, color = MaterialTheme.colorScheme.surface) }
