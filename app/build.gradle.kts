@@ -80,25 +80,19 @@ android {
 
 // Bundled Arabic fonts (SIL Open Font License, see app/fonts-src/FONT-LICENSES.txt). They are stored as base64 text
 // (app/fonts-src/*.ttf.b64, big ones split into .NN parts) and decoded into res/font at build time.
-val fontRes = layout.buildDirectory.dir("generated/fontRes")
-val generateBundledFonts = tasks.register("generateBundledFonts") {
-  val src = layout.projectDirectory.dir("fonts-src")
-  val out = fontRes
-  inputs.dir(src)
-  outputs.dir(out)
-  doLast {
-    val outDir = out.get().asFile.resolve("font")
-    outDir.deleteRecursively()
-    outDir.mkdirs()
-    src.asFile.listFiles().orEmpty().filter { it.name.contains(".ttf.b64") }
-      .groupBy { it.name.substringBefore(".ttf.b64") }
-      .forEach { (name, parts) ->
-        val text = parts.sortedBy { it.name }.joinToString("") { it.readText() }
-        outDir.resolve("$name.ttf").writeBytes(Base64.getMimeDecoder().decode(text))
-      }
-  }
+val fontResDir = layout.buildDirectory.dir("generated/fontRes").get().asFile
+run {
+  val outDir = fontResDir.resolve("font")
+  outDir.deleteRecursively()
+  outDir.mkdirs()
+  projectDir.resolve("fonts-src").listFiles().orEmpty().filter { it.name.contains(".ttf.b64") }
+    .groupBy { it.name.substringBefore(".ttf.b64") }
+    .forEach { (name, parts) ->
+      val text = parts.sortedBy { it.name }.joinToString("") { it.readText() }
+      outDir.resolve("$name.ttf").writeBytes(Base64.getMimeDecoder().decode(text))
+    }
 }
-android { sourceSets.getByName("main").res.srcDir(files(fontRes).builtBy(generateBundledFonts)) }
+android { sourceSets.getByName("main").res.srcDir(fontResDir) }
 
 tasks.withType<Test> {
   failFast = true
