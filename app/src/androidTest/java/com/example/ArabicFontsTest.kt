@@ -39,12 +39,21 @@ class ArabicFontsTest {
   private fun shot(name: String) {
     val inst = InstrumentationRegistry.getInstrumentation()
     val bmp = inst.uiAutomation.takeScreenshot() ?: return
-    val dir = inst.targetContext.getExternalFilesDir(null) ?: return
+    val dir = outDir()
     File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
   }
 
+  // Same directory the backup picker test uses: AGP pulls it, and CI uploads it. getExternalFilesDir is wiped on uninstall.
+  private fun outDir(): File {
+    val inst = InstrumentationRegistry.getInstrumentation()
+    val d = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { File(it) }
+      ?: File("/sdcard/Android/media/" + inst.context.packageName + "/additional_test_output")
+    d.mkdirs()
+    return d
+  }
+
   private fun save(name: String, bmp: Bitmap) {
-    val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null) ?: return
+    val dir = outDir()
     File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
   }
 
@@ -145,6 +154,14 @@ class ArabicFontsTest {
 
   // Paint.hasGlyph(String) is true only for one grapheme/ligature, so check each code point on its own.
   private fun Paint.coversAll(s: String): Boolean =
-    s.codePoints().toArray().filter { !Character.isWhitespace(it) && it != 0x200D && it != 0x200C }
+    codePointList(s).filter { !Character.isWhitespace(it) && it != 0x200D && it != 0x200C }
       .all { hasGlyph(String(Character.toChars(it))) }
+
+  // String.codePoints() needs API 24; the app supports API 23.
+  private fun codePointList(s: String): List<Int> {
+    val out = ArrayList<Int>()
+    var i = 0
+    while (i < s.length) { val cp = s.codePointAt(i); out.add(cp); i += Character.charCount(cp) }
+    return out
+  }
 }
