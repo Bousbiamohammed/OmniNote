@@ -42,25 +42,48 @@ jobs:
           fi
           printf '%s' "$TEST_KEYSTORE_B64" | base64 -d > debug.keystore
           keytool -list -keystore debug.keystore -storepass:env TEST_KEYSTORE_PASS -alias omninotetest > /dev/null
-      - name: Create placeholder google-services.json (CI compile only, dummy values, not committed)
+      - name: Firebase config (real from secret, otherwise dummy for compile-only; never committed)
+        id: fbconfig
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
         run: |
-          cat > app/google-services.json <<'JSON'
-          {
-            "project_info": {"project_number": "000000000000", "project_id": "ci-placeholder"},
-            "client": [{
-              "client_info": {"mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": {"package_name": "com.aistudio.omninote.hqbwr"}},
-              "oauth_client": [{"client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3}],
-              "api_key": [{"current_key": "ci-placeholder-not-a-real-key"}],
-              "services": {"appinvite_service": {"other_platform_oauth_client": [{"client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3}]}}
-            }, {
-              "client_info": {"mobilesdk_app_id": "1:000000000000:android:0000000000000001", "android_client_info": {"package_name": "com.aistudio.omninote.hqbwr.exp"}},
-              "oauth_client": [{"client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3}],
-              "api_key": [{"current_key": "ci-placeholder-not-a-real-key"}],
-              "services": {"appinvite_service": {"other_platform_oauth_client": [{"client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3}]}}
-            }],
-            "configuration_version": "1"
-          }
+          real=false
+          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > app/google-services.json
+            python3 - <<'PY'
+          import json, sys
+          d = json.load(open("app/google-services.json"))
+          ok = d["project_info"]["project_id"] == "omniinote"
+          cl = [c for c in d["client"] if c["client_info"]["android_client_info"]["package_name"] == "com.aistudio.omninote.hqbwr.exp"]
+          ok = ok and len(cl) == 1
+          c = cl[0] if cl else {}
+          ok = ok and any(o.get("client_type") == 3 and "placeholder" not in o["client_id"] for o in c.get("oauth_client", []))
+          ok = ok and bool(c.get("api_key")) and "placeholder" not in json.dumps(c.get("api_key"))
+          print("real config valid:", ok)
+          sys.exit(0 if ok else 1)
+          PY
+            real=true
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON_B64 missing: building with a dummy config. This APK must not be delivered."
+            cat > app/google-services.json <<'JSON'
+            {
+              "project_info": {"project_number": "000000000000", "project_id": "ci-placeholder"},
+              "client": [{
+                "client_info": {"mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": {"package_name": "com.aistudio.omninote.hqbwr"}},
+                "oauth_client": [{"client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3}],
+                "api_key": [{"current_key": "ci-placeholder-not-a-real-key"}],
+                "services": {"appinvite_service": {"other_platform_oauth_client": [{"client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3}]}}
+              }, {
+                "client_info": {"mobilesdk_app_id": "1:000000000000:android:0000000000000001", "android_client_info": {"package_name": "com.aistudio.omninote.hqbwr.exp"}},
+                "oauth_client": [{"client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3}],
+                "api_key": [{"current_key": "ci-placeholder-not-a-real-key"}],
+                "services": {"appinvite_service": {"other_platform_oauth_client": [{"client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3}]}}
+              }],
+              "configuration_version": "1"
+            }
           JSON
+          fi
+          echo "real=$real" >> "$GITHUB_OUTPUT"
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK is signed by the stable test key (fails closed)
@@ -76,6 +99,15 @@ jobs:
           grep -q "name='com.aistudio.omninote.hqbwr.exp'" badging.txt
           grep -q "application-label:'OmniNote Exp'" badging.txt
           echo "Packaged APK id is com.aistudio.omninote.hqbwr.exp, label OmniNote Exp (distinct from production and earlier .test builds)"
+      - name: Candidate gate (the delivered APK must carry the real Firebase config)
+        env:
+          REAL_CONFIG: ${{ steps.fbconfig.outputs.real }}
+        run: |
+          if [ "$REAL_CONFIG" != "true" ]; then
+            echo "::error::Dummy Firebase config in this build. It is a test-only build and must not be delivered."
+            exit 1
+          fi
+          echo "Real Firebase config for project omniinote is packaged."
       - name: Run unit tests against local Firebase emulators (no real backend)
         run: |
           npx -y firebase-tools@15.37.0 emulators:exec --only firestore,auth --project demo-no-project "gradle --no-daemon :app:testDebugUnitTest --continue"
