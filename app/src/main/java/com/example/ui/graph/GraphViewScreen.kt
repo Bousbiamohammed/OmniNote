@@ -78,10 +78,14 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.CanvasDocEntity
 import com.example.data.NoteEntity
 import com.example.model.GraphData
 import com.example.model.GraphEdge
@@ -99,8 +103,17 @@ fun GraphViewScreen(
     onSelectNote: (Long) -> Unit,
     onBack: () -> Unit,
     initialFocusNoteId: Long? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    canvasDocs: List<CanvasDocEntity> = emptyList(),
+    onOpenCanvas: (id: Long, kind: String) -> Unit = { _, _ -> }
 ) {
+    fun openNode(node: GraphNode) {
+        when (node.kind) {
+            GraphNode.KIND_DRAWING -> onOpenCanvas(node.refId, CanvasDocEntity.KIND_DRAWING)
+            GraphNode.KIND_MINDMAP -> onOpenCanvas(node.refId, CanvasDocEntity.KIND_MINDMAP)
+            else -> onSelectNote(node.refId)
+        }
+    }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchVisible by remember { mutableStateOf(false) }
     var hideOrphans by remember { mutableStateOf(false) }
@@ -119,9 +132,10 @@ fun GraphViewScreen(
     var selectedNodeId by remember { mutableStateOf<Long?>(initialFocusNoteId) }
     var draggedNodeId by remember { mutableStateOf<Long?>(null) }
 
+
     // Build raw graph data from notes
-    val fullGraphData = remember(notes) {
-        ForceSimulation.buildGraphData(notes)
+    val fullGraphData = remember(notes, canvasDocs) {
+        ForceSimulation.buildGraphData(notes, canvasDocs)
     }
 
     // Filtered nodes and edges according to HUD settings
@@ -149,6 +163,31 @@ fun GraphViewScreen(
     // Dynamic mutable nodes for 60fps physics simulation
     val dynamicNodes = remember(filteredGraphData.nodes) {
         filteredGraphData.nodes.map { it.copy() }
+    }
+    // Canvas size and one-time auto-fit, so the graph opens readable instead of tiny in a void
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    var didAutoFit by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val minTouchPx = with(density) { 24.dp.toPx() }
+
+    fun fitGraphToView() {
+        if (dynamicNodes.isEmpty() || canvasSize == IntSize.Zero) return
+        val minX = dynamicNodes.minOf { it.x }; val maxX = dynamicNodes.maxOf { it.x }
+        val minY = dynamicNodes.minOf { it.y }; val maxY = dynamicNodes.maxOf { it.y }
+        val bw = (maxX - minX).coerceAtLeast(1f) + 160f
+        val bh = (maxY - minY).coerceAtLeast(1f) + 160f
+        val s = minOf(canvasSize.width / bw, canvasSize.height / bh).coerceIn(0.25f, 1.6f)
+        scale = s
+        panX = -(minX + maxX) / 2f * s
+        panY = -(minY + maxY) / 2f * s
+        isSimulating = true
+    }
+
+    LaunchedEffect(dynamicNodes, canvasSize) {
+        if (!didAutoFit && initialFocusNoteId == null && dynamicNodes.isNotEmpty() && canvasSize != IntSize.Zero) {
+            didAutoFit = true
+            fitGraphToView()
+        }
     }
 
     // Center on initial focus note if provided
@@ -228,29 +267,44 @@ fun GraphViewScreen(
                 }
                 // Tap and Drag gestures for individual nodes and canvas
                 .pointerInput(dynamicNodes, scale, panX, panY) {
-                    detectTapGestures { tapOffset ->
-                        val virtualX = (tapOffset.x - size.width / 2f - panX) / scale
-                        val virtualY = (tapOffset.y - size.height / 2f - panY) / scale
-
-                        val hit = dynamicNodes.find { node ->
-                            val dx = node.x - virtualX
-                            val dy = node.y - virtualY
-                            sqrt(dx * dx + dy * dy) <= (node.radius + 18f)
-                        }
-
-                        selectedNodeId = hit?.id
+                    fun hitNode(px: Float, py: Float): GraphNode? = dynamicNodes.find { node ->
+                        val sx = size.width / 2f + panX + node.x * scale
+                        val sy = size.height / 2f + panY + node.y * scale
+                        val r = (node.radius * scale).coerceAtLeast(minTouchPx)
+                        val dx = sx - px
+                        val dy = sy - py
+                        sqrt(dx * dx + dy * dy) <= r
                     }
+                    detectTapGestures(
+                        onTap = { tapOffset ->
+                            selectedNodeId = hitNode(tapOffset.x, tapOffset.y)?.id
+                        },
+                        onDoubleTap = { tapOffset ->
+                            val hit = hitNode(tapOffset.x, tapOffset.y)
+                            if (hit != null) {
+                                openNode(hit)
+                            } else {
+                                // double-tap empty space zooms in, keeping the tapped point in place
+                                val ns = (scale * 1.6f).coerceAtMost(4f)
+                                val vx = (tapOffset.x - size.width / 2f - panX) / scale
+                                val vy = (tapOffset.y - size.height / 2f - panY) / scale
+                                panX = tapOffset.x - size.width / 2f - vx * ns
+                                panY = tapOffset.y - size.height / 2f - vy * ns
+                                scale = ns
+                            }
+                        }
+                    )
                 }
                 .pointerInput(dynamicNodes, scale, panX, panY) {
                     detectDragGestures(
                         onDragStart = { startOffset ->
-                            val virtualX = (startOffset.x - size.width / 2f - panX) / scale
-                            val virtualY = (startOffset.y - size.height / 2f - panY) / scale
-
                             val hit = dynamicNodes.find { node ->
-                                val dx = node.x - virtualX
-                                val dy = node.y - virtualY
-                                sqrt(dx * dx + dy * dy) <= (node.radius + 18f)
+                                val sx = size.width / 2f + panX + node.x * scale
+                                val sy = size.height / 2f + panY + node.y * scale
+                                val r = (node.radius * scale).coerceAtLeast(minTouchPx)
+                                val dx = sx - startOffset.x
+                                val dy = sy - startOffset.y
+                                sqrt(dx * dx + dy * dy) <= r
                             }
 
                             if (hit != null) {
@@ -355,7 +409,11 @@ fun GraphViewScreen(
                 val matchesSearch = searchQuery.isNotBlank() && node.title.contains(searchQuery, ignoreCase = true)
                 val isDimmed = hasSelection && !isSelected && !isConnected
 
-                val baseColor = NoteColors.getAccentForHex(node.colorHex)
+                val baseColor = when (node.kind) {
+                    GraphNode.KIND_DRAWING -> Color(0xFFFB8C00)
+                    GraphNode.KIND_MINDMAP -> Color(0xFF26A69A)
+                    else -> NoteColors.getAccentForHex(node.colorHex)
+                }
                 val nodeAlpha = if (isDimmed) 0.22f else 1f
 
                 // Outer Halo Glow for selected node or search match
@@ -395,7 +453,7 @@ fun GraphViewScreen(
                 )
 
                 // Emoji inside node
-                if (scale >= 0.65f && !isDimmed) {
+                if (scale >= 0.5f && !isDimmed) {
                     drawContext.canvas.nativeCanvas.apply {
                         val emojiPaint = android.graphics.Paint().apply {
                             textSize = (node.radius * 0.95f * scale).coerceIn(12f, 32f)
@@ -410,12 +468,12 @@ fun GraphViewScreen(
                 }
 
                 // Node Title Label
-                val shouldShowLabel = scale >= 0.75f || isSelected || isConnected || matchesSearch
+                val shouldShowLabel = scale >= 0.55f || isSelected || isConnected || matchesSearch
                 if (shouldShowLabel && !isDimmed) {
                     drawContext.canvas.nativeCanvas.apply {
                         val textPaint = android.graphics.Paint().apply {
                             color = android.graphics.Color.WHITE
-                            textSize = (13f * scale).coerceIn(11f, 22f)
+                            textSize = (14f * scale).coerceIn(12f, 26f)
                             isAntiAlias = true
                             textAlign = android.graphics.Paint.Align.CENTER
                             typeface = android.graphics.Typeface.create(
@@ -448,6 +506,22 @@ fun GraphViewScreen(
                     }
                 }
             }
+        }
+
+        // Empty states
+        if (dynamicNodes.isEmpty()) {
+            Text(
+                text = if (fullGraphData.nodes.isEmpty())
+                    tr("No notes yet. Linked notes appear here as a graph.")
+                else
+                    tr("No notes match these filters."),
+                color = Color(0xFF94A3B8),
+                fontSize = 15.sp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(40.dp)
+                    .testTag("graph_empty_state")
+            )
         }
 
         // Top Control Overlay
@@ -685,11 +759,8 @@ fun GraphViewScreen(
 
             FloatingActionButton(
                 onClick = {
-                    scale = 1f
-                    panX = 0f
-                    panY = 0f
                     selectedNodeId = null
-                    isSimulating = true
+                    fitGraphToView()
                 },
                 containerColor = Color(0xFF1E293B),
                 contentColor = Color(0xFF38BDF8),
@@ -748,7 +819,11 @@ fun GraphViewScreen(
                                         color = Color.White
                                     )
                                     Text(
-                                        text = tr("${node.inDegree} backlinks • ${node.outDegree} outgoing links"),
+                                        text = when (node.kind) {
+                                            GraphNode.KIND_DRAWING -> tr("Drawing")
+                                            GraphNode.KIND_MINDMAP -> tr("Mind map")
+                                            else -> tr("${node.inDegree} backlinks • ${node.outDegree} outgoing links")
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color(0xFF818CF8)
                                     )
@@ -823,7 +898,7 @@ fun GraphViewScreen(
 
                         // Open Note Action
                         Surface(
-                            onClick = { onSelectNote(node.id) },
+                            onClick = { openNode(node) },
                             color = Color(0xFF6366F1),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
@@ -833,7 +908,11 @@ fun GraphViewScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = tr("Open Note in Editor"),
+                                    text = when (node.kind) {
+                                        GraphNode.KIND_DRAWING -> tr("Open drawing")
+                                        GraphNode.KIND_MINDMAP -> tr("Open mind map")
+                                        else -> tr("Open Note in Editor")
+                                    },
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
