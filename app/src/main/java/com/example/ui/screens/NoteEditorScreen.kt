@@ -42,6 +42,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
@@ -145,6 +147,7 @@ fun NoteEditorScreen(
     val uiPrefs = LocalContext.current.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE)
     var typewriterMode by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_mode", false)) }
     var typewriterMachine by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_machine", false)) }
+    var typewriterDark by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_dark", false)) }
     // With the keyboard open in typewriter mode, hide the tabs and switches so the paper keeps several lines.
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val compactTyping = imeOpen && typewriterMode && selectedTab == EditorTab.EDIT
@@ -429,7 +432,12 @@ fun NoteEditorScreen(
                             onTitleChange = { title = it; persistCurrentState() },
                             contentValue = contentValue,
                             onContentChange = { contentValue = it; persistCurrentState() },
-                            machine = typewriterMachine
+                            machine = typewriterMachine,
+                    dark = typewriterDark,
+                    onToggleDark = {
+                        typewriterDark = !typewriterDark
+                        uiPrefs.edit().putBoolean("typewriter_dark", typewriterDark).apply()
+                    }
                         )
                     } else EditContentView(
                         title = title,
@@ -789,9 +797,11 @@ private fun PreviewContentView(
 
 
 /**
- * Optional "old typewriter" writing view. It edits the same plain text as the normal
- * editor, so stored notes are unchanged. The paper slides left as you type along a line
- * and the carriage snaps back with a small bounce when you start a new line.
+ * Optional typewriter writing view, modelled on the typewriter notes reference: a flat
+ * pink (or dark purple) page, monospace text, and a fixed guide bar at the typing line.
+ * The line being typed always sits on the bar; finished lines move up as you write, like
+ * paper feeding through a platen. It edits the same plain text as the normal editor, so
+ * stored notes are unchanged, and the normal system keyboard is used.
  */
 @Composable
 private fun TypewriterPaperView(
@@ -799,16 +809,18 @@ private fun TypewriterPaperView(
     onTitleChange: (String) -> Unit,
     contentValue: TextFieldValue,
     onContentChange: (TextFieldValue) -> Unit,
-    machine: Boolean = false
+    machine: Boolean = false,
+    dark: Boolean = false,
+    onToggleDark: () -> Unit = {}
 ) {
-    val ink = Color(0xFF2A2118)
-    val density = LocalDensity.current.density
+    val pageColor = if (dark) Color(0xFF211A2E) else Color(0xFFF2D9E6)
+    val ink = if (dark) Color(0xFFE6DDF2) else Color(0xFF3A2A3F)
+    val barColor = if (dark) Color(0xFF0C0813) else Color(0xFF2B2230)
+    val pillColor = if (dark) Color(0xFF8E7BB0) else Color(0xFFF7EAF1)
     val text = contentValue.text
     val cursor = contentValue.selection.start.coerceIn(0, text.length)
-    val column = cursor - (text.lastIndexOf('\n', cursor - 1) + 1)
     val lineCount = text.count { it == '\n' }
     val context = LocalContext.current
-    // Respect the system "remove animations" setting: no paper movement when it is off.
     val reduceMotion = remember {
         android.provider.Settings.Global.getFloat(
             context.contentResolver,
@@ -816,121 +828,141 @@ private fun TypewriterPaperView(
             1f
         ) == 0f
     }
-    val directionSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    val scrollState = rememberScrollState()
+    var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val lineHeightDp = 26.dp
+    val lineHeightPx = with(LocalDensity.current) { lineHeightDp.toPx() }
 
-    val shift by animateFloatAsState(
-        targetValue = if (reduceMotion) 0f else -(minOf(column, 24) * 0.5f),
-        animationSpec = if (column == 0) {
-            spring(dampingRatio = 0.4f, stiffness = 300f)
-        } else {
-            tween(durationMillis = 70)
-        },
-        label = "TypewriterCarriage"
-    )
-    val nudge = remember { Animatable(0f) }
-    var previousLines by remember { mutableStateOf(lineCount) }
-    LaunchedEffect(lineCount) {
-        if (lineCount > previousLines && !reduceMotion) {
-            nudge.snapTo(8f)
-            nudge.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 400f))
-        }
-        previousLines = lineCount
-    }
-
-    // Tiny "key strike": the paper dips a hair for each character typed.
-    val strike = remember { Animatable(0f) }
-    var previousLength by remember { mutableStateOf(text.length) }
-    LaunchedEffect(text.length) {
-        if (text.length > previousLength && !reduceMotion) {
-            strike.snapTo(1.5f)
-            strike.animateTo(0f, tween(durationMillis = 60))
-        }
-        previousLength = text.length
-    }
-
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color(0xFF6B5B45))) {
-    // The machine shrinks on short screens (for example with the keyboard open) so the paper keeps room.
-    val machineHeight = (maxHeight * 0.30f).coerceIn(44.dp, 124.dp)
-    Column(modifier = Modifier.fillMaxSize()) {
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-            .testTag("typewriter_paper")
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer(translationX = shift * density * directionSign, translationY = (nudge.value + strike.value) * density)
-                .shadow(6.dp, RoundedCornerShape(3.dp))
-                .background(
-                    Brush.verticalGradient(listOf(Color(0xFFF4E8C8), Color(0xFFE8D5A6))),
-                    RoundedCornerShape(3.dp)
-                )
-                .padding(horizontal = 18.dp, vertical = 16.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            BasicTextField(
-                value = title,
-                onValueChange = onTitleChange,
-                textStyle = TextStyle(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = ink,
-                    shadow = Shadow(ink.copy(alpha = 0.35f), blurRadius = 1.5f)
-                ),
-                cursorBrush = SolidColor(ink),
-                decorationBox = { inner ->
-                    Box {
-                        if (title.isEmpty()) {
-                            Text(
-                                text = "TITLE",
-                                style = TextStyle(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    color = ink.copy(alpha = 0.35f)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageColor)) {
+        val machineHeight = (maxHeight * 0.30f).coerceIn(44.dp, 124.dp)
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasicTextField(
+                    value = title,
+                    onValueChange = onTitleChange,
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = ink
+                    ),
+                    cursorBrush = SolidColor(ink),
+                    decorationBox = { inner ->
+                        Box {
+                            if (title.isEmpty()) {
+                                Text(
+                                    text = "TITLE",
+                                    style = TextStyle(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = ink.copy(alpha = 0.35f)
+                                    )
                                 )
-                            )
+                            }
+                            inner()
                         }
-                        inner()
-                    }
-                },
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("typewriter_title_input")
+                )
+                Text(
+                    text = "${text.length}",
+                    style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = ink.copy(alpha = 0.6f)),
+                    modifier = Modifier.padding(horizontal = 10.dp).testTag("typewriter_counter")
+                )
+                Text(
+                    text = if (dark) "Light" else "Dark",
+                    style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = ink),
+                    modifier = Modifier
+                        .background(ink.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                        .androidxClickable(onToggleDark)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .testTag("typewriter_theme_toggle")
+                )
+            }
+            androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .testTag("typewriter_title_input")
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            BasicTextField(
-                value = contentValue,
-                onValueChange = onContentChange,
-                textStyle = TextStyle(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 15.sp,
-                    lineHeight = 24.sp,
-                    color = ink,
-                    shadow = Shadow(ink.copy(alpha = 0.35f), blurRadius = 1.5f)
-                ),
-                cursorBrush = SolidColor(ink),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("typewriter_input")
-            )
+                    .testTag("typewriter_paper")
+            ) {
+                val boxHeight = maxHeight
+                val barY = boxHeight * 0.42f
+                val topPad = (barY - lineHeightDp).coerceAtLeast(0.dp)
+                val cursorLineTop = layoutResult?.let {
+                    val line = it.getLineForOffset(cursor.coerceAtMost(it.layoutInput.text.length))
+                    it.getLineTop(line)
+                } ?: 0f
+                val targetScroll = cursorLineTop.toInt()
+                LaunchedEffect(targetScroll, layoutResult) {
+                    if (reduceMotion) scrollState.scrollTo(targetScroll)
+                    else scrollState.animateScrollTo(targetScroll, tween(durationMillis = 140))
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState)
+                        .padding(horizontal = 22.dp)
+                ) {
+                    Spacer(modifier = Modifier.height(topPad))
+                    BasicTextField(
+                        value = contentValue,
+                        onValueChange = onContentChange,
+                        onTextLayout = { layoutResult = it },
+                        textStyle = TextStyle(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 16.sp,
+                            lineHeight = 26.sp,
+                            color = ink
+                        ),
+                        cursorBrush = SolidColor(ink),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("typewriter_input")
+                    )
+                    Spacer(modifier = Modifier.height(boxHeight - barY + 40.dp))
+                }
+                // Fixed guide bar at the typing line. It never scrolls.
+                Box(
+                    modifier = Modifier
+                        .padding(top = barY)
+                        .fillMaxWidth()
+                        .height(7.dp)
+                        .background(barColor, RoundedCornerShape(4.dp))
+                        .testTag("typewriter_guide_bar")
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = barY - 3.dp, end = 28.dp)
+                        .background(barColor, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 2.dp)
+                ) {
+                    Text(text = "...", style = TextStyle(fontSize = 11.sp, color = pillColor))
+                }
+            }
+            if (machine) {
+                TypewriterMachineView(
+                    charCount = text.length,
+                    lastChar = if (cursor > 0) text[cursor - 1] else ' ',
+                    lineCount = lineCount,
+                    column = cursor - (text.lastIndexOf('\n', cursor - 1) + 1),
+                    reduceMotion = reduceMotion,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                    height = machineHeight
+                )
+            }
         }
-    }
-    if (machine) {
-        TypewriterMachineView(
-            charCount = text.length,
-            lastChar = if (cursor > 0) text[cursor - 1] else ' ',
-            lineCount = lineCount,
-            column = column,
-            reduceMotion = reduceMotion,
-            modifier = Modifier.padding(horizontal = 6.dp),
-            height = machineHeight
-        )
-    }
-    }
     }
 }
+
+private fun Modifier.androidxClickable(onClick: () -> Unit): Modifier =
+    this.then(Modifier.clickable(onClick = onClick))
