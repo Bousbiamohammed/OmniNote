@@ -25,8 +25,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Apply the import/sync/trash patch (isolated feature branch only, applied in CI, not committed)
         run: |
-          echo "BASE_HEAD=$(git rev-parse HEAD)"; sha256sum .github/workflows/import-sync-trash-v5.patch
-          git apply --index .github/workflows/import-sync-trash-v5.patch && git status --short | head -40
+          echo "BASE_HEAD=$(git rev-parse HEAD)"; sha256sum .github/workflows/import-sync-trash-v6.patch
+          git apply --index .github/workflows/import-sync-trash-v6.patch && git status --short | head -40
           sed -i 's/failFast = true/failFast = false/' app/build.gradle.kts  # CI harness only: see every failing test, not just the first class
       - uses: actions/setup-java@v4
         with:
