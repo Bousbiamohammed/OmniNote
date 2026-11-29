@@ -17,7 +17,7 @@ done
 adb shell ls -la /sdcard/Android/data/com.aistudio.omninote.hqbwr.test/files/ > ci-out-arabic/ls.txt 2>&1
 cat ci-out-arabic/exit.txt
 # Probe: force-stop (kills the process), relaunch, and check the saved Arabic note survived on Home. Not a process-death restore test.
-P=com.aistudio.omninote.hqbwr
+P=com.aistudio.omninote.hqbwr.test
 adb shell am force-stop $P
 sleep 2
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > ci-out-arabic/relaunch.txt 2>&1
