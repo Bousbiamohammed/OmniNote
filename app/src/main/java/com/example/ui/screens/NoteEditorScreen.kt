@@ -418,7 +418,7 @@ fun NoteEditorScreen(
                         modifier = Modifier.testTag("typewriter_toggle")
                     )
                 }
-                if (typewriterMode) {
+                if (typewriterMode && androidx.compose.ui.platform.LocalConfiguration.current.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -493,6 +493,10 @@ fun NoteEditorScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clickable {
+                                noteStyle = noteStyle.copy(tw = if (noteStyle.tw == 2) 1 else 2)
+                                persistCurrentState()
+                            }
                             .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
