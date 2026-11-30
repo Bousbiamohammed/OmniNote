@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.res.imageResource
 import com.example.tr
 import com.example.R
 import androidx.compose.animation.core.Animatable
@@ -174,7 +175,7 @@ fun NoteEditorScreen(
     }
     var noteStyle by remember { mutableStateOf(if (startTypewriter && initialSplit.first.tw == 0) initialSplit.first.copy(tw = 1) else initialSplit.first) }
     var typewriterMode by rememberSaveable { mutableStateOf(initialSplit.first.tw > 0 || startTypewriter) }
-    var typewriterMachine by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_machine", false)) }
+    var typewriterMachine by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_machine", true)) }
     var typewriterDark by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_dark", false)) }
     var typewriterPaper by rememberSaveable { mutableStateOf(uiPrefs.getInt("typewriter_paper", 0)) }
     var typewriterSound by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_sound", true)) }
@@ -216,6 +217,10 @@ fun NoteEditorScreen(
     val twLandscape = typewriterMode && androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     var twOptionsOpen by rememberSaveable { mutableStateOf(false) }
     val compactTyping = (imeOpen || twLandscape) && typewriterMode && selectedTab == EditorTab.EDIT
+    // Full-screen typewriter: the paper and the machine take the whole screen; the app bar, tabs and
+    // switches collapse into a tiny bar. "More" brings the normal chrome back until "Full screen" is tapped.
+    var twChrome by rememberSaveable { mutableStateOf(false) }
+    val twFull = typewriterMode && selectedTab == EditorTab.EDIT && !twChrome && !annotateMode
 
     val isDark = isSystemInDarkTheme()
     val currentSurfaceColor = NoteColors.getColorForHex(colorHex, isDark)
@@ -247,7 +252,26 @@ fun NoteEditorScreen(
             .testTag("note_editor_screen"),
         containerColor = currentSurfaceColor,
         topBar = {
-            Column {
+            if (twFull) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag("typewriter_minimal_bar")
+                ) {
+                    IconButton(onClick = { persistCurrentState(); onBack() }, modifier = Modifier.size(40.dp).testTag("editor_back_button")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"), tint = twPaperFor(typewriterDark, typewriterPaper).ink)
+                    }
+                    if (saveStatus == com.example.data.SaveStatus.Failed) {
+                        Text(tr("Not saved"), color = Color(0xFFEF4444), style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("save_status_label"))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = { twOptionsOpen = true }, modifier = Modifier.testTag("typewriter_options_handle")) {
+                        Text(tr("Options"), color = twPaperFor(typewriterDark, typewriterPaper).ink)
+                    }
+                    androidx.compose.material3.TextButton(onClick = { twChrome = true }, modifier = Modifier.testTag("typewriter_more_handle")) {
+                        Text(tr("More"), color = twPaperFor(typewriterDark, typewriterPaper).ink)
+                    }
+                }
+            } else Column {
             TopAppBar(
                 title = {},
                 navigationIcon = {
@@ -453,7 +477,7 @@ fun NoteEditorScreen(
             }
 
             // Mode Tabs: Edit | Preview | Split
-            if (!compactTyping && !annotateMode) {
+            if (!compactTyping && !annotateMode && !twFull) {
             TabRow(
                 selectedTabIndex = selectedTab.ordinal,
                 containerColor = currentSurfaceColor,
@@ -486,7 +510,7 @@ fun NoteEditorScreen(
 
             // Optional typewriter writing mode (normal markdown editing stays the default).
             if (selectedTab == EditorTab.EDIT) {
-                if (!twLandscape) Row(
+                if (!twLandscape && !twFull) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
@@ -498,6 +522,8 @@ fun NoteEditorScreen(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (typewriterMode) androidx.compose.material3.TextButton(onClick = { twChrome = false }, modifier = Modifier.testTag("typewriter_full_screen")) { Text(tr("Full screen")) }
                     Switch(
                         checked = typewriterMode,
                         onCheckedChange = {
@@ -507,8 +533,9 @@ fun NoteEditorScreen(
                         },
                         modifier = Modifier.testTag("typewriter_toggle")
                     )
+                    }
                 }
-                if (typewriterMode && !twLandscape) {
+                if (typewriterMode && !twLandscape && !twFull) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -530,6 +557,10 @@ fun NoteEditorScreen(
                         )
                     }
                 }
+            }
+
+            }
+            // Options must be composed outside the chrome-only block, including full-screen mode.
                 if (typewriterMode && twOptionsOpen && !twLandscape) {
                     androidx.compose.material3.ModalBottomSheet(
                         onDismissRequest = { twOptionsOpen = false },
@@ -643,9 +674,6 @@ fun NoteEditorScreen(
                     }
                     }
                 }
-            }
-
-            }
             // Main Editor Body
             when (selectedTab) {
                 EditorTab.EDIT -> {
@@ -1092,7 +1120,7 @@ internal fun TypewriterPaperView(
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { sounds.release() } }
     val onTyped: (TextFieldValue) -> Unit = { nv ->
         if (sound && nv.text.length > contentValue.text.length) {
-            if (nv.text.getOrNull(nv.selection.start - 1) == '\n') sounds.ding() else sounds.click()
+            when (nv.text.getOrNull(nv.selection.start - 1)) { '\n' -> sounds.ding(); ' ' -> sounds.space(); else -> sounds.click() }
         }
         onContentChange(nv)
     }
@@ -1109,20 +1137,40 @@ internal fun TypewriterPaperView(
     }
     val scrollState = rememberScrollState()
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // Strike feel: each typed character gives the sheet a tiny downward knock that settles back (off with remove-animations).
+    val strike = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(text.length) {
+        if (!reduceMotion && text.isNotEmpty()) {
+            strike.snapTo(1f)
+            strike.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 900f))
+        }
+    }
     // Geometry follows the text line height (26.sp), so the guide bar stays aligned when the user scales fonts.
     val lineHeightDp = with(LocalDensity.current) { 26.sp.toDp() }
     val lineHeightPx = with(LocalDensity.current) { lineHeightDp.toPx() }
 
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageColor)) {
-        // Machine share grounded in JR's reference clip: its keys/ribbon occupy ~45% of the visible
-        // screen there. With the system keyboard open (adjustResize shrinks maxHeight) that lands near
-        // 40% of the remaining app area; when the keyboard is closed the cap keeps more paper visible.
-        val machineHeight = (maxHeight * 0.42f).coerceIn(120.dp, 210.dp)
+        // Fit the complete photo fan. The IME-resized window caps the strip at 38% of the editor;
+        // TypewriterMachineView letterboxes rather than cutting off the mechanism when space is tight.
+        val machineHeight = minOf(maxWidth / 1.54f, maxHeight * 0.38f).coerceAtLeast(84.dp)
         if (paper.texture) {
+            // Bundled CC0 paper texture under the ruled grid; warm edges on top.
+            val paperBmp = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.tw_paper)
+            val paperBrush = remember(paperBmp) { androidx.compose.ui.graphics.ShaderBrush(androidx.compose.ui.graphics.ImageShader(paperBmp, androidx.compose.ui.graphics.TileMode.Repeated, androidx.compose.ui.graphics.TileMode.Repeated)) }
             Canvas(modifier = Modifier.matchParentSize()) {
+                drawRect(paperBrush, alpha = 0.55f)
+                drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x558B5A2B), Color(0x00000000), Color(0x00000000), Color(0x448B5A2B))))
+                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x338B5A2B), Color(0x00000000), Color(0x00000000), Color(0x22000000))))
                 // Deterministic fiber texture so the aged sheet does not shimmer between frames.
                 val rng = kotlin.random.Random(42)
                 val fiber = Color(0xFF8B6B3A)
+                // Faint ruled grid and a red margin line, as on the reference sheet (static, not per-frame random).
+                val gridStep = 26.sp.toPx()
+                var gy = gridStep
+                while (gy < size.height) { drawLine(Color(0xFF8B6B3A).copy(alpha = 0.07f), Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1f); gy += gridStep }
+                var gx = gridStep
+                while (gx < size.width) { drawLine(Color(0xFF8B6B3A).copy(alpha = 0.05f), Offset(gx, 0f), Offset(gx, size.height), strokeWidth = 1f); gx += gridStep }
+                drawLine(Color(0xFFC0392B).copy(alpha = 0.25f), Offset(size.width * 0.12f, 0f), Offset(size.width * 0.12f, size.height), strokeWidth = 1.5f)
                 repeat(110) {
                     val x = rng.nextFloat() * size.width
                     val y = rng.nextFloat() * size.height
@@ -1217,19 +1265,16 @@ internal fun TypewriterPaperView(
                 }
                 // Full-width guide bar with the carriage knob in the middle, just under the typing line, like the
                 // reference reel. Drawn before the text so letters always pass over it and stay readable; it never scrolls.
-                Box(
-                    modifier = Modifier
-                        .padding(top = barY + 2.dp, start = 3.dp, end = 3.dp)
-                        .fillMaxWidth()
-                        .height(14.dp)
-                        .testTag("typewriter_guide_bar")
-                ) {
-                    Box(modifier = Modifier.align(Alignment.Center).fillMaxWidth().height(6.dp).background(barColor, RoundedCornerShape(3.dp)))
-                    Box(modifier = Modifier.align(Alignment.Center).width(52.dp).height(13.dp).background(pillColor, RoundedCornerShape(7.dp)).border(1.5.dp, barColor, RoundedCornerShape(7.dp)))
-                }
+                TypewriterCarriageBar(
+                    column = cursor - (text.lastIndexOf('\n', cursor - 1) + 1),
+                    lineCount = lineCount,
+                    reduceMotion = reduceMotion,
+                    modifier = Modifier.padding(top = barY + 2.dp, start = 3.dp, end = 3.dp)
+                )
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .graphicsLayer { translationY = strike.value * 1.6f * density }
                         .verticalScroll(scrollState)
                         .padding(horizontal = 22.dp)
                 ) {
@@ -1295,27 +1340,43 @@ private val TW_FONT = FontFamily(Font(R.font.special_elite_regular))
 
 /** Typing sounds made in code (no audio files): a short key click and a bell for a new line. Silent if audio is unavailable. */
 private class TypeSounds {
-    private val click = build(clickPcm())
-    private val ding = build(dingPcm())
-    private fun clickPcm(): ShortArray {
+    // Three key-strike variants (pitch and weight differ), a spacebar thunk and a carriage return:
+    // ratchet slide, then the bell. All generated in code, no audio files, no network.
+    private val clicks = listOf(strike(150.0, 7, 0.9f), strike(185.0, 11, 0.8f), strike(130.0, 13, 1.0f)).map { build(it) }
+    private val space = build(strike(95.0, 5, 1.2f, 55))
+    private val ret = build(returnPcm())
+    private var n = 0
+    private fun strike(freq: Double, seed: Long, gain: Float, ms: Int = 38): ShortArray {
         val rate = 22050
-        val n = rate * 35 / 1000
-        val rnd = java.util.Random(7)
-        return ShortArray(n) { i ->
+        val len = rate * ms / 1000
+        val rnd = java.util.Random(seed)
+        return ShortArray(len) { i ->
             val t = i / rate.toFloat()
-            val noise = (rnd.nextFloat() * 2f - 1f) * Math.exp((-t / 0.004f).toDouble()).toFloat()
-            val thump = Math.sin(2.0 * Math.PI * 160.0 * t).toFloat() * Math.exp((-t / 0.012f).toDouble()).toFloat()
-            ((noise * 0.6f + thump * 0.5f) * 20000f).toInt().coerceIn(-32000, 32000).toShort()
+            val noise = (rnd.nextFloat() * 2f - 1f) * Math.exp((-t / 0.0035f).toDouble()).toFloat()
+            val thump = Math.sin(2.0 * Math.PI * freq * t).toFloat() * Math.exp((-t / 0.013f).toDouble()).toFloat()
+            val clack = Math.sin(2.0 * Math.PI * 1900.0 * t).toFloat() * Math.exp((-t / 0.002f).toDouble()).toFloat()
+            ((noise * 0.5f + thump * 0.5f + clack * 0.25f) * gain * 20000f).toInt().coerceIn(-32000, 32000).toShort()
         }
     }
-    private fun dingPcm(): ShortArray {
+    private fun returnPcm(): ShortArray {
         val rate = 22050
-        val n = rate * 600 / 1000
-        return ShortArray(n) { i ->
+        val slide = rate * 260 / 1000
+        val total = slide + rate * 600 / 1000
+        val rnd = java.util.Random(3)
+        return ShortArray(total) { i ->
             val t = i / rate.toFloat()
-            val env = Math.exp((-t / 0.18f).toDouble()).toFloat()
-            val v = (Math.sin(2.0 * Math.PI * 2350.0 * t) + 0.4 * Math.sin(2.0 * Math.PI * 4700.0 * t)).toFloat() * env
-            (v * 9000f).toInt().coerceIn(-32000, 32000).toShort()
+            var v = 0f
+            if (i < slide) {
+                // Ratchet: a fast run of short ticks as the carriage slides back.
+                val tick = (i % (rate / 70)) / rate.toFloat()
+                v += (rnd.nextFloat() * 2f - 1f) * Math.exp((-tick / 0.0015f).toDouble()).toFloat() * 0.55f
+                v += Math.sin(2.0 * Math.PI * 110.0 * t).toFloat() * 0.12f
+            } else {
+                val tb = (i - slide) / rate.toFloat()
+                val env = Math.exp((-tb / 0.18f).toDouble()).toFloat()
+                v += (Math.sin(2.0 * Math.PI * 2350.0 * tb) + 0.4 * Math.sin(2.0 * Math.PI * 4700.0 * tb)).toFloat() * env * 0.5f
+            }
+            (v * 18000f).toInt().coerceIn(-32000, 32000).toShort()
         }
     }
     private fun build(pcm: ShortArray): android.media.AudioTrack? = try {
@@ -1340,9 +1401,10 @@ private class TypeSounds {
     private fun play(t: android.media.AudioTrack?) {
         try { t?.let { it.stop(); it.reloadStaticData(); it.play() } } catch (e: Throwable) { }
     }
-    fun click() = play(click)
-    fun ding() = play(ding)
-    fun release() { try { click?.release(); ding?.release() } catch (e: Throwable) { } }
+    fun click() { n = (n + 1) % clicks.size; play(clicks[n]) }
+    fun space() = play(space)
+    fun ding() = play(ret)
+    fun release() { try { clicks.forEach { it?.release() }; space?.release(); ret?.release() } catch (e: Throwable) { } }
 }
 
 /** A lamp hanging from the top that swings gently and flickers; the warm light cone follows it. Still when animations are off. */
