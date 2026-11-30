@@ -6,7 +6,16 @@ An Android notes app that mixes Keep-style cards and checklists, Notion-style em
 
 ## Screenshots
 
-Real emulator captures of this branch (home, create menu, typewriter machine view, drawing, settings, templates) exist from CI runs. They are not in the repository yet, so this page has no images for now. Not shown or proven yet in this build: per-note Task Progress on a device walkthrough beyond the CI check, handwriting on notes, and the Graph View label layout. The typewriter view is our own design, not a copy of any particular app.
+Real captures from the Android emulator (320x640, API 23) in the CI run for this branch (run 46352876679, build 0203a22). They are PNG screenshots of the app wrapped in SVG files so they could be committed from the web editor; the pixels are unedited. Notes shown are the demo notes the app creates on a fresh install, not personal data. This is one small emulator, not a real phone.
+
+| Screen | Where it comes from |
+| --- | --- |
+| ![Create menu](docs/screenshots/create-menu.svg) Create menu | Showcase step on a fresh install with demo notes. |
+| ![Sample drawing](docs/screenshots/sample-drawing.svg) Sample drawing (demo note) | Showcase step, fresh install. Earlier builds drew this blank; this build shows the smiley and sun. |
+| ![Typewriter writing mode](docs/screenshots/typewriter.svg) Typewriter writing mode | Showcase step, a demo letter. Our own design, not a copy of any particular app. |
+| ![Settings](docs/screenshots/settings.svg) Settings, not signed in | Automated QA flow step on a fresh install. Shows that cloud sync covers notes only. |
+
+Not shown or proven here: handwriting on a real phone, Graph View label layout (labels can still cover neighbouring icons), Arabic keyboard input, and cloud backup on a real device.
 
 ## What it does
 
