@@ -60,6 +60,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Link
@@ -97,6 +98,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -134,6 +137,10 @@ fun NoteEditorScreen(
     onWikiLinkClick: (String) -> Unit,
     onBack: () -> Unit,
     onOpenInGraph: ((Long) -> Unit)? = null,
+    // Ink annotations over this note (canvas package). noteInkJson is null while the layer is
+    // still loading; the annotate toggle appears only after it arrives. onSaveNoteInk persists it.
+    noteInkJson: String? = null,
+    onSaveNoteInk: (Long, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     BackHandler {
@@ -171,6 +178,33 @@ fun NoteEditorScreen(
     var typewriterDark by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_dark", false)) }
     var typewriterPaper by rememberSaveable { mutableStateOf(uiPrefs.getInt("typewriter_paper", 0)) }
     var typewriterSound by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_sound", true)) }
+    // Ink annotations: drawing stays gated until the layer is loaded and never happens while stale.
+    var annotateMode by rememberSaveable { mutableStateOf(false) }
+    var inkContentWidthPx by remember(id) { mutableIntStateOf(0) }
+    var inkBaselineFp by remember(id) { mutableStateOf<String?>(null) }
+    val inkConfiguration = LocalConfiguration.current
+    val inkFingerprint = remember(contentValue.text, noteStyle.font, noteStyle.size, inkContentWidthPx, inkConfiguration.fontScale) {
+        noteInkFingerprint(contentValue.text, noteStyle.font, noteStyle.size, inkContentWidthPx, inkConfiguration.fontScale)
+    }
+    val inkTools = com.example.ui.canvas.rememberNoteInkTools()
+    val ink = if (id != 0L && noteInkJson != null && inkContentWidthPx > 0) {
+        com.example.ui.canvas.rememberNoteInkState(id, noteInkJson ?: "", inkFingerprint) { json -> onSaveNoteInk(id, json) }
+    } else null
+    LaunchedEffect(ink) { if (ink != null) inkBaselineFp = inkFingerprint }
+    // Live drift: editing text or changing font/size/width under existing ink flags it immediately,
+    // not just on reopen. Drawing and erasing stay blocked until the user keeps or clears the layer.
+    val inkStaleLive = ink != null && ink.strokes.isNotEmpty() &&
+        (ink.stale || (inkBaselineFp != null && inkBaselineFp != inkFingerprint))
+    val inkOverlaySlot: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = ink?.let { state ->
+        {
+            com.example.ui.canvas.NoteInkOverlay(
+                state,
+                active = annotateMode && !inkStaleLive,
+                tools = inkTools,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+    }
     // With the keyboard open in typewriter mode, hide the tabs and switches so the paper keeps several lines.
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val twLandscape = typewriterMode && androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -262,6 +296,19 @@ fun NoteEditorScreen(
                             tint = if (backlinks.isNotEmpty()) Color(0xFF818CF8) else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    // Ink annotations over this note (only once the layer finished loading)
+                    if (ink != null) {
+                        IconButton(
+                            onClick = { annotateMode = !annotateMode },
+                            modifier = Modifier.testTag("editor_annotate_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Draw,
+                                contentDescription = tr("Note annotations"),
+                                tint = if (annotateMode) Color(0xFFB4A7D6) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     // Graph View button
                     if (onOpenInGraph != null && initialNote != null && initialNote.id != 0L) {
                         IconButton(
@@ -323,6 +370,32 @@ fun NoteEditorScreen(
                     color = statusColor
                 )
             }
+            // The note changed under the ink: never show circles around possibly wrong words silently.
+            if (inkStaleLive && ink != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 16.dp, vertical = 2.dp)
+                        .testTag("ink_stale_banner")
+                ) {
+                    Text(
+                        text = tr("Text changed since these annotations were drawn."),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.TextButton(onClick = {
+                        ink.keepPositions()
+                        inkBaselineFp = inkFingerprint
+                    }, modifier = Modifier.testTag("ink_stale_keep")) { Text(tr("Show anyway")) }
+                    androidx.compose.material3.TextButton(onClick = {
+                        ink.clear()
+                        inkBaselineFp = inkFingerprint
+                    }, modifier = Modifier.testTag("ink_stale_clear")) { Text(tr("Clear")) }
+                }
+            }
             }
         },
         bottomBar = {
@@ -348,6 +421,9 @@ fun NoteEditorScreen(
                         showWikiLinkDialog = true
                     }
                 )
+            }
+            if (annotateMode && ink != null) {
+                com.example.ui.canvas.NoteInkToolbar(ink, inkTools)
             }
         }
     ) { innerPadding ->
@@ -606,7 +682,9 @@ fun NoteEditorScreen(
                         onSelectBacklink = { noteId ->
                             persistCurrentState()
                             onWikiLinkClick(allNotes.find { it.id == noteId }?.title ?: "")
-                        }
+                        },
+                        contentOverlay = inkOverlaySlot,
+                        onContentWidth = { inkContentWidthPx = it }
                     )
                 }
                 EditorTab.PREVIEW -> {
@@ -663,7 +741,9 @@ fun NoteEditorScreen(
                                 onContentChange = { contentValue = it; persistCurrentState() },
                                 showBacklinks = false,
                                 backlinks = emptyList(),
-                                onSelectBacklink = {}
+                                onSelectBacklink = {},
+                                contentOverlay = inkOverlaySlot,
+                                onContentWidth = { inkContentWidthPx = it }
                             )
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.primary, thickness = 2.dp)
@@ -752,7 +832,10 @@ internal fun EditContentView(
     onStyleChange: (com.example.ui.components.NoteStyle) -> Unit = {},
     showBacklinks: Boolean,
     backlinks: List<com.example.data.BacklinkItem>,
-    onSelectBacklink: (Long) -> Unit
+    onSelectBacklink: (Long) -> Unit,
+    // Optional ink overlay drawn inside the content box (same scroll container as the text).
+    contentOverlay: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
+    onContentWidth: (Int) -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
 
@@ -844,6 +927,7 @@ internal fun EditContentView(
                 .heightIn(min = 320.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .noteBackground(noteStyle.background)
+                .onSizeChanged { onContentWidth(it.width) }
         ) {
         TextField(
             value = contentValue,
@@ -874,6 +958,7 @@ internal fun EditContentView(
                 .fillMaxWidth()
                 .testTag("note_content_input")
         )
+        contentOverlay?.invoke(this)
         }
 
         if (showBacklinks) {
@@ -1302,3 +1387,15 @@ private fun TypewriterLamp(reduceMotion: Boolean) {
 
 private fun Modifier.androidxClickable(onClick: () -> Unit): Modifier =
     this.then(Modifier.clickable(onClick = onClick))
+
+/**
+ * What the ink layer of a note was drawn over: a hash of the text, the chosen font and size, the
+ * content width bucket and the system font scale. Any of these changing can re-wrap the text, so the
+ * stored ink turns stale until the user keeps or clears it (see NoteInkState).
+ */
+internal fun noteInkFingerprint(content: String, fontIndex: Int, sizeIndex: Int, contentWidthPx: Int, fontScale: Float): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-1").digest(content.toByteArray(Charsets.UTF_8))
+    val hash = digest.joinToString("") { "%02x".format(it) }.take(16)
+    val widthBucket = if (contentWidthPx <= 0) 0 else contentWidthPx / 24
+    return hash + "|" + fontIndex + "|" + sizeIndex + "|" + widthBucket + "|" + "%.2f".format(java.util.Locale.US, fontScale)
+}
