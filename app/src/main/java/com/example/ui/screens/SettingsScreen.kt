@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.LanguageDrawerItem
 import com.example.tr
 import com.example.ui.components.ImportTrashSection
@@ -95,8 +96,7 @@ fun SettingsScreen(
             }
             item {
                 SettingsCard(tr("About")) {
-                    Text("OmniNote Exp 1.0-exp", style = MaterialTheme.typography.bodyMedium)
-                    Text(tr("Experimental build. It runs next to your other OmniNote and does not touch its notes."), style = MaterialTheme.typography.bodySmall)
+                    Text("OmniNote ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
