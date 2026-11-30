@@ -262,6 +262,7 @@ fun GraphViewScreen(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
+                .onSizeChanged { canvasSize = it }
                 .testTag("graph_canvas")
                 // Pan & Pinch-to-zoom gestures
                 .pointerInput(Unit) {
