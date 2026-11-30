@@ -93,11 +93,17 @@ class TypewriterPixelTest {
         val root = snap("tw_paper_pink.png")
         val bar = cropOf(root, "typewriter_guide_bar")
         assertTrue("bar is wide", bar.width > root.width * 0.8)
-        // Knob in the middle: light pill on the dark bar (pink paper: pill 0xFFF7EAF1, bar 0xFF2B2230).
-        val center = bar.getPixel(bar.width / 2, bar.height / 2)
-        val edge = bar.getPixel(6, bar.height / 2)
-        assertTrue("knob pill colour, got ${Integer.toHexString(center)}", close(center, 0xFFF7EAF1.toInt()))
-        assertTrue("bar dark colour, got ${Integer.toHexString(edge)}", close(edge, 0xFF2B2230.toInt()))
+        // Metal rail with two black rollers (the carriage). Rollers are near-black; the rail is mid grey.
+        var dark = 0
+        var grey = 0
+        for (y in 0 until bar.height) for (x in 0 until bar.width) {
+            val px = bar.getPixel(x, y)
+            val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val bl = px and 0xFF
+            if (r < 70 && g < 70 && bl < 70) dark++
+            if (r in 120..235 && kotlin.math.abs(r - g) < 12 && kotlin.math.abs(g - bl) < 14) grey++
+        }
+        assertTrue("two roller bodies drawn, dark px=$dark", dark > bar.height * 10)
+        assertTrue("metal rail drawn, grey px=$grey", grey > bar.width * 2)
     }
 
     @Test
