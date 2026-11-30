@@ -310,6 +310,18 @@ sleep 1
 tap_text "Graph view"
 sleep 4
 shot 09c-graph-from-overflow
+sleep 3
+shot 09c2-graph-settled
+tap_text "Zoom In"
+sleep 1
+tap_text "Zoom In"
+sleep 1
+adb shell input swipe 200 400 120 300 300
+sleep 1
+shot 09c3-graph-zoomed-panned
+tap_text "Center View"
+sleep 2
+shot 09c4-graph-fit-after-pan-zoom
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 
@@ -368,6 +380,68 @@ add_note "Ideas%s#app" "Small%sidea%sabout%sthe%snotes%sscreen."
 add_note "A%ssingleverylongwordtitlethatcannotwrapnormallyatallonasmallscreen" "Short%sbody."
 assert_home "after adding notes"
 shot 13-populated-light
+# Home end of list: scroll to the bottom, the last card must clear the floating Create and + buttons
+for _i in 1 2 3 4 5 6 7 8; do adb shell input swipe 180 520 180 140 250; sleep 0.4; done
+sleep 1
+shot 13b-home-end-of-list
+dump
+python3 - <<'PY' >> "$OUT/steps.txt"
+import re,xml.etree.ElementTree as ET
+nodes=list(ET.parse('ci-out/ui.xml').iter('node'))
+def b(n): return list(map(int,re.findall(r'\d+',n.get('bounds'))))
+fab=[b(n) for n in nodes if (n.get('content-desc') or '')=='Create new note' or (n.get('text') or '').strip()=='Create']
+if not fab: print("FAIL home end of list: floating buttons not found in the UI dump")
+else:
+    top=min(f[1] for f in fab); x1=min(f[0] for f in fab); x2=max(f[2] for f in fab)
+    bad=[(n.get('text') or '')[:30] for n in nodes if (n.get('text') or '').strip() and (n.get('text') or '').strip()!='Create' and b(n)[0]<x2 and b(n)[2]>x1 and b(n)[3]>top+2 and b(n)[1]<top+120]
+    if bad: print("FAIL home end of list: text under the floating buttons:", bad)
+    else: print("PASS home end of list: nothing sits under the floating Create and + buttons (floating top y=%d)"%top)
+PY
+# Per-note task progress: create a note with 1 done and 2 open tasks, check the counts, then change them
+adb shell input swipe 180 200 180 800 250
+sleep 1
+adb shell input tap 276 582
+sleep 3
+tap_edit 0
+adb shell input text "Chores%sCI"
+sleep 1
+hide_kb
+tap_edit 1
+adb shell input text "-%s[%s]%sone"
+adb shell input keyevent KEYCODE_ENTER
+adb shell input text "-%s[x]%stwo"
+adb shell input keyevent KEYCODE_ENTER
+adb shell input text "-%s[%s]%sthree"
+sleep 1
+hide_kb
+sleep 1
+shot 13c-note-task-progress-1-of-3
+dump
+grep -o 'text="[^"]*"' "$OUT/ui.xml" > "$OUT/texts-progress1.txt"
+grep -q '1 of 3 completed' "$OUT/texts-progress1.txt" && grep -q '33%' "$OUT/texts-progress1.txt" && echo "PASS note task progress shows 1 of 3 completed, 33%" >> "$OUT/steps.txt" || echo "FAIL note task progress is not 1 of 3 / 33% (see texts-progress1.txt)" >> "$OUT/steps.txt"
+# Change the counts by editing the text: tick the first open task by editing its marker, then add a done task
+tap_text "Preview"
+sleep 2
+shot 13d-note-preview-tasks
+dump
+python3 - <<'PY' > "$OUT/tap.txt"
+import re,xml.etree.ElementTree as ET
+for n in ET.parse('ci-out/ui.xml').iter('node'):
+    if n.get('checkable')=='true' and n.get('checked')=='false' and n.get('class')!='android.widget.Switch':
+        x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds'))); print((x1+x2)//2,(y1+y2)//2); break
+PY
+read -r CBX CBY < "$OUT/tap.txt" || true
+if [ -n "${CBX:-}" ]; then adb shell input tap "$CBX" "$CBY"; sleep 2; echo "tapped an open task checkbox in Preview at $CBX,$CBY" >> "$OUT/steps.txt"; else echo "FAIL no unchecked task checkbox found in Preview" >> "$OUT/steps.txt"; fi
+tap_text "Edit"
+sleep 2
+shot 13e-note-task-progress-after-toggle
+dump
+grep -o 'text="[^"]*"' "$OUT/ui.xml" > "$OUT/texts-progress2.txt"
+grep -q '2 of 3 completed' "$OUT/texts-progress2.txt" && grep -q '67%' "$OUT/texts-progress2.txt" && echo "PASS ticking a task in Preview changed the note progress to 2 of 3, 67%" >> "$OUT/steps.txt" || echo "FAIL progress after ticking a task is not 2 of 3 / 67% (see texts-progress2.txt)" >> "$OUT/steps.txt"
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+assert_home "after task note"
+shot 13f-home-task-note-card
 tap_text "Colour"
 sleep 1
 shot 14-colour-menu
@@ -678,7 +752,7 @@ cat "$OUT/texts-lamp.txt"
 tap_text "Done"
 sleep 1
 shot 24g-options-sheet-closed
-adb shell screenrecord --time-limit 16 /sdcard/tw.mp4 &
+adb shell screenrecord --time-limit 45 /sdcard/tw.mp4 &
 TWREC=$!
 sleep 2
 tap_edit 0
@@ -701,6 +775,26 @@ python3 .github/ci/ui.py texts > "$OUT/texts-machine-typed.txt"
 cat "$OUT/texts-machine-typed.txt"
 grep -qx "EDIT 0 'Machine test'" "$OUT/texts-machine-typed.txt" && echo "PASS typewriter title field is exactly 'Machine test'" >> "$OUT/steps.txt" || echo "FAIL typewriter title field is not exactly 'Machine test'" >> "$OUT/steps.txt"
 grep -q "^EDIT 1 'Hello.*World'" "$OUT/texts-machine-typed.txt" && echo "PASS typewriter body field holds Hello / World (own field)" >> "$OUT/steps.txt" || echo "FAIL typewriter body field is not Hello / World" >> "$OUT/steps.txt"
+# Multi-line paper feed with the machine visible: ten more lines (12 in total, beyond the visible paper), then an edit on the FIRST line (deterministic: cursor up to line 1, Home, type)
+for n in 3 4 5 6 7 8 9 10 11 12; do
+  adb shell input keyevent KEYCODE_ENTER
+  sleep 0.6
+  adb shell input text "Line%s$n"
+  sleep 0.5
+  [ "$n" = "7" ] && shot 24c2-typewriter-machine-line-7
+done
+sleep 1
+shot 24c2b-typewriter-machine-twelve-lines
+for _u in 1 2 3 4 5 6 7 8 9 10 11; do adb shell input keyevent KEYCODE_DPAD_UP; done
+adb shell input keyevent KEYCODE_MOVE_HOME
+sleep 1
+adb shell input text "ZZ"
+sleep 2
+shot 24c3-typewriter-machine-first-line-edit
+dump
+python3 .github/ci/ui.py texts > "$OUT/texts-machine-multiline.txt"
+cat "$OUT/texts-machine-multiline.txt"
+grep -qxF "EDIT 1 'ZZHello\nWorld\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12'" "$OUT/texts-machine-multiline.txt" && echo "PASS typewriter machine: 12 lines with line feeds, edit on the first line landed exactly" >> "$OUT/steps.txt" || echo "FAIL typewriter machine 12-line body is not exactly the expected text (see texts-machine-multiline.txt)" >> "$OUT/steps.txt"
 wait $TWREC 2>/dev/null || true
 sleep 2
 adb pull /sdcard/tw.mp4 "$OUT/typewriter-machine.mp4" || true
@@ -719,7 +813,7 @@ dump
 python3 .github/ci/ui.py texts > "$OUT/texts-machine-reopened.txt"
 cat "$OUT/texts-machine-reopened.txt"
 grep -qx "EDIT 0 'Machine test'" "$OUT/texts-machine-reopened.txt" && echo "PASS reopened title is exactly 'Machine test'" >> "$OUT/steps.txt" || echo "FAIL reopened title is not exactly 'Machine test'" >> "$OUT/steps.txt"
-grep -q "^EDIT 1 'Hello.*World'" "$OUT/texts-machine-reopened.txt" && echo "PASS reopened body holds Hello / World in the body field" >> "$OUT/steps.txt" || echo "FAIL reopened body is not Hello / World" >> "$OUT/steps.txt"
+grep -qxF "EDIT 1 'ZZHello\nWorld\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12'" "$OUT/texts-machine-reopened.txt" && echo "PASS reopened machine note keeps all 12 lines with the first-line edit, exact text" >> "$OUT/steps.txt" || echo "FAIL reopened machine note body is not exactly the 12 edited lines" >> "$OUT/steps.txt"
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 cat "$OUT/steps.txt" > "$OUT/steps-typewriter.txt"
