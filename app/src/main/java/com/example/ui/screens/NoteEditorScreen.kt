@@ -187,6 +187,12 @@ fun NoteEditorScreen(
         noteInkFingerprint(contentValue.text, noteStyle.font, noteStyle.size, inkContentWidthPx, inkConfiguration.fontScale)
     }
     val inkTools = com.example.ui.canvas.rememberNoteInkTools()
+    // Drawing mode: drop the keyboard and focus, and keep it away while the overlay is active.
+    val inkFocus = androidx.compose.ui.platform.LocalFocusManager.current
+    val inkKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(annotateMode) {
+        if (annotateMode) { inkFocus.clearFocus(force = true); inkKeyboard?.hide() }
+    }
     val ink = if (id != 0L && noteInkJson != null && inkContentWidthPx > 0) {
         com.example.ui.canvas.rememberNoteInkState(id, noteInkJson ?: "", inkFingerprint) { json -> onSaveNoteInk(id, json) }
     } else null
@@ -347,7 +353,7 @@ fun NoteEditorScreen(
                 )
             )
             // Status sits on its own line so it stays readable next to many toolbar actions on narrow screens.
-            if (!compactTyping || saveStatus == com.example.data.SaveStatus.Failed) Row(
+            if (!annotateMode && (!compactTyping || saveStatus == com.example.data.SaveStatus.Failed)) Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(start = 20.dp, bottom = 4.dp)
             ) {
@@ -399,7 +405,8 @@ fun NoteEditorScreen(
             }
         },
         bottomBar = {
-            if (selectedTab != EditorTab.PREVIEW && !(typewriterMode && selectedTab == EditorTab.EDIT)) {
+            Column {
+            if (!annotateMode && selectedTab != EditorTab.PREVIEW && !(typewriterMode && selectedTab == EditorTab.EDIT)) {
                 MarkdownToolbar(
                     onInsertText = { prefix, suffix ->
                         val text = contentValue.text
@@ -423,7 +430,8 @@ fun NoteEditorScreen(
                 )
             }
             if (annotateMode && ink != null) {
-                com.example.ui.canvas.NoteInkToolbar(ink, inkTools)
+                com.example.ui.canvas.NoteInkCompactToolbar(ink, inkTools)
+            }
             }
         }
     ) { innerPadding ->
@@ -445,7 +453,7 @@ fun NoteEditorScreen(
             }
 
             // Mode Tabs: Edit | Preview | Split
-            if (!compactTyping) {
+            if (!compactTyping && !annotateMode) {
             TabRow(
                 selectedTabIndex = selectedTab.ordinal,
                 containerColor = currentSurfaceColor,
@@ -684,7 +692,8 @@ fun NoteEditorScreen(
                             onWikiLinkClick(allNotes.find { it.id == noteId }?.title ?: "")
                         },
                         contentOverlay = inkOverlaySlot,
-                        onContentWidth = { inkContentWidthPx = it }
+                        onContentWidth = { inkContentWidthPx = it },
+                        annotating = annotateMode
                     )
                 }
                 EditorTab.PREVIEW -> {
@@ -835,7 +844,9 @@ internal fun EditContentView(
     onSelectBacklink: (Long) -> Unit,
     // Optional ink overlay drawn inside the content box (same scroll container as the text).
     contentOverlay: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
-    onContentWidth: (Int) -> Unit = {}
+    onContentWidth: (Int) -> Unit = {},
+    // Ink drawing mode: hide metadata and formatting rows so the text keeps its viewport.
+    annotating: Boolean = false
 ) {
     val scrollState = rememberScrollState()
 
@@ -843,7 +854,7 @@ internal fun EditContentView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp)
+            .padding(horizontal = 16.dp, vertical = if (annotating) 4.dp else 16.dp)
     ) {
         // Notion Page Icon + Title Header
         Row(
@@ -890,6 +901,7 @@ internal fun EditContentView(
             )
         }
 
+        if (!annotating) {
         // Tags bar
         TextField(
             value = tagsText,
@@ -911,6 +923,7 @@ internal fun EditContentView(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
         Spacer(modifier = Modifier.height(12.dp))
+        }
 
         // Per-note task progress, only when this note has checkbox tasks. Shared parser: TaskStats.of.
         com.example.ui.components.TaskStats.of(contentValue.text)?.let { stats ->
@@ -918,8 +931,10 @@ internal fun EditContentView(
             Spacer(modifier = Modifier.height(10.dp))
         }
 
+        if (!annotating) {
         com.example.ui.components.NoteStyleEntry(style = noteStyle, onChange = onStyleChange)
         Spacer(modifier = Modifier.height(6.dp))
+        }
         // Raw Markdown text editor, on the chosen page background
         Box(
             modifier = Modifier
@@ -932,6 +947,7 @@ internal fun EditContentView(
         TextField(
             value = contentValue,
             onValueChange = onContentChange,
+            readOnly = annotating,
             placeholder = {
                 Text(
                     "Write in markdown...\nUse # for headers\n- [ ] for checklists\n[[Note Title]] for Obsidian links\n> 💡 for Notion callouts",
