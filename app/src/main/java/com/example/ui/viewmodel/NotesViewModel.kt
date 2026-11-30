@@ -21,6 +21,7 @@ import com.example.data.sync.FirestoreSyncRepository
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +84,7 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     val firestoreSyncRepository = FirestoreSyncRepository(application)
     private val syncEngine = com.example.data.sync.SyncEngine(application, database.noteDao(), firestoreSyncRepository)
 
+    private val inkLock = com.example.data.NoteLifecycle.lock
     private val settingsPrefs = application.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE)
     private val _trashAutoDelete = MutableStateFlow(settingsPrefs.getBoolean("trash_auto_delete_30d", false))
     /** Opt-in. Off by default: nothing is ever deleted automatically unless the user turns this on. */
@@ -101,7 +103,10 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     fun purgeExpiredTrashNow() {
         if (!_trashAutoDelete.value) return
         viewModelScope.launch(Dispatchers.IO) {
-            for (syncId in repository.purgeExpiredTrash(System.currentTimeMillis())) syncEngine.onPermanentlyDeleted(syncId)
+            val purged = inkLock.withLock {
+                repository.purgeExpiredTrash(System.currentTimeMillis()).also { pruneOrphanInk() }
+            }
+            for (syncId in purged) syncEngine.onPermanentlyDeleted(syncId)
         }
     }
 
@@ -165,6 +170,29 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
 
     // Drawings and mind maps live in their own database file (notes and tasks are not touched).
     private val canvasDao = CanvasDatabase.get(application).dao()
+    private val noteInkDao = CanvasDatabase.get(application).noteInkDao()
+
+    /** Ink annotation layer of a text note ("" when there is none). Stays on this phone and in the backup file, never in cloud sync. */
+    suspend fun loadNoteInk(noteId: Long): String =
+        kotlinx.coroutines.withContext(Dispatchers.IO) { noteInkDao.get(noteId)?.content ?: "" }
+
+    /**
+     * Notes and ink live in two database files, so no single transaction covers both. This lock makes
+     * "does the note exist, then write ink" and "delete the note row, then delete its ink" run one after
+     * the other, so an ink save can never land after a permanent delete and leave an orphan layer.
+     */
+
+    fun saveNoteInk(noteId: Long, json: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            inkLock.withLock {
+                if (noteId == 0L || repository.getNoteById(noteId) == null) return@withLock // never write ink for a note that no longer exists
+                noteInkDao.upsert(com.example.data.NoteInkEntity(noteId, json, System.currentTimeMillis()))
+            }
+        }
+    }
+
+    /** Orphan annotation layers are removed under [inkLock] only. Trashed notes keep theirs. */
+    private suspend fun pruneOrphanInk() { com.example.data.NoteLifecycle.pruneOrphanInk(database, CanvasDatabase.get(getApplication())) }
     val canvasDocs: StateFlow<List<CanvasDocEntity>> = canvasDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -180,6 +208,10 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
                 android.util.Log.w("DemoSeed", "sample content will retry at next start: " + e.javaClass.simpleName)
             } finally {
                 _seedSettled.value = true
+            }
+            // Heal leftovers of an interrupted delete: annotation layers whose note no longer exists.
+            try { inkLock.withLock { pruneOrphanInk() } } catch (e: Exception) {
+                android.util.Log.w("NoteInk", "orphan prune skipped: " + e.javaClass.simpleName)
             }
         }
     }
@@ -642,7 +674,10 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     fun deletePermanently(id: Long) {
         viewModelScope.launch(Dispatchers.IO) {
             val syncId = repository.getNoteById(id)?.syncId
-            repository.deletePermanently(id)
+            inkLock.withLock {
+                repository.deletePermanently(id)
+                noteInkDao.delete(id)
+            }
             if (syncId != null) syncEngine.onPermanentlyDeleted(syncId)
         }
     }
@@ -650,7 +685,10 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
     fun emptyTrash() {
         viewModelScope.launch(Dispatchers.IO) {
             val ids = database.noteDao().getEverything().filter { it.isTrashed }.map { it.syncId }
-            repository.emptyTrash()
+            inkLock.withLock {
+                repository.emptyTrash()
+                pruneOrphanInk()
+            }
             for (syncId in ids) syncEngine.onPermanentlyDeleted(syncId)
         }
     }
