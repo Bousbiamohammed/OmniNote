@@ -25,7 +25,7 @@ class DemoSeedInstrumentedTest {
     @Before @After fun wipe() { ctx.deleteDatabase(appName); ctx.deleteDatabase(canvasName) }
 
     private fun openApp(): AppDatabase = Room.databaseBuilder(ctx, AppDatabase::class.java, appName)
-        .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
+        .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) { DemoSeed.markPending(db) } // same call as production
         }).build()
