@@ -87,18 +87,22 @@ tap_edit() {
 : > "$OUT/steps.txt"
 # Is this the home screen (search bar visible)?
 assert_home() { dump; if grep -q 'Search notes' "$OUT/ui.xml"; then echo "PASS home screen ($1)" >> "$OUT/steps.txt"; else echo "FAIL not on home screen ($1)" >> "$OUT/steps.txt"; fi; }
-# The annotation overlay also carries the "Note annotations" description (not clickable), so tap only the clickable top-bar button
+# The top-bar pen icon has the description "Note annotations"; an active ink layer carries it too, so tap the smallest matching node (the icon)
 tap_annotate() {
   dump
   cp "$OUT/ui.xml" "$OUT/ui-annotate-$1.xml"
   python3 - <<'PY' > "$OUT/tap.txt"
 import re,xml.etree.ElementTree as ET
+best=None
 for n in ET.parse('ci-out/ui.xml').iter('node'):
-    if (n.get('content-desc') or '')=='Note annotations' and n.get('clickable')=='true':
-        x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds'))); print((x1+x2)//2,(y1+y2)//2); break
+    if (n.get('content-desc') or '')=='Note annotations':
+        x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds')))
+        a=(x2-x1)*(y2-y1)
+        if best is None or a<best[0]: best=(a,(x1+x2)//2,(y1+y2)//2)
+if best: print(best[1],best[2])
 PY
   read -r AX AY < "$OUT/tap.txt" || true
-  if [ -n "${AX:-}" ]; then adb shell input tap "$AX" "$AY"; echo "tapped annotate button at $AX,$AY"; else echo "NOT FOUND clickable Note annotations button"; fi
+  if [ -n "${AX:-}" ]; then adb shell input tap "$AX" "$AY"; echo "tapped annotate button at $AX,$AY"; else echo "NOT FOUND Note annotations button"; fi
 }
 # Known-screen reset at the start of an independent section: if we are not on home, log it and restart the app (data stays), so one stray step cannot cascade
 ensure_home() {
@@ -110,6 +114,19 @@ ensure_home() {
 
 assert_fg "home before new note"
 assert_home "before new note"
+# ---- Showcase captures on the clean seeded home: natural content, kept apart from the QA steps below ----
+tap_text "Create"
+sleep 1
+shot S01-showcase-create-menu-clean-home
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+ensure_home "showcase drawing"
+tap_text "Sample drawing"
+sleep 3
+shot S02-showcase-sample-drawing-open
+tap_text "Back"
+sleep 2
+ensure_home "after showcase drawing"
 # New note with the + button (bottom right on a 320dp screen)
 adb shell input tap 276 582
 sleep 3
@@ -455,16 +472,10 @@ grep -q '1 of 5 completed' "$OUT/texts-progress2.txt" && echo "PASS ticking a ta
 hide_kb
 adb shell input keyevent KEYCODE_BACK
 sleep 2
+# the My day search text stays in the field; restart (data stays) so the next sections start from the full list
+adb shell am force-stop $PKG; sleep 2; adb shell am start -n "$ACT" > /dev/null 2>&1; sleep 8
 assert_home "after task note"
-ensure_home "after task progress"
 shot 13f-home-task-note-card
-# clear the search text typed above so the rest of the flow starts from the full list
-tap_text "My day"
-sleep 1
-adb shell input keyevent KEYCODE_MOVE_END
-for _k in 1 2 3 4 5 6 7 8; do adb shell input keyevent KEYCODE_DEL; done
-hide_kb
-sleep 1
 tap_text "Colour"
 sleep 1
 shot 14-colour-menu
@@ -1119,6 +1130,29 @@ sleep 2
 shot 12-tall-screen-editor-keyboard
 adb shell wm size reset
 adb shell wm density reset
+
+# Last step on purpose: it adds one note, so it must not touch any count-sensitive check above
+ensure_home "showcase typewriter"
+tap_text "Create"
+sleep 1
+tap_text "Typewriter"
+sleep 3
+tap_edit 0
+adb shell input text "Letter%sto%sSam"
+sleep 1
+hide_kb
+tap_edit 1
+adb shell input text "Dear%sSam,"
+adb shell input keyevent KEYCODE_ENTER
+adb shell input text "The%ssea%swas%scalm%stoday."
+adb shell input keyevent KEYCODE_ENTER
+adb shell input text "Write%ssoon."
+sleep 2
+shot S03-showcase-typewriter-natural
+hide_kb
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+ensure_home "after showcase"
 
 adb logcat -d -s AndroidRuntime:E > "$OUT/crash-log.txt"
 rm -f "$OUT/ui.xml" "$OUT/ui2.xml" "$OUT/tap.txt"
