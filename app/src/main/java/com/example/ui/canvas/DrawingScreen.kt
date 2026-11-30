@@ -79,7 +79,7 @@ private val PEN_WIDTHS = listOf(
 )
 
 /** The tool decides how a new stroke looks: the marker is wide and translucent, the pencil fine and soft. */
-private fun strokeParams(tool: InkTool, width: Float): Pair<Float, Float> = when (tool) {
+internal fun strokeParams(tool: InkTool, width: Float): Pair<Float, Float> = when (tool) {
     InkTool.PEN -> width to 1f
     InkTool.MARKER -> (width * 2.4f) to 0.45f
     InkTool.PENCIL -> (width * 0.6f) to 0.7f
@@ -347,12 +347,12 @@ fun DrawingScreen(
 }
 
 @Composable
-internal fun ToolChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun ToolChip(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Surface(
