@@ -9,11 +9,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-@Database(entities = [NoteEntity::class, NoteLinkEntity::class, TaskEntity::class, DemoSeedStateEntity::class], version = 4, exportSchema = true)
+@Database(entities = [NoteEntity::class, NoteLinkEntity::class, TaskEntity::class, DemoSeedStateEntity::class, RestoreInkPendingEntity::class, RestoreInkSummaryEntity::class], version = 5, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
     abstract fun taskDao(): TaskDao
     abstract fun seedStateDao(): DemoSeedStateDao
+    abstract fun restoreInkPendingDao(): RestoreInkPendingDao
 
     companion object {
         @Volatile
@@ -42,6 +43,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v4 -> v5: adds the empty restore_ink_pending and restore_ink_summary tables. No existing row is read, changed or deleted. */
+        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `restore_ink_pending` (`noteId` INTEGER NOT NULL, `syncId` TEXT NOT NULL, `fp` TEXT NOT NULL, `inkContent` TEXT NOT NULL, `inkUpdatedAt` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`noteId`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `restore_ink_summary` (`id` INTEGER NOT NULL, `applied` INTEGER NOT NULL, `alreadyApplied` INTEGER NOT NULL, `conflictingInkKept` INTEGER NOT NULL, `noteGone` INTEGER NOT NULL, `noteEdited` INTEGER NOT NULL, `syncIdMismatch` INTEGER NOT NULL, `stillPending` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            }
+        }
+
         fun getDatabase(context: Context, scope: CoroutineScope): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -49,7 +58,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "omninote_database"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .addCallback(DatabaseCallback(scope, context.applicationContext))
                     .build()
                 INSTANCE = instance
