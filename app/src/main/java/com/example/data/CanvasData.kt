@@ -7,8 +7,11 @@ import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.OnConflictStrategy
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** A hand drawing or a mind map. The content is a small JSON document (see CanvasCodec). */
@@ -24,6 +27,35 @@ data class CanvasDocEntity(
         const val KIND_DRAWING = "DRAWING"
         const val KIND_MINDMAP = "MINDMAP"
     }
+}
+
+/** Freehand ink a user drew on top of a text note (circles, underlines, arrows). One row per note. */
+@Entity(tableName = "note_ink")
+data class NoteInkEntity(
+    @PrimaryKey val noteId: Long,
+    val content: String,
+    val updatedAt: Long
+)
+
+@Dao
+interface NoteInkDao {
+    @Query("SELECT * FROM note_ink WHERE noteId = :noteId")
+    fun observe(noteId: Long): Flow<NoteInkEntity?>
+
+    @Query("SELECT * FROM note_ink WHERE noteId = :noteId")
+    suspend fun get(noteId: Long): NoteInkEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: NoteInkEntity)
+
+    @Query("DELETE FROM note_ink WHERE noteId = :noteId")
+    suspend fun delete(noteId: Long)
+
+    @Query("SELECT * FROM note_ink")
+    suspend fun allForBackup(): List<NoteInkEntity>
+
+    @Query("SELECT noteId FROM note_ink")
+    suspend fun allNoteIds(): List<Long>
 }
 
 @Dao
@@ -55,13 +87,25 @@ interface CanvasDao {
  * the notes and tasks database (and its upgrade path) is not touched by this feature.
  * There is no destructive fallback here: a future version bump needs a real Migration.
  */
-@Database(entities = [CanvasDocEntity::class], version = 1, exportSchema = true)
+@Database(entities = [CanvasDocEntity::class, NoteInkEntity::class], version = 2, exportSchema = true)
 abstract class CanvasDatabase : RoomDatabase() {
     abstract fun dao(): CanvasDao
+    abstract fun noteInkDao(): NoteInkDao
 
     companion object {
         @Volatile
         private var INSTANCE: CanvasDatabase? = null
+
+        /** v2 adds the per-note annotation layer; existing drawings and mind maps are untouched. */
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `note_ink` (" +
+                        "`noteId` INTEGER NOT NULL, `content` TEXT NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`noteId`))"
+                )
+            }
+        }
 
         fun get(context: Context): CanvasDatabase =
             INSTANCE ?: synchronized(this) {
@@ -69,7 +113,7 @@ abstract class CanvasDatabase : RoomDatabase() {
                     context.applicationContext,
                     CanvasDatabase::class.java,
                     "omninote_canvas"
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
             }
     }
 }
