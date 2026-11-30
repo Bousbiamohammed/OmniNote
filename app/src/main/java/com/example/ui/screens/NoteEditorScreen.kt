@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.res.imageResource
 import com.example.tr
 import com.example.R
 import androidx.compose.animation.core.Animatable
@@ -174,10 +175,9 @@ fun NoteEditorScreen(
     }
     var noteStyle by remember { mutableStateOf(if (startTypewriter && initialSplit.first.tw == 0) initialSplit.first.copy(tw = 1) else initialSplit.first) }
     var typewriterMode by rememberSaveable { mutableStateOf(initialSplit.first.tw > 0 || startTypewriter) }
-    var typewriterMachine by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_machine", false)) }
+    var typewriterMachine by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_machine", true)) }
     var typewriterDark by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_dark", false)) }
     var typewriterPaper by rememberSaveable { mutableStateOf(uiPrefs.getInt("typewriter_paper", 0)) }
-    var typewriterRoundKeys by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_round_keys", true)) }
     var typewriterSound by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_sound", true)) }
     // Ink annotations: drawing stays gated until the layer is loaded and never happens while stale.
     var annotateMode by rememberSaveable { mutableStateOf(false) }
@@ -217,6 +217,10 @@ fun NoteEditorScreen(
     val twLandscape = typewriterMode && androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     var twOptionsOpen by rememberSaveable { mutableStateOf(false) }
     val compactTyping = (imeOpen || twLandscape) && typewriterMode && selectedTab == EditorTab.EDIT
+    // Full-screen typewriter: the paper and the machine take the whole screen; the app bar, tabs and
+    // switches collapse into a tiny bar. "More" brings the normal chrome back until "Full screen" is tapped.
+    var twChrome by rememberSaveable { mutableStateOf(false) }
+    val twFull = typewriterMode && selectedTab == EditorTab.EDIT && !twChrome && !annotateMode
 
     val isDark = isSystemInDarkTheme()
     val currentSurfaceColor = NoteColors.getColorForHex(colorHex, isDark)
@@ -248,7 +252,26 @@ fun NoteEditorScreen(
             .testTag("note_editor_screen"),
         containerColor = currentSurfaceColor,
         topBar = {
-            Column {
+            if (twFull) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag("typewriter_minimal_bar")
+                ) {
+                    IconButton(onClick = { persistCurrentState(); onBack() }, modifier = Modifier.size(40.dp).testTag("editor_back_button")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"), tint = twPaperFor(typewriterDark, typewriterPaper).ink)
+                    }
+                    if (saveStatus == com.example.data.SaveStatus.Failed) {
+                        Text(tr("Not saved"), color = Color(0xFFEF4444), style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("save_status_label"))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = { twOptionsOpen = true }, modifier = Modifier.testTag("typewriter_options_handle")) {
+                        Text(tr("Options"), color = twPaperFor(typewriterDark, typewriterPaper).ink)
+                    }
+                    androidx.compose.material3.TextButton(onClick = { twChrome = true }, modifier = Modifier.testTag("typewriter_more_handle")) {
+                        Text(tr("More"), color = twPaperFor(typewriterDark, typewriterPaper).ink)
+                    }
+                }
+            } else Column {
             TopAppBar(
                 title = {},
                 navigationIcon = {
@@ -454,7 +477,7 @@ fun NoteEditorScreen(
             }
 
             // Mode Tabs: Edit | Preview | Split
-            if (!compactTyping && !annotateMode) {
+            if (!compactTyping && !annotateMode && !twFull) {
             TabRow(
                 selectedTabIndex = selectedTab.ordinal,
                 containerColor = currentSurfaceColor,
@@ -487,7 +510,7 @@ fun NoteEditorScreen(
 
             // Optional typewriter writing mode (normal markdown editing stays the default).
             if (selectedTab == EditorTab.EDIT) {
-                if (!twLandscape) Row(
+                if (!twLandscape && !twFull) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
@@ -499,6 +522,8 @@ fun NoteEditorScreen(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (typewriterMode) androidx.compose.material3.TextButton(onClick = { twChrome = false }, modifier = Modifier.testTag("typewriter_full_screen")) { Text(tr("Full screen")) }
                     Switch(
                         checked = typewriterMode,
                         onCheckedChange = {
@@ -508,8 +533,9 @@ fun NoteEditorScreen(
                         },
                         modifier = Modifier.testTag("typewriter_toggle")
                     )
+                    }
                 }
-                if (typewriterMode && !twLandscape) {
+                if (typewriterMode && !twLandscape && !twFull) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -564,28 +590,6 @@ fun NoteEditorScreen(
                                 uiPrefs.edit().putBoolean("typewriter_machine", it).apply()
                             },
                             modifier = Modifier.testTag("typewriter_machine_toggle")
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = tr("Machine keys as input (turn off to use the system keyboard)"),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(
-                            checked = typewriterRoundKeys,
-                            onCheckedChange = {
-                                typewriterRoundKeys = it
-                                uiPrefs.edit().putBoolean("typewriter_round_keys", it).apply()
-                            },
-                            modifier = Modifier.testTag("typewriter_round_keys_toggle")
                         )
                     }
                     Row(
@@ -686,8 +690,7 @@ fun NoteEditorScreen(
                     onToggleDark = {
                         typewriterDark = !typewriterDark
                         uiPrefs.edit().putBoolean("typewriter_dark", typewriterDark).apply()
-                    },
-                    roundKeys = typewriterRoundKeys
+                    }
                         )
                     } else EditContentView(
                         title = title,
@@ -1105,8 +1108,7 @@ internal fun TypewriterPaperView(
     paperIdx: Int = 0,
     sound: Boolean = false,
     dark: Boolean = false,
-    onToggleDark: () -> Unit = {},
-    roundKeys: Boolean = false
+    onToggleDark: () -> Unit = {}
 ) {
     val paper = twPaperFor(dark, paperIdx)
     val pageColor = paper.page
@@ -1150,10 +1152,16 @@ internal fun TypewriterPaperView(
         // Machine share grounded in JR's reference clip: its keys/ribbon occupy ~45% of the visible
         // screen there. With the system keyboard open (adjustResize shrinks maxHeight) that lands near
         // 40% of the remaining app area; when the keyboard is closed the cap keeps more paper visible.
-        // With the machine's own keys as the input the machine grows so keys are comfortable touch targets.
-        val machineHeight = if (roundKeys) (maxHeight * 0.50f).coerceIn(200.dp, 300.dp) else (maxHeight * 0.42f).coerceIn(120.dp, 210.dp)
+        // The mechanism (ribbon, typebars, basket) is about a quarter of the area, like the reference frame.
+        val machineHeight = (maxHeight * 0.26f).coerceIn(84.dp, 150.dp)
         if (paper.texture) {
+            // Generated paper tile (fibres, stains, grain) under the ruled grid; worn brown edges on top.
+            val paperBmp = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.tw_paper)
+            val paperBrush = remember(paperBmp) { androidx.compose.ui.graphics.ShaderBrush(androidx.compose.ui.graphics.ImageShader(paperBmp, androidx.compose.ui.graphics.TileMode.Repeated, androidx.compose.ui.graphics.TileMode.Repeated)) }
             Canvas(modifier = Modifier.matchParentSize()) {
+                drawRect(paperBrush, alpha = 0.3f)
+                drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x558B5A2B), Color(0x00000000), Color(0x00000000), Color(0x448B5A2B))))
+                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x338B5A2B), Color(0x00000000), Color(0x00000000), Color(0x22000000))))
                 // Deterministic fiber texture so the aged sheet does not shimmer between frames.
                 val rng = kotlin.random.Random(42)
                 val fiber = Color(0xFF8B6B3A)
@@ -1285,8 +1293,7 @@ internal fun TypewriterPaperView(
                         cursorBrush = SolidColor(ink),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("typewriter_input"),
-                        readOnly = roundKeys
+                            .testTag("typewriter_input")
                     )
                     Spacer(modifier = Modifier.height((boxHeight - barY + 40.dp).coerceAtLeast(0.dp)))
                 }
@@ -1298,7 +1305,7 @@ internal fun TypewriterPaperView(
                         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pageColor, pageColor.copy(alpha = 0f))))
                 )
             }
-            if (machine || roundKeys) {
+            if (machine) {
                 TypewriterMachineView(
                     charCount = text.length,
                     lastChar = if (cursor > 0) text[cursor - 1] else ' ',
@@ -1306,8 +1313,7 @@ internal fun TypewriterPaperView(
                     column = cursor - (text.lastIndexOf('\n', cursor - 1) + 1),
                     reduceMotion = reduceMotion,
                     modifier = Modifier.padding(horizontal = 6.dp),
-                    height = machineHeight,
-                    onKey = if (roundKeys) { k -> onTyped(applyRoundKey(contentValue, k)) } else null
+                    height = machineHeight
                 )
             }
         }
