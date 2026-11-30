@@ -1,0 +1,14 @@
+Typewriter photo textures bundled in app/src/main/res/drawable-nodpi (crops, resized, WebP):
+
+tw_machine.webp
+  Source: Monarch_Pioneer_typebars,_2021-02-09,_01.jpg, by Cbaile19, Wikimedia Commons
+  https://commons.wikimedia.org/wiki/File:Monarch_Pioneer_typebars,_2021-02-09,_01.jpg
+  License: CC0 1.0 (public domain dedication). Cropped to the platen, spools and typebar basket.
+
+tw_paper.webp
+  Source: Old_Paper_texture.jpg, credited to leonardoai, uploaded by Arka09185, Wikimedia Commons
+  https://commons.wikimedia.org/wiki/File:Old_Paper_texture.jpg
+  License: CC0 1.0 Universal Public Domain Dedication. Centre crop, mirror-tiled to repeat without seams.
+  The Commons page identifies this as AI-generated, not a photograph.
+
+Source pages and licence lines checked 2026-11-30. Both pages permit commercial reuse under CC0.
