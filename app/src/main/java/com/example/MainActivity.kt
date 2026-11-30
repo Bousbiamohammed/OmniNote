@@ -289,7 +289,15 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                         }
                     }
                 } else {
+                    // Ink annotation layer of this note: null until loaded, "" when it has none.
+                    val inkJson by androidx.compose.runtime.produceState<String?>(null, note?.id) {
+                        value = null
+                        val id = note?.id ?: 0L
+                        value = if (id == 0L) "" else viewModel.loadNoteInk(id)
+                    }
                     NoteEditorScreen(
+                        noteInkJson = inkJson,
+                        onSaveNoteInk = { id, json -> viewModel.saveNoteInk(id, json) },
                         initialNote = note,
                         allNotes = allActiveNotes,
                         backlinks = backlinks,
