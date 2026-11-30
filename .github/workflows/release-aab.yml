@@ -1,0 +1,82 @@
+name: Release AAB (signed with the Play upload key, no Play upload)
+
+on:
+  push:
+    branches: [ "release/**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-aab-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPECTED_UPLOAD_SHA256: "2F:B9:5F:DB:F8:37:5E:C0:22:A9:14:9E:7D:E4:79:BE:BC:91:AF:59:87:55:B2:91:52:56:CD:A3:EC:58:9E:12"
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Upload keystore (from secret, fails closed, never printed)
+        env:
+          PLAY_UPLOAD_KEYSTORE_B64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_B64 }}
+          PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+        run: |
+          test -n "$PLAY_UPLOAD_KEYSTORE_B64" && test -n "$PLAY_UPLOAD_STORE_PASSWORD"
+          printf '%s' "$PLAY_UPLOAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          got=$(keytool -list -v -keystore "$RUNNER_TEMP/upload.jks" -alias upload -storepass:env PLAY_UPLOAD_STORE_PASSWORD | grep 'SHA256:' | sed 's/.*SHA256: *//')
+          echo "upload key SHA-256: $got"
+          test "$got" = "$EXPECTED_UPLOAD_SHA256"
+      - name: Firebase config for the production app (fails closed)
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          test -n "$GOOGLE_SERVICES_JSON_B64"
+          printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > app/google-services.json
+          python3 - <<'PY'
+          import json, sys
+          d = json.load(open("app/google-services.json"))
+          ok = d["project_info"]["project_id"] == "omniinote"
+          cl = [c for c in d["client"] if c["client_info"]["android_client_info"]["package_name"] == "com.aistudio.omninote.hqbwr"]
+          ok = ok and len(cl) == 1
+          c = cl[0] if cl else {}
+          ok = ok and any(o.get("client_type") == 3 and "placeholder" not in o["client_id"] for o in c.get("oauth_client", []))
+          ok = ok and bool(c.get("api_key"))
+          print("production Firebase client present and real:", ok)
+          sys.exit(0 if ok else 1)
+          PY
+      - name: Check version
+        run: |
+          grep -q 'versionCode = 2' app/build.gradle.kts
+          grep -q 'versionName = "1.1.0"' app/build.gradle.kts
+      - name: Build signed release bundle
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
+          STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+        run: gradle --no-daemon :app:bundleRelease
+      - name: Verify bundle signer is the upload key
+        env:
+          PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+        run: |
+          f=$(ls app/build/outputs/bundle/release/*.aab)
+          jarsigner -verify -verbose -certs "$f" | grep -E "jar verified|SHA" | head -5
+          keytool -printcert -jarfile "$f" | grep 'SHA256:' | tee signer.txt
+          grep -q "$EXPECTED_UPLOAD_SHA256" signer.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omninote-release-aab
+          path: app/build/outputs/bundle/release/*.aab
+          retention-days: 14
