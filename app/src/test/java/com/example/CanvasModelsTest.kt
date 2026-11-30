@@ -9,6 +9,7 @@ import com.example.ui.canvas.DrawingCodec
 import com.example.ui.canvas.InkStroke
 import com.example.ui.canvas.InkTool
 import com.example.ui.canvas.MindMapCodec
+import com.example.ui.canvas.NoteInkCodec
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -110,6 +111,84 @@ class CanvasModelsTest {
         assertEquals(a, moved.nodes.first { it.id == b }.parent)
         assertEquals(m, m.move(a, c))
         assertEquals(m, m.move(0, a))
+    }
+
+    @Test
+    fun `note ink fingerprint flags changed text but never legacy layers`() {
+        val ink = listOf(InkStroke(0xFFB4A7D6.toInt(), 0.006f, listOf(0.1f, 0.1f, 0.4f, 0.1f)))
+        val fp = "hash|8|2|360"
+        val dec = NoteInkCodec.decode(NoteInkCodec.encode(ink, fp))
+        assertEquals(ink, dec.strokes)
+        assertEquals(fp, dec.fingerprint)
+        assertFalse(NoteInkCodec.isStale(dec.fingerprint, fp))
+        assertTrue(NoteInkCodec.isStale(dec.fingerprint, "hash|8|2|700"))
+        // layers saved before fingerprints existed have unknown alignment: conservatively stale
+        val legacy = NoteInkCodec.decode(DrawingCodec.encode(ink))
+        assertEquals(ink, legacy.strokes)
+        assertNull(legacy.fingerprint)
+        assertTrue(NoteInkCodec.isStale(legacy.fingerprint, fp))
+        assertTrue(NoteInkCodec.decode("").strokes.isEmpty())
+    }
+
+    @Test
+    fun `canvas database v1 to v2 migration keeps drawings and adds note ink`() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val name = "canvas_migration_test"
+        ctx.deleteDatabase(name)
+        // Build a real v1 database file by hand: the v1 table as Room created it, plus Room's
+        // bookkeeping row, so Room takes the migration path on open instead of a fresh create.
+        val path = ctx.getDatabasePath(name)
+        path.parentFile?.mkdirs()
+        val raw = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(path, null)
+        raw.execSQL(
+            "CREATE TABLE IF NOT EXISTS `canvas_docs` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, `content` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL)"
+        )
+        raw.execSQL("INSERT INTO `canvas_docs` (`kind`, `title`, `content`, `updatedAt`) VALUES ('DRAWING', 'keep me', '{}', 1)")
+        raw.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)")
+        raw.execSQL("INSERT INTO room_master_table (id, identity_hash) VALUES (42, 'handmade-v1')")
+        raw.version = 1
+        raw.close()
+
+        val db = Room.databaseBuilder(ctx, CanvasDatabase::class.java, name)
+            .addMigrations(CanvasDatabase.MIGRATION_1_2)
+            .allowMainThreadQueries()
+            .build()
+        // the pre-migration drawing survived
+        val docs = db.dao().allForBackup()
+        assertEquals(1, docs.size)
+        assertEquals("keep me", docs[0].title)
+        // and the new annotation table works
+        db.noteInkDao().upsert(com.example.data.NoteInkEntity(3L, "{}", 2L))
+        assertEquals("{}", db.noteInkDao().get(3L)!!.content)
+        db.close()
+        ctx.deleteDatabase(name)
+        Unit
+    }
+
+    @Test
+    fun `note annotations persist per note and survive reopening the database file`() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val name = "note_ink_test_reopen"
+        ctx.deleteDatabase(name)
+        var db = Room.databaseBuilder(ctx, CanvasDatabase::class.java, name).allowMainThreadQueries().build()
+        val json = DrawingCodec.encode(listOf(InkStroke(0xFFB4A7D6.toInt(), 0.006f, listOf(0.1f, 0.1f, 0.4f, 0.1f))))
+        db.noteInkDao().upsert(com.example.data.NoteInkEntity(7L, json, 1L))
+        db.noteInkDao().upsert(com.example.data.NoteInkEntity(9L, "{}", 1L))
+        db.close()
+        db = Room.databaseBuilder(ctx, CanvasDatabase::class.java, name).allowMainThreadQueries().build()
+        assertEquals(json, db.noteInkDao().get(7L)!!.content)
+        // upsert replaces the note's layer without touching other notes
+        val json2 = DrawingCodec.encode(emptyList())
+        db.noteInkDao().upsert(com.example.data.NoteInkEntity(7L, json2, 2L))
+        assertEquals(json2, db.noteInkDao().get(7L)!!.content)
+        assertEquals("{}", db.noteInkDao().get(9L)!!.content)
+        db.noteInkDao().delete(7L)
+        assertNull(db.noteInkDao().get(7L))
+        db.close()
+        ctx.deleteDatabase(name)
+        Unit
     }
 
     @Test
