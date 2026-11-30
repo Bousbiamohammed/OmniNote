@@ -177,7 +177,7 @@ fun NoteEditorScreen(
     var typewriterMachine by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_machine", false)) }
     var typewriterDark by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_dark", false)) }
     var typewriterPaper by rememberSaveable { mutableStateOf(uiPrefs.getInt("typewriter_paper", 0)) }
-    var typewriterRoundKeys by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_round_keys", false)) }
+    var typewriterRoundKeys by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_round_keys", true)) }
     var typewriterSound by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_sound", true)) }
     // Ink annotations: drawing stays gated until the layer is loaded and never happens while stale.
     var annotateMode by rememberSaveable { mutableStateOf(false) }
@@ -574,7 +574,7 @@ fun NoteEditorScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = tr("Round mechanical keys (replaces the system keyboard)"),
+                            text = tr("Machine keys as input (turn off to use the system keyboard)"),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
@@ -1150,7 +1150,8 @@ internal fun TypewriterPaperView(
         // Machine share grounded in JR's reference clip: its keys/ribbon occupy ~45% of the visible
         // screen there. With the system keyboard open (adjustResize shrinks maxHeight) that lands near
         // 40% of the remaining app area; when the keyboard is closed the cap keeps more paper visible.
-        val machineHeight = (maxHeight * 0.42f).coerceIn(120.dp, 210.dp)
+        // With the machine's own keys as the input the machine grows so keys are comfortable touch targets.
+        val machineHeight = if (roundKeys) (maxHeight * 0.50f).coerceIn(200.dp, 300.dp) else (maxHeight * 0.42f).coerceIn(120.dp, 210.dp)
         if (paper.texture) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 // Deterministic fiber texture so the aged sheet does not shimmer between frames.
@@ -1297,7 +1298,7 @@ internal fun TypewriterPaperView(
                         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pageColor, pageColor.copy(alpha = 0f))))
                 )
             }
-            if (machine) {
+            if (machine || roundKeys) {
                 TypewriterMachineView(
                     charCount = text.length,
                     lastChar = if (cursor > 0) text[cursor - 1] else ' ',
@@ -1305,11 +1306,9 @@ internal fun TypewriterPaperView(
                     column = cursor - (text.lastIndexOf('\n', cursor - 1) + 1),
                     reduceMotion = reduceMotion,
                     modifier = Modifier.padding(horizontal = 6.dp),
-                    height = machineHeight
+                    height = machineHeight,
+                    onKey = if (roundKeys) { k -> onTyped(applyRoundKey(contentValue, k)) } else null
                 )
-            }
-            if (roundKeys) {
-                TypewriterRoundKeys(onKey = { k -> onTyped(applyRoundKey(contentValue, k)) })
             }
         }
         if (lamp) TypewriterLamp(reduceMotion = reduceMotion)
