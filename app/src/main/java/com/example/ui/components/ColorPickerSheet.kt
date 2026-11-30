@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,7 +42,7 @@ fun ColorPickerRow(
 
     Column(modifier = modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(
-            text = "Note Theme Color (Keep)",
+            text = tr("Note Theme Color (Keep)"),
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -72,7 +73,7 @@ fun ColorPickerRow(
                     if (isSelected) {
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = "Selected",
+                            contentDescription = tr("Selected"),
                             tint = paletteItem.accent,
                             modifier = Modifier.size(20.dp)
                         )

@@ -60,5 +60,17 @@ service cloud.firestore {
 
       allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(noteId);
     }
+
+    // Records that a note was permanently deleted, so other devices can tell "deleted" from "missing".
+    // Create and read only: a record can never be edited or removed from the app.
+    match /users/{userId}/deletedNotes/{noteId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(noteId) &&
+                       incoming().keys().hasOnly(['userId', 'deletedAt']) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().deletedAt == request.time;
+    }
   }
 }

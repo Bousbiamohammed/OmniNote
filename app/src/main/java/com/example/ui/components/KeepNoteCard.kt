@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.tr
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,7 +77,7 @@ fun KeepNoteCard(
 
     // Parse checklist preview if present
     val checklistItems = remember(note.content) {
-        val lines = note.content.lines()
+        val lines = note.content.lines() // full content: indexes must match toggleChecklistLine
         val regex = Regex("""^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$""")
         lines.mapNotNull { line ->
             regex.find(line)?.let { match ->
@@ -108,88 +109,85 @@ fun KeepNoteCard(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Top Header: Emoji + Title + Pin Button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            // Header actions stay separate from the full-width title.
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     if (note.emoji.isNotEmpty()) {
                         Text(
                             text = note.emoji,
                             fontSize = 20.sp,
-                            modifier = Modifier.padding(end = 8.dp)
+                            modifier = Modifier.align(Alignment.CenterStart)
                         )
                     }
-                    Text(
-                        text = note.title.ifEmpty { "Untitled" },
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        color = if (isDark) Color.White else Color(0xFF0F172A)
-                    )
-                }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onTogglePin,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .testTag("pin_note_${note.id}")
+                    Row(
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = if (note.isPinned) "Unpin note" else "Pin note",
-                            tint = if (note.isPinned) accentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    Box {
                         IconButton(
-                            onClick = { menuExpanded = true },
+                            onClick = onTogglePin,
                             modifier = Modifier
-                                .size(32.dp)
-                                .testTag("card_menu_${note.id}")
+                                .size(48.dp)
+                                .testTag("pin_note_${note.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "More actions",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = if (note.isPinned) tr("Unpin note") else tr("Pin note"),
+                                tint = if (note.isPinned) accentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(if (note.isArchived) "Unarchive" else "Archive") },
-                                onClick = {
-                                    menuExpanded = false
-                                    onToggleArchive()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Archive, contentDescription = null)
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Move to Trash") },
-                                onClick = {
-                                    menuExpanded = false
-                                    onDelete()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                }
-                            )
+
+                        Box {
+                            IconButton(
+                                onClick = { menuExpanded = true },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("card_menu_${note.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = tr("More actions"),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (note.isArchived) tr("Unarchive") else tr("Archive")) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onToggleArchive()
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Archive, contentDescription = null)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Move to Trash")) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onDelete()
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
+
+                Text(
+                    text = note.title.ifEmpty { tr("Untitled") },
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (isDark) Color.White else Color(0xFF0F172A)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -220,7 +218,7 @@ fun KeepNoteCard(
                 }
             } else {
                 // Regular content preview with markdown stripped for clean preview
-                val cleanPreview = note.content
+                val cleanPreview = com.example.ui.components.NoteStyle.strip(note.content)
                     .replace(Regex("""^#+\s+""", RegexOption.MULTILINE), "")
                     .replace(Regex("""\*\*(.*?)\*\*"""), "$1")
                     .replace(Regex("""\*(.*?)\*"""), "$1")
@@ -232,8 +230,36 @@ fun KeepNoteCard(
                     Text(
                         text = cleanPreview,
                         style = MaterialTheme.typography.bodySmall,
-                        maxLines = 4,
+                        maxLines = 5,
                         overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Per-note task progress (only for notes that contain tasks)
+            val taskStats = remember(note.content) { TaskStats.of(note.content) }
+            if (taskStats != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(taskStats.percent / 100f)
+                                .height(4.dp)
+                                .background(Color(0xFF10B981))
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${taskStats.done}/${taskStats.total}",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -264,7 +290,7 @@ fun KeepNoteCard(
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
                                 Text(
-                                    text = "${wikiLinks.size} links",
+                                    text = tr("${wikiLinks.size} links"),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Medium,

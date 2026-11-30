@@ -73,6 +73,20 @@ class NoteRepository(private val noteDao: NoteDao) {
 
     suspend fun emptyTrash() = noteDao.emptyTrash()
 
+    /** Called when the 30 day option is turned on: notes already in Trash get 30 days from now. */
+    suspend fun stampUnknownTrashTimes(now: Long): Int = noteDao.stampUnknownTrashTimes(now)
+
+    /**
+     * Permanently deletes trashed notes that are at least 30 days old (see [TrashPolicy]).
+     * Only call when the user has turned the option on. Returns the sync ids that were deleted so the
+     * cloud copies can be removed too.
+     */
+    suspend fun purgeExpiredTrash(now: Long): List<String> {
+        val expired = noteDao.getExpiredTrashed(now, TrashPolicy.RETENTION_MS)
+        for (ref in expired) noteDao.deletePermanently(ref.id)
+        return expired.map { it.syncId }
+    }
+
     /**
      * Toggles a checkbox markdown task item at a specific line in note content
      * e.g. "- [ ] Task" <-> "- [x] Task"
@@ -133,31 +147,22 @@ class NoteRepository(private val noteDao: NoteDao) {
     }
 
     /**
-     * Imports notes from a JSON string into Room
+     * Imports an OmniNote JSON backup. Never replaces or changes existing notes: exact duplicates are
+     * skipped and same-title notes with different text are added with an "(imported)" title.
+     * Returns the number of notes added.
      */
     suspend fun importVaultFromJson(jsonString: String): Int {
-        val wrapper = JSONObject(jsonString)
-        val array = wrapper.getJSONArray("notes")
-        val imported = mutableListOf<NoteEntity>()
-        for (i in 0 until array.length()) {
-            val obj = array.getJSONObject(i)
-            val note = NoteEntity(
-                title = obj.optString("title", "Untitled"),
-                content = obj.optString("content", ""),
-                emoji = obj.optString("emoji", "📝"),
-                colorHex = obj.optString("colorHex", "#202124"),
-                bannerColor = obj.optString("bannerColor").ifEmpty { null },
-                isPinned = obj.optBoolean("isPinned", false),
-                isArchived = obj.optBoolean("isArchived", false),
-                isTrashed = obj.optBoolean("isTrashed", false),
-                tags = obj.optString("tags", ""),
-                folder = obj.optString("folder", "Vault"),
-                createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
-                updatedAt = System.currentTimeMillis()
-            )
-            imported.add(note)
-        }
-        noteDao.insertAll(imported)
-        return imported.size
+        val parsed = com.example.data.importer.NoteImport.parseOmniNote(jsonString)
+        return importNotes(parsed).toAdd.size
+    }
+
+    suspend fun planImport(incoming: List<com.example.data.importer.ImportedNote>): com.example.data.importer.ImportPlan =
+        com.example.data.importer.ImportPlanner.plan(incoming, noteDao.getEverything(), System.currentTimeMillis())
+
+    /** Saves the plan. Each note is a plain insert with a fresh sync id, so nothing existing is replaced. */
+    suspend fun importNotes(incoming: List<com.example.data.importer.ImportedNote>): com.example.data.importer.ImportPlan {
+        val plan = planImport(incoming)
+        for (n in plan.toAdd) noteDao.upsertNoteWithExtractedLinks(n)
+        return plan
     }
 }

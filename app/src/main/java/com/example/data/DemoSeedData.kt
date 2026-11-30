@@ -1,0 +1,36 @@
+package com.example.data
+
+/** Sample content for a fresh install. Plain data, written by hand; see DemoSeed for when it is used. */
+object DemoSeedData {
+    class DemoNote(val title: String, val emoji: String, val colorHex: String, val tags: String, val folder: String, val content: String)
+    class DemoTask(val title: String, val tag: String)
+
+    val notes = listOf(
+        DemoNote("Weekly meal plan", "\ud83c\udf72", "#202124", "sample, planning, food", "Examples",
+            "> \u2728 Sample note \u2014 edit or delete me anytime.\n\n# Weekly meal plan\n\nA simple week of dinners. Shopping list lives in [[Grocery list]].\n\n| Day | Dinner |\n| --- | --- |\n| Monday | Lentil soup and bread |\n| Tuesday | Chicken tagine |\n| Wednesday | Pasta with tuna |\n| Thursday | Couscous with vegetables |\n| Friday | Pizza night |\n\n## Prep checklist\n- [x] Check what is already in the fridge\n- [x] Plan five dinners\n- [ ] Buy groceries (see [[Grocery list]])\n- [ ] Marinate the chicken Monday night\n"),
+        DemoNote("Grocery list", "\ud83d\uded2", "#202124", "sample, food, shopping", "Examples",
+            "> \u2728 Sample note \u2014 edit or delete me anytime.\n\n# Grocery list\n\nFor this week's [[Weekly meal plan]].\n\n- [ ] Lentils\n- [ ] Chicken\n- [ ] Pasta and canned tuna\n- [ ] Vegetables for couscous\n- [x] Olive oil\n- [ ] Spices: cumin, paprika, turmeric\n\n*Tip: tick items off as you shop and watch the progress bar on this card.*\n"),
+        DemoNote("Ideas inbox", "\ud83d\udca1", "#202124", "sample, ideas", "Examples",
+            "> \u2728 Sample note \u2014 edit or delete me anytime.\n\n# Ideas inbox\n\nA parking lot for thoughts. Link notes with [[double brackets]] and the connections appear in the graph view.\n\n- A tiny app that reminds me to drink water\n- Weekend trip: mountains or coast? See the mind map sample\n- Learn three new English words a day \u2014 see [[English practice]]\n- Photo series: doors of the old medina\n\n---\n\n*Open the graph view to see how the sample notes connect.*\n"),
+        DemoNote("English practice", "\ud83d\udcd6", "#202124", "sample, learning, english", "Examples",
+            "> \u2728 Sample note \u2014 edit or delete me anytime.\n\n# English practice\n\nThree words this week:\n\n1. **serendipity** \u2014 finding something good without looking for it\n2. **brisk** \u2014 quick and energetic: *a brisk walk before work*\n3. **to jot** \u2014 to write something quickly: *jot it down before you forget*\n\n> Goal: use each word in one sentence before Friday.\n\nLinked from [[Ideas inbox]].\n"),
+        DemoNote("A slow letter", "\u2709\ufe0f", "#202124", "sample, typewriter", "Examples",
+            "<!--omni-style:1,0,8,12,1-->\nDear reader,\n\nSome notes deserve to be written slowly. This one uses OmniNote's typewriter style, with parchment paper and an old typeface.\n\nTry it yourself: open any note, pick the typewriter style, and write something that matters.\n\nRegards,\nThe sample notes\n"),
+        DemoNote("\u064a\u0648\u0645\u064a (My day)", "\u2600\ufe0f", "#202124", "sample, daily, \u064a\u0648\u0645\u064a", "Examples",
+            "> \u2728 \u0645\u0644\u0627\u062d\u0638\u0629 \u062a\u062c\u0631\u064a\u0628\u064a\u0629 \u2014 Sample note: \u0639\u062f\u0651\u0644\u0647\u0627 \u0623\u0648 \u0627\u062d\u0630\u0641\u0647\u0627 \u0641\u064a \u0623\u064a \u0648\u0642\u062a.\n\n# \u064a\u0648\u0645\u064a (My day)\n\n## \u0627\u0644\u0635\u0628\u0627\u062d \u2014 Morning\n- [ ] Wake up early\n- [ ] \u0642\u0647\u0648\u0629 + \u0661\u0660 \u062f\u0642\u0627\u064a\u0642 reading\n- [ ] Plan the day: \u0663 \u0645\u0647\u0627\u0645 \u0641\u0642\u0637\n\n## \u0627\u0644\u0645\u0633\u0627\u0621 \u2014 Evening\n- [ ] \u0662\u0660 \u062f\u0642\u064a\u0642\u0629 walk\n- [ ] Review \u0648\u0627\u0634 \u062a\u0643\u0645\u0644 \u0627\u0644\u0646\u0647\u0627\u0631\n\n*Small steps every day. \u062e\u0637\u0648\u0627\u062a \u0635\u063a\u0627\u0631 \u0643\u0644 \u064a\u0648\u0645.*\n"),
+    )
+
+    val tasks = listOf(
+        DemoTask("Write your first note \u270d\ufe0f", "getting started"),
+        DemoTask("Open the sample mind map and drag a branch \ud83e\udde0", "getting started"),
+        DemoTask("Try drawing on the canvas \ud83c\udfa8", "getting started"),
+        DemoTask("Browse the templates gallery \ud83d\uddc2\ufe0f", "getting started"),
+    )
+
+    const val DRAWING_TITLE = "Sample drawing"
+    const val MINDMAP_TITLE = "Sample mind map"
+
+    val drawingJson = "{\"v\":2,\"strokes\":[{\"c\":-22746,\"w\":0.022,\"t\":\"MARKER\",\"a\":0.45,\"p\":[0.89,0.18,0.8876,0.1981,0.8806,0.215,0.8695,0.2295,0.855,0.2406,0.8381,0.2476,0.82,0.25,0.8019,0.2476,0.785,0.2406,0.7705,0.2295,0.7594,0.215,0.7524,0.1981,0.75,0.18,0.7524,0.1619,0.7594,0.145,0.7705,0.1305,0.785,0.1194,0.8019,0.1124,0.82,0.11,0.8381,0.1124,0.855,0.1194,0.8695,0.1305,0.8806,0.145,0.8876,0.1619,0.89,0.18]},{\"c\":-22746,\"w\":0.022,\"t\":\"MARKER\",\"a\":0.45,\"p\":[0.9025,0.18,0.963,0.18]},{\"c\":-22746,\"w\":0.022,\"t\":\"MARKER\",\"a\":0.45,\"p\":[0.7375,0.18,0.677,0.18]},{\"c\":-22746,\"w\":0.022,\"t\":\"MARKER\",\"a\":0.45,\"p\":[0.82,0.2625,0.82,0.323]},{\"c\":-22746,\"w\":0.022,\"t\":\"MARKER\",\"a\":0.45,\"p\":[0.82,0.0975,0.82,0.037]},{\"c\":0,\"w\":0.008,\"t\":\"PEN\",\"a\":1.0,\"p\":[0.6,0.42,0.5983,0.4461,0.5932,0.4718,0.5848,0.4965,0.5732,0.52,0.5587,0.5418,0.5414,0.5614,0.5218,0.5787,0.5,0.5932,0.4765,0.6048,0.4518,0.6132,0.4261,0.6183,0.4,0.62,0.3739,0.6183,0.3482,0.6132,0.3235,0.6048,0.3,0.5932,0.2782,0.5787,0.2586,0.5614,0.2413,0.5418,0.2268,0.52,0.2152,0.4965,0.2068,0.4718,0.2017,0.4461,0.2,0.42,0.2017,0.3939,0.2068,0.3682,0.2152,0.3435,0.2268,0.32,0.2413,0.2982,0.2586,0.2786,0.2782,0.2613,0.3,0.2468,0.3235,0.2352,0.3482,0.2268,0.3739,0.2217,0.4,0.22,0.4261,0.2217,0.4518,0.2268,0.4765,0.2352,0.5,0.2468,0.5218,0.2613,0.5414,0.2786,0.5587,0.2982,0.5732,0.32,0.5848,0.3435,0.5932,0.3682,0.5983,0.3939,0.6,0.42]},{\"c\":0,\"w\":0.008,\"t\":\"PEN\",\"a\":1.0,\"p\":[0.352,0.37,0.3498,0.3795,0.3437,0.3872,0.3349,0.3914,0.3251,0.3914,0.3163,0.3872,0.3102,0.3795,0.308,0.37,0.3102,0.3605,0.3163,0.3528,0.3251,0.3486,0.3349,0.3486,0.3437,0.3528,0.3498,0.3605,0.352,0.37]},{\"c\":0,\"w\":0.008,\"t\":\"PEN\",\"a\":1.0,\"p\":[0.492,0.37,0.4898,0.3795,0.4837,0.3872,0.4749,0.3914,0.4651,0.3914,0.4563,0.3872,0.4502,0.3795,0.448,0.37,0.4502,0.3605,0.4563,0.3528,0.4651,0.3486,0.4749,0.3486,0.4837,0.3528,0.4898,0.3605,0.492,0.37]},{\"c\":0,\"w\":0.008,\"t\":\"PEN\",\"a\":1.0,\"p\":[0.4997,0.4865,0.4949,0.4957,0.4892,0.5044,0.4827,0.5125,0.4755,0.52,0.4676,0.5268,0.4591,0.5328,0.4501,0.5379,0.4406,0.5422,0.4308,0.5456,0.4207,0.548,0.4104,0.5495,0.4,0.55,0.3896,0.5495,0.3793,0.548,0.3692,0.5456,0.3594,0.5422,0.3499,0.5379,0.3409,0.5328,0.3324,0.5268,0.3245,0.52,0.3173,0.5125,0.3108,0.5044,0.3051,0.4957,0.3003,0.4865]}]}"
+
+    val mindMapJson = "{\"v\":2,\"next\":8,\"nodes\":[{\"i\":0,\"p\":-1,\"t\":\"Weekend trip \ud83d\uddfa\ufe0f\",\"c\":0},{\"i\":1,\"p\":0,\"t\":\"Where?\",\"c\":-10044566},{\"i\":2,\"p\":1,\"t\":\"Mountains\",\"c\":0},{\"i\":3,\"p\":1,\"t\":\"Coast\",\"c\":0},{\"i\":4,\"p\":0,\"t\":\"What to pack\",\"c\":-10177034},{\"i\":5,\"p\":4,\"t\":\"Water and snacks\",\"c\":0},{\"i\":6,\"p\":4,\"t\":\"Camera\",\"c\":0},{\"i\":7,\"p\":0,\"t\":\"Budget\",\"c\":0}],\"collapsed\":[]}"
+}

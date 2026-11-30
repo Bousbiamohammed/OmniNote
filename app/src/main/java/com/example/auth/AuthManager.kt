@@ -17,6 +17,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.OAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 class AuthManager(private val context: Context) {
+    companion object {
+        /**
+         * Turn on only after the Microsoft provider is enabled in the Firebase project (Azure app registration)
+         * and a real sign-in was tested. Until then the button is disabled and explains why.
+         */
+        const val MICROSOFT_SIGN_IN_CONFIGURED = false
+    }
+
     private val auth: FirebaseAuth get() = Firebase.auth
     private val credentialManager = CredentialManager.create(context)
 
@@ -127,6 +136,40 @@ class AuthManager(private val context: Context) {
                 Log.e("Auth", "Google Sign-In failed", e)
                 _isLoading.value = false
                 onError(e.localizedMessage ?: "Google Sign-In failed")
+            }
+        }
+    }
+
+    /**
+     * Sign in with a Microsoft account (Outlook.com, Hotmail, Microsoft 365) through Firebase Auth.
+     * Works only after the Microsoft provider is enabled in the Firebase project with an Azure app
+     * registration. Until then Firebase returns an error, which is shown to the user as is.
+     */
+    fun signInWithMicrosoft(
+        activity: Activity,
+        scope: CoroutineScope,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        if (!MICROSOFT_SIGN_IN_CONFIGURED) {
+            onError("Microsoft sign-in is not set up yet")
+            return
+        }
+        val provider = OAuthProvider.newBuilder("microsoft.com")
+            .setScopes(listOf("openid", "email", "profile"))
+            .build()
+        _isLoading.value = true
+        scope.launch {
+            try {
+                val pending = auth.pendingAuthResult
+                if (pending != null) pending.await() else auth.startActivityForSignInWithProvider(activity, provider).await()
+                _currentUser.value = auth.currentUser
+                _isLoading.value = false
+                onSuccess()
+            } catch (e: Exception) {
+                Log.e("Auth", "Microsoft sign-in failed", e)
+                _isLoading.value = false
+                onError(e.localizedMessage ?: "Microsoft sign-in failed")
             }
         }
     }

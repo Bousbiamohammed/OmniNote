@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -82,7 +83,7 @@ fun MarkdownToolbar(
             // Bold
             ToolbarIconButton(
                 icon = Icons.Default.FormatBold,
-                description = "Bold",
+                description = tr("Bold"),
                 tag = "format_bold",
                 onClick = { onInsertText("**", "**") }
             )
@@ -90,7 +91,7 @@ fun MarkdownToolbar(
             // Italic
             ToolbarIconButton(
                 icon = Icons.Default.FormatItalic,
-                description = "Italic",
+                description = tr("Italic"),
                 tag = "format_italic",
                 onClick = { onInsertText("*", "*") }
             )
@@ -98,7 +99,7 @@ fun MarkdownToolbar(
             // Checklist
             ToolbarIconButton(
                 icon = Icons.Default.CheckBox,
-                description = "To-do Checkbox",
+                description = tr("To-do Checkbox"),
                 tag = "format_checkbox",
                 onClick = { onInsertText("\n- [ ] ", "") }
             )
@@ -106,7 +107,7 @@ fun MarkdownToolbar(
             // Bullet list
             ToolbarIconButton(
                 icon = Icons.Default.FormatListBulleted,
-                description = "Bullet list",
+                description = tr("Bullet list"),
                 tag = "format_bullet",
                 onClick = { onInsertText("\n- ", "") }
             )
@@ -114,7 +115,7 @@ fun MarkdownToolbar(
             // Numbered list
             ToolbarIconButton(
                 icon = Icons.Default.FormatListNumbered,
-                description = "Numbered list",
+                description = tr("Numbered list"),
                 tag = "format_numbered",
                 onClick = { onInsertText("\n1. ", "") }
             )
@@ -140,7 +141,7 @@ fun MarkdownToolbar(
             // Quote
             ToolbarIconButton(
                 icon = Icons.Default.FormatQuote,
-                description = "Quote",
+                description = tr("Quote"),
                 tag = "format_quote",
                 onClick = { onInsertText("\n> ", "") }
             )
@@ -148,7 +149,7 @@ fun MarkdownToolbar(
             // Notion Callout
             ToolbarIconButton(
                 icon = Icons.Default.Lightbulb,
-                description = "Callout",
+                description = tr("Callout"),
                 tag = "format_callout",
                 onClick = { onInsertText("\n> 💡 **Note:** ", "") }
             )
@@ -156,7 +157,7 @@ fun MarkdownToolbar(
             // Code block
             ToolbarIconButton(
                 icon = Icons.Default.Code,
-                description = "Code Block",
+                description = tr("Code Block"),
                 tag = "format_code",
                 onClick = { onInsertText("\n```kotlin\n", "\n```\n") }
             )
@@ -164,7 +165,7 @@ fun MarkdownToolbar(
             // Markdown Table
             ToolbarIconButton(
                 icon = Icons.Default.TableChart,
-                description = "Table",
+                description = tr("Table"),
                 tag = "format_table",
                 onClick = {
                     onInsertText(
@@ -177,7 +178,7 @@ fun MarkdownToolbar(
             // Divider
             ToolbarIconButton(
                 icon = Icons.Default.HorizontalRule,
-                description = "Divider",
+                description = tr("Divider"),
                 tag = "format_divider",
                 onClick = { onInsertText("\n---\n", "") }
             )

@@ -1,12 +1,18 @@
 package com.example.ui.components
 
+import com.example.tr
+import com.example.tr
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,6 +88,34 @@ fun VaultSyncDialog(
     var isImportMode by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
 
+    // File-based backup through the system file picker (scoped storage, no storage permission).
+    val exportFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val size = com.example.data.backup.BackupFiles.writeVerified(context, uri, onExportVault())
+                Toast.makeText(context, tr("Backup saved and verified (${com.example.data.backup.BackupFiles.formatSize(size)})"), Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, tr("Backup file failed: ${e.message}. Your notes are unchanged."), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    val importFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val text = com.example.data.backup.BackupFiles.read(context, uri)
+                onImportVault(text)
+                Toast.makeText(context, tr("Backup restored (merged, nothing overwritten)"), Toast.LENGTH_LONG).show()
+                onDismiss()
+            } catch (e: Exception) {
+                Toast.makeText(context, tr("Restore failed, no changes made: ${e.message}"), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -102,11 +136,11 @@ fun VaultSyncDialog(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Vault & Cloud Sync",
+                        text = tr("Vault & Cloud Sync"),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                     Text(
-                        text = if (currentUser != null) "Google Cloud Synced" else "Offline-First • Local Vault",
+                        text = if (currentUser != null) tr("Google Cloud Synced") else tr("Offline-First • Local Vault"),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (currentUser != null) Color(0xFF10B981) else Color(0xFF818CF8)
                     )
@@ -117,6 +151,7 @@ fun VaultSyncDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .testTag("vault_sync_dialog")
             ) {
                 if (!isImportMode) {
@@ -147,12 +182,12 @@ fun VaultSyncDialog(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
                                         Text(
-                                            text = "Google Account Sync",
+                                            text = tr("Google Account Sync"),
                                             fontWeight = FontWeight.Bold,
                                             style = MaterialTheme.typography.titleSmall
                                         )
                                         Text(
-                                            text = "Sync Markdown notes across devices",
+                                            text = tr("Sync Markdown notes across devices"),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -182,7 +217,7 @@ fun VaultSyncDialog(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
-                                        text = "Sign in with Google",
+                                        text = tr("Sign in with Google"),
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color.White
                                     )
@@ -214,7 +249,7 @@ fun VaultSyncDialog(
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Column {
                                             Text(
-                                                text = currentUser.displayName ?: "Google User",
+                                                text = currentUser.displayName ?: tr("Google User"),
                                                 fontWeight = FontWeight.Bold,
                                                 style = MaterialTheme.typography.titleSmall
                                             )
@@ -231,7 +266,7 @@ fun VaultSyncDialog(
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
                                         Text(
-                                            text = "Active",
+                                            text = tr("Active"),
                                             color = Color(0xFF10B981),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
@@ -244,9 +279,9 @@ fun VaultSyncDialog(
 
                                 val syncLabel = if (lastSyncTime != null) {
                                     val timeStr = SimpleDateFormat("h:mm a, MMM d", Locale.getDefault()).format(Date(lastSyncTime))
-                                    "Last synced: $timeStr"
+                                    tr("Last synced: $timeStr")
                                 } else {
-                                    "Ready to sync with Google Firestore"
+                                    tr("Ready to sync with Google Firestore")
                                 }
 
                                 Text(
@@ -275,11 +310,11 @@ fun VaultSyncDialog(
                                                 strokeWidth = 2.dp
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Syncing...")
+                                            Text(tr("Syncing..."))
                                         } else {
                                             Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Sync Now")
+                                            Text(tr("Sync Now"))
                                         }
                                     }
 
@@ -287,7 +322,7 @@ fun VaultSyncDialog(
                                         onClick = onSignOutGoogle,
                                         modifier = Modifier.testTag("sign_out_button")
                                     ) {
-                                        Text("Sign Out")
+                                        Text(tr("Sign Out"))
                                     }
                                 }
                             }
@@ -307,24 +342,24 @@ fun VaultSyncDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Offline Stored Notes", style = MaterialTheme.typography.bodySmall)
-                                Text("$totalNotes notes", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                Text(tr("Offline Stored Notes"), style = MaterialTheme.typography.bodySmall)
+                                Text(tr("$totalNotes notes"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Obsidian Wikilinks", style = MaterialTheme.typography.bodySmall)
-                                Text("$totalLinks connections", fontWeight = FontWeight.Bold, color = Color(0xFF818CF8), style = MaterialTheme.typography.bodySmall)
+                                Text(tr("Obsidian Wikilinks"), style = MaterialTheme.typography.bodySmall)
+                                Text(tr("$totalLinks connections"), fontWeight = FontWeight.Bold, color = Color(0xFF818CF8), style = MaterialTheme.typography.bodySmall)
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Local Persistence", style = MaterialTheme.typography.bodySmall)
-                                Text("● Room SQLite Encrypted", fontWeight = FontWeight.Bold, color = Color(0xFF10B981), style = MaterialTheme.typography.bodySmall)
+                                Text(tr("Local Persistence"), style = MaterialTheme.typography.bodySmall)
+                                Text(tr("● Room SQLite (on this device)"), fontWeight = FontWeight.Bold, color = Color(0xFF10B981), style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -334,8 +369,8 @@ fun VaultSyncDialog(
                         onClick = {
                             val json = onExportVault()
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("OmniNote Vault Backup", json))
-                            Toast.makeText(context, "Vault backup copied to clipboard!", Toast.LENGTH_LONG).show()
+                            clipboard.setPrimaryClip(ClipData.newPlainText(tr("OmniNote Vault Backup"), json))
+                            Toast.makeText(context, tr("Vault backup copied to clipboard!"), Toast.LENGTH_LONG).show()
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -343,8 +378,29 @@ fun VaultSyncDialog(
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Export Vault Backup (JSON)")
+                        Text(tr("Copy backup to clipboard"))
                     }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = { exportFileLauncher.launch("omninote-backup.json") },
+                        modifier = Modifier.fillMaxWidth().testTag("export_file_button")
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(tr("Save backup to file"))
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { importFileLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        modifier = Modifier.fillMaxWidth().testTag("import_file_button")
+                    ) {
+                        Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(tr("Restore from backup file"))
+                    }
+
+                    ImportTrashSection(currentUser)
 
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -357,19 +413,19 @@ fun VaultSyncDialog(
                     ) {
                         Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Restore / Import Vault")
+                        Text(tr("Restore / Import Vault"))
                     }
                 } else {
                     // Import Mode
                     Text(
-                        text = "Paste a JSON vault backup to restore all notes into your local database:",
+                        text = tr("Paste a JSON vault backup to restore all notes into your local database:"),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                     OutlinedTextField(
                         value = importText,
                         onValueChange = { importText = it },
-                        placeholder = { Text("Paste JSON here...") },
+                        placeholder = { Text(tr("Paste JSON here...")) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(180.dp)
@@ -382,7 +438,7 @@ fun VaultSyncDialog(
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(onClick = { isImportMode = false }) {
-                            Text("Back")
+                            Text(tr("Back"))
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(
@@ -390,16 +446,16 @@ fun VaultSyncDialog(
                                 if (importText.isNotBlank()) {
                                     try {
                                         onImportVault(importText)
-                                        Toast.makeText(context, "Vault imported successfully!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, tr("Vault imported successfully!"), Toast.LENGTH_SHORT).show()
                                         onDismiss()
                                     } catch (e: Exception) {
-                                        Toast.makeText(context, "Invalid JSON format: ${e.message}", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, tr("Invalid JSON format: ${e.message}"), Toast.LENGTH_LONG).show()
                                     }
                                 }
                             },
                             modifier = Modifier.testTag("confirm_import_button")
                         ) {
-                            Text("Restore Now")
+                            Text(tr("Restore Now"))
                         }
                     }
                 }
@@ -408,7 +464,7 @@ fun VaultSyncDialog(
         confirmButton = {
             if (!isImportMode) {
                 TextButton(onClick = onDismiss) {
-                    Text("Done")
+                    Text(tr("Done"))
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.example.ui.graph
 
+import com.example.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -77,11 +78,17 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.CanvasDocEntity
 import com.example.data.NoteEntity
+import com.example.model.graphFitTransform
+import com.example.model.planGraphLabels
 import com.example.model.GraphData
 import com.example.model.GraphEdge
 import com.example.model.GraphNode
@@ -98,8 +105,17 @@ fun GraphViewScreen(
     onSelectNote: (Long) -> Unit,
     onBack: () -> Unit,
     initialFocusNoteId: Long? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    canvasDocs: List<CanvasDocEntity> = emptyList(),
+    onOpenCanvas: (id: Long, kind: String) -> Unit = { _, _ -> }
 ) {
+    fun openNode(node: GraphNode) {
+        when (node.kind) {
+            GraphNode.KIND_DRAWING -> onOpenCanvas(node.refId, CanvasDocEntity.KIND_DRAWING)
+            GraphNode.KIND_MINDMAP -> onOpenCanvas(node.refId, CanvasDocEntity.KIND_MINDMAP)
+            else -> onSelectNote(node.refId)
+        }
+    }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchVisible by remember { mutableStateOf(false) }
     var hideOrphans by remember { mutableStateOf(false) }
@@ -118,9 +134,10 @@ fun GraphViewScreen(
     var selectedNodeId by remember { mutableStateOf<Long?>(initialFocusNoteId) }
     var draggedNodeId by remember { mutableStateOf<Long?>(null) }
 
+
     // Build raw graph data from notes
-    val fullGraphData = remember(notes) {
-        ForceSimulation.buildGraphData(notes)
+    val fullGraphData = remember(notes, canvasDocs) {
+        ForceSimulation.buildGraphData(notes, canvasDocs)
     }
 
     // Filtered nodes and edges according to HUD settings
@@ -148,6 +165,30 @@ fun GraphViewScreen(
     // Dynamic mutable nodes for 60fps physics simulation
     val dynamicNodes = remember(filteredGraphData.nodes) {
         filteredGraphData.nodes.map { it.copy() }
+    }
+    // Canvas size and one-time auto-fit, so the graph opens readable instead of tiny in a void
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    var didAutoFit by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val minTouchPx = with(density) { 24.dp.toPx() }
+
+    // True once the user pans/zooms themselves: the one-time settle re-fit must not yank their view
+    var userViewportTouched by remember { mutableStateOf(false) }
+    var didSettleFit by remember { mutableStateOf(false) }
+
+    fun fitGraphToView() {
+        val fit = graphFitTransform(dynamicNodes, canvasSize.width, canvasSize.height) ?: return
+        scale = fit.first
+        panX = fit.second
+        panY = fit.third
+        isSimulating = true
+    }
+
+    LaunchedEffect(dynamicNodes, canvasSize) {
+        if (!didAutoFit && initialFocusNoteId == null && dynamicNodes.isNotEmpty() && canvasSize != IntSize.Zero) {
+            didAutoFit = true
+            fitGraphToView()
+        }
     }
 
     // Center on initial focus note if provided
@@ -178,7 +219,13 @@ fun GraphViewScreen(
                 if (draggedNodeId == null && energy < 0.1f) {
                     lowEnergyFrames++
                     if (lowEnergyFrames > 120) {
-                        // Graph has settled, temporarily pause loop until user interacts
+                        // Graph has settled: re-fit once, because the first auto-fit ran on
+                        // pre-simulation positions and physics can push nodes out of frame.
+                        if (!didSettleFit && !userViewportTouched) {
+                            didSettleFit = true
+                            fitGraphToView()
+                        }
+                        // temporarily pause loop until user interacts
                         isSimulating = false
                     }
                 } else {
@@ -216,10 +263,12 @@ fun GraphViewScreen(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
+                .onSizeChanged { canvasSize = it }
                 .testTag("graph_canvas")
                 // Pan & Pinch-to-zoom gestures
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
+                        userViewportTouched = true
                         scale = (scale * zoom).coerceIn(0.25f, 4.0f)
                         panX += pan.x
                         panY += pan.y
@@ -227,29 +276,45 @@ fun GraphViewScreen(
                 }
                 // Tap and Drag gestures for individual nodes and canvas
                 .pointerInput(dynamicNodes, scale, panX, panY) {
-                    detectTapGestures { tapOffset ->
-                        val virtualX = (tapOffset.x - size.width / 2f - panX) / scale
-                        val virtualY = (tapOffset.y - size.height / 2f - panY) / scale
-
-                        val hit = dynamicNodes.find { node ->
-                            val dx = node.x - virtualX
-                            val dy = node.y - virtualY
-                            sqrt(dx * dx + dy * dy) <= (node.radius + 18f)
-                        }
-
-                        selectedNodeId = hit?.id
+                    fun hitNode(px: Float, py: Float): GraphNode? = dynamicNodes.find { node ->
+                        val sx = size.width / 2f + panX + node.x * scale
+                        val sy = size.height / 2f + panY + node.y * scale
+                        val r = (node.radius * scale).coerceAtLeast(minTouchPx)
+                        val dx = sx - px
+                        val dy = sy - py
+                        sqrt(dx * dx + dy * dy) <= r
                     }
+                    detectTapGestures(
+                        onTap = { tapOffset ->
+                            selectedNodeId = hitNode(tapOffset.x, tapOffset.y)?.id
+                        },
+                        onDoubleTap = { tapOffset ->
+                            val hit = hitNode(tapOffset.x, tapOffset.y)
+                            if (hit != null) {
+                                openNode(hit)
+                            } else {
+                                // double-tap empty space zooms in, keeping the tapped point in place
+                                userViewportTouched = true
+                                val ns = (scale * 1.6f).coerceAtMost(4f)
+                                val vx = (tapOffset.x - size.width / 2f - panX) / scale
+                                val vy = (tapOffset.y - size.height / 2f - panY) / scale
+                                panX = tapOffset.x - size.width / 2f - vx * ns
+                                panY = tapOffset.y - size.height / 2f - vy * ns
+                                scale = ns
+                            }
+                        }
+                    )
                 }
                 .pointerInput(dynamicNodes, scale, panX, panY) {
                     detectDragGestures(
                         onDragStart = { startOffset ->
-                            val virtualX = (startOffset.x - size.width / 2f - panX) / scale
-                            val virtualY = (startOffset.y - size.height / 2f - panY) / scale
-
                             val hit = dynamicNodes.find { node ->
-                                val dx = node.x - virtualX
-                                val dy = node.y - virtualY
-                                sqrt(dx * dx + dy * dy) <= (node.radius + 18f)
+                                val sx = size.width / 2f + panX + node.x * scale
+                                val sy = size.height / 2f + panY + node.y * scale
+                                val r = (node.radius * scale).coerceAtLeast(minTouchPx)
+                                val dx = sx - startOffset.x
+                                val dy = sy - startOffset.y
+                                sqrt(dx * dx + dy * dy) <= r
                             }
 
                             if (hit != null) {
@@ -270,6 +335,7 @@ fun GraphViewScreen(
                                 }
                             } else {
                                 // Background pan drag
+                                userViewportTouched = true
                                 panX += dragAmount.x
                                 panY += dragAmount.y
                             }
@@ -347,6 +413,34 @@ fun GraphViewScreen(
             }
 
             // 2. Draw Nodes
+            // Exact text metrics for the label collision plan: the same Paint geometry the
+            // label pass renders with, so planned pill rects match real pixels (any script).
+            val labelMeasurePaint = android.graphics.Paint().apply { isAntiAlias = true }
+            val exactLabelMeasure = object : com.example.model.GraphLabelMeasure {
+                private fun configure(textSize: Float, bold: Boolean) {
+                    labelMeasurePaint.textSize = textSize
+                    labelMeasurePaint.typeface = android.graphics.Typeface.create(
+                        android.graphics.Typeface.DEFAULT,
+                        if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+                    )
+                }
+                override fun width(title: String, textSize: Float, bold: Boolean): Float {
+                    configure(textSize, bold)
+                    return labelMeasurePaint.measureText(title)
+                }
+                override fun ascent(textSize: Float): Float {
+                    configure(textSize, false)
+                    return labelMeasurePaint.fontMetrics.ascent
+                }
+                override fun descent(textSize: Float): Float {
+                    configure(textSize, false)
+                    return labelMeasurePaint.fontMetrics.descent
+                }
+            }
+            val labelPlan = planGraphLabels(
+                dynamicNodes, scale, selectedNodeId, connectedNodeIds, searchQuery, exactLabelMeasure,
+                viewportWidth = canvasSize.width, viewportHeight = canvasSize.height, panX = panX, panY = panY
+            )
             dynamicNodes.forEach { node ->
                 val p = Offset(center.x + node.x * scale, center.y + node.y * scale)
                 val isSelected = selectedNodeId == node.id
@@ -354,7 +448,11 @@ fun GraphViewScreen(
                 val matchesSearch = searchQuery.isNotBlank() && node.title.contains(searchQuery, ignoreCase = true)
                 val isDimmed = hasSelection && !isSelected && !isConnected
 
-                val baseColor = NoteColors.getAccentForHex(node.colorHex)
+                val baseColor = when (node.kind) {
+                    GraphNode.KIND_DRAWING -> Color(0xFFFB8C00)
+                    GraphNode.KIND_MINDMAP -> Color(0xFF26A69A)
+                    else -> NoteColors.getAccentForHex(node.colorHex)
+                }
                 val nodeAlpha = if (isDimmed) 0.22f else 1f
 
                 // Outer Halo Glow for selected node or search match
@@ -394,7 +492,7 @@ fun GraphViewScreen(
                 )
 
                 // Emoji inside node
-                if (scale >= 0.65f && !isDimmed) {
+                if (scale >= 0.5f && !isDimmed) {
                     drawContext.canvas.nativeCanvas.apply {
                         val emojiPaint = android.graphics.Paint().apply {
                             textSize = (node.radius * 0.95f * scale).coerceIn(12f, 32f)
@@ -408,45 +506,65 @@ fun GraphViewScreen(
                     }
                 }
 
-                // Node Title Label
-                val shouldShowLabel = scale >= 0.75f || isSelected || isConnected || matchesSearch
-                if (shouldShowLabel && !isDimmed) {
-                    drawContext.canvas.nativeCanvas.apply {
-                        val textPaint = android.graphics.Paint().apply {
-                            color = android.graphics.Color.WHITE
-                            textSize = (13f * scale).coerceIn(11f, 22f)
-                            isAntiAlias = true
-                            textAlign = android.graphics.Paint.Align.CENTER
-                            typeface = android.graphics.Typeface.create(
-                                android.graphics.Typeface.DEFAULT,
-                                if (isSelected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
-                            )
-                        }
+            }
 
-                        val displayTitle = if (node.title.length > 20) node.title.take(18) + "…" else node.title
-                        val textY = p.y + (node.radius + 16f) * scale
-
-                        // Draw neat dark background pill for label
-                        val textWidth = textPaint.measureText(displayTitle)
-                        val pillPaddingH = 8f * scale
-                        val pillPaddingV = 4f * scale
-                        val bgPaint = android.graphics.Paint().apply {
-                            color = android.graphics.Color.argb(210, 15, 23, 42)
-                            isAntiAlias = true
-                        }
-                        val pillRect = android.graphics.RectF(
-                            p.x - textWidth / 2f - pillPaddingH,
-                            textY + textPaint.fontMetrics.ascent - pillPaddingV,
-                            p.x + textWidth / 2f + pillPaddingH,
-                            textY + textPaint.fontMetrics.descent + pillPaddingV
+            // 3. Draw Node Title Labels in a SECOND pass, so labels stay on top of every
+            // node circle; each sits in the collision-free slot chosen by planGraphLabels.
+            dynamicNodes.sortedBy { it.id == selectedNodeId }.forEach { node ->
+                val labelPlacement = labelPlan[node.id] ?: return@forEach
+                val p = Offset(center.x + node.x * scale, center.y + node.y * scale)
+                drawContext.canvas.nativeCanvas.apply {
+                    val textPaint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.WHITE
+                        textSize = (14f * scale).coerceIn(12f, 26f)
+                        isAntiAlias = true
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        typeface = android.graphics.Typeface.create(
+                            android.graphics.Typeface.DEFAULT,
+                            if (selectedNodeId == node.id) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
                         )
-                        drawRoundRect(pillRect, 8f * scale, 8f * scale, bgPaint)
-
-                        // Draw label text
-                        drawText(displayTitle, p.x, textY, textPaint)
                     }
+
+                    val displayTitle = labelPlacement.title
+                    val textY = p.y + labelPlacement.baselineOffset
+
+                    // Draw neat dark background pill for label
+                    val textWidth = textPaint.measureText(displayTitle)
+                    val pillPaddingH = 8f * scale
+                    val pillPaddingV = 4f * scale
+                    val bgPaint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.argb(210, 15, 23, 42)
+                        isAntiAlias = true
+                    }
+                    val labelCx = p.x + labelPlacement.cxOffset
+                    val pillRect = android.graphics.RectF(
+                        labelCx - textWidth / 2f - pillPaddingH,
+                        textY + textPaint.fontMetrics.ascent - pillPaddingV,
+                        labelCx + textWidth / 2f + pillPaddingH,
+                        textY + textPaint.fontMetrics.descent + pillPaddingV
+                    )
+                    drawRoundRect(pillRect, 8f * scale, 8f * scale, bgPaint)
+
+                    // Draw label text
+                    drawText(displayTitle, labelCx, textY, textPaint)
                 }
             }
+        }
+
+        // Empty states
+        if (dynamicNodes.isEmpty()) {
+            Text(
+                text = if (fullGraphData.nodes.isEmpty())
+                    tr("No notes yet. Linked notes appear here as a graph.")
+                else
+                    tr("No notes match these filters."),
+                color = Color(0xFF94A3B8),
+                fontSize = 15.sp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(40.dp)
+                    .testTag("graph_empty_state")
+            )
         }
 
         // Top Control Overlay
@@ -472,7 +590,7 @@ fun GraphViewScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ArrowBack,
-                                contentDescription = "Back",
+                                contentDescription = tr("Back"),
                                 tint = Color.White
                             )
                         }
@@ -493,12 +611,12 @@ fun GraphViewScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "Graph View",
+                                text = tr("Graph View"),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = Color.White
                             )
                             Text(
-                                text = "${filteredGraphData.nodes.size} notes • ${filteredGraphData.edges.size} links",
+                                text = tr("${filteredGraphData.nodes.size} notes • ${filteredGraphData.edges.size} links"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFF94A3B8)
                             )
@@ -513,7 +631,7 @@ fun GraphViewScreen(
                         ) {
                             Icon(
                                 imageVector = if (isSimulating) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = if (isSimulating) "Pause Physics" else "Resume Physics",
+                                contentDescription = if (isSimulating) tr("Pause Physics") else tr("Resume Physics"),
                                 tint = if (isSimulating) Color(0xFF38BDF8) else Color(0xFF94A3B8)
                             )
                         }
@@ -525,7 +643,7 @@ fun GraphViewScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.FilterList,
-                                contentDescription = "Filters",
+                                contentDescription = tr("Filters"),
                                 tint = if (hideOrphans || selectedTagFilter != null) Color(0xFFF59E0B) else Color.White
                             )
                         }
@@ -537,7 +655,7 @@ fun GraphViewScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = "Search nodes",
+                                contentDescription = tr("Search nodes"),
                                 tint = if (searchQuery.isNotEmpty()) Color(0xFFF59E0B) else Color.White
                             )
                         }
@@ -549,11 +667,11 @@ fun GraphViewScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search nodes in graph...", color = Color(0xFF64748B)) },
+                        placeholder = { Text(tr("Search nodes in graph..."), color = Color(0xFF64748B)) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color.White)
+                                    Icon(Icons.Default.Close, contentDescription = tr("Clear"), tint = Color.White)
                                 }
                             }
                         },
@@ -586,7 +704,7 @@ fun GraphViewScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Hide orphan notes (0 links)",
+                                text = tr("Hide orphan notes (0 links)"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color.White
                             )
@@ -609,7 +727,7 @@ fun GraphViewScreen(
                         if (allTags.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Filter by Tag:",
+                                text = tr("Filter by Tag:"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Color(0xFF94A3B8)
                             )
@@ -623,7 +741,7 @@ fun GraphViewScreen(
                                 FilterChip(
                                     selected = selectedTagFilter == null,
                                     onClick = { selectedTagFilter = null },
-                                    label = { Text("All Notes") },
+                                    label = { Text(tr("All Notes")) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = Color(0xFF818CF8),
                                         selectedLabelColor = Color.White
@@ -657,7 +775,7 @@ fun GraphViewScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             FloatingActionButton(
-                onClick = { scale = (scale * 1.3f).coerceAtMost(4f) },
+                onClick = { userViewportTouched = true; scale = (scale * 1.3f).coerceAtMost(4f) },
                 containerColor = Color(0xFF1E293B),
                 contentColor = Color.White,
                 shape = CircleShape,
@@ -666,11 +784,11 @@ fun GraphViewScreen(
                     .size(44.dp)
                     .testTag("zoom_in_button")
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Zoom In", modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Add, contentDescription = tr("Zoom In"), modifier = Modifier.size(20.dp))
             }
 
             FloatingActionButton(
-                onClick = { scale = (scale / 1.3f).coerceAtLeast(0.25f) },
+                onClick = { userViewportTouched = true; scale = (scale / 1.3f).coerceAtLeast(0.25f) },
                 containerColor = Color(0xFF1E293B),
                 contentColor = Color.White,
                 shape = CircleShape,
@@ -679,16 +797,13 @@ fun GraphViewScreen(
                     .size(44.dp)
                     .testTag("zoom_out_button")
             ) {
-                Icon(Icons.Default.Remove, contentDescription = "Zoom Out", modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Remove, contentDescription = tr("Zoom Out"), modifier = Modifier.size(20.dp))
             }
 
             FloatingActionButton(
                 onClick = {
-                    scale = 1f
-                    panX = 0f
-                    panY = 0f
                     selectedNodeId = null
-                    isSimulating = true
+                    fitGraphToView()
                 },
                 containerColor = Color(0xFF1E293B),
                 contentColor = Color(0xFF38BDF8),
@@ -698,7 +813,7 @@ fun GraphViewScreen(
                     .size(44.dp)
                     .testTag("reset_graph_zoom")
             ) {
-                Icon(Icons.Default.MyLocation, contentDescription = "Center View", modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.MyLocation, contentDescription = tr("Center View"), modifier = Modifier.size(20.dp))
             }
         }
 
@@ -747,7 +862,11 @@ fun GraphViewScreen(
                                         color = Color.White
                                     )
                                     Text(
-                                        text = "${node.inDegree} backlinks • ${node.outDegree} outgoing links",
+                                        text = when (node.kind) {
+                                            GraphNode.KIND_DRAWING -> tr("Drawing")
+                                            GraphNode.KIND_MINDMAP -> tr("Mind map")
+                                            else -> tr("${node.inDegree} backlinks • ${node.outDegree} outgoing links")
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color(0xFF818CF8)
                                     )
@@ -758,7 +877,7 @@ fun GraphViewScreen(
                                 onClick = { selectedNodeId = null },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
+                                Icon(Icons.Default.Close, contentDescription = tr("Close"), tint = Color(0xFF94A3B8))
                             }
                         }
 
@@ -779,7 +898,7 @@ fun GraphViewScreen(
                         if (connectedNotes.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "Connected Notes:",
+                                text = tr("Connected Notes:"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF94A3B8)
                             )
@@ -822,7 +941,7 @@ fun GraphViewScreen(
 
                         // Open Note Action
                         Surface(
-                            onClick = { onSelectNote(node.id) },
+                            onClick = { openNode(node) },
                             color = Color(0xFF6366F1),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
@@ -832,7 +951,11 @@ fun GraphViewScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = "Open Note in Editor",
+                                    text = when (node.kind) {
+                                        GraphNode.KIND_DRAWING -> tr("Open drawing")
+                                        GraphNode.KIND_MINDMAP -> tr("Open mind map")
+                                        else -> tr("Open Note in Editor")
+                                    },
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp

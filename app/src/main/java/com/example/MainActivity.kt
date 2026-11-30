@@ -1,11 +1,27 @@
 package com.example
 
+import com.example.tr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -27,11 +43,73 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppLang.init(this)
         setContent {
-            MyApplicationTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    OmniNoteApp()
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides
+                    (if (AppLang.isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr)
+            ) {
+                MyApplicationTheme {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        LaunchAnimation { OmniNoteApp() }
+                    }
                 }
+            }
+        }
+    }
+
+    override fun finish() {
+        super.finish()
+        // Short fade when the app closes (no extra waiting).
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, android.R.anim.fade_out)
+        } else {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, android.R.anim.fade_out)
+        }
+    }
+}
+
+/**
+ * Short launch animation: the app content fades and scales in while the app icon
+ * overlay fades out. The app loads underneath, so it does not add a waiting screen.
+ */
+@Composable
+fun LaunchAnimation(content: @Composable () -> Unit) {
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { started = true }
+    val alpha by animateFloatAsState(
+        targetValue = if (started) 1f else 0f,
+        animationSpec = tween(durationMillis = 350),
+        label = "LaunchContentAlpha"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (started) 1f else 0.96f,
+        animationSpec = tween(durationMillis = 350),
+        label = "LaunchContentScale"
+    )
+    val overlayAlpha by animateFloatAsState(
+        targetValue = if (started) 0f else 1f,
+        animationSpec = tween(durationMillis = 400, delayMillis = 100),
+        label = "LaunchOverlayAlpha"
+    )
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().graphicsLayer(alpha = alpha, scaleX = scale, scaleY = scale)) {
+            content()
+        }
+        if (overlayAlpha > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(alpha = overlayAlpha)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher_fg),
+                    contentDescription = null,
+                    modifier = Modifier.size(160.dp)
+                )
             }
         }
     }
@@ -40,6 +118,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
     val currentScreen by viewModel.currentScreen.collectAsStateWithLifecycle()
+    LaunchedEffect(currentScreen) { if (currentScreen !is Screen.Editor) com.example.data.EditorSessionStore.clear() }
     val allActiveNotes by viewModel.allActiveNotes.collectAsStateWithLifecycle()
     val filteredNotes by viewModel.filteredNotes.collectAsStateWithLifecycle()
     val archivedNotes by viewModel.archivedNotes.collectAsStateWithLifecycle()
@@ -62,10 +141,17 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
     val taskSelectedTag by viewModel.taskSelectedTag.collectAsStateWithLifecycle()
     val availableTaskTags by viewModel.availableTaskTags.collectAsStateWithLifecycle()
     val noteChecklists by viewModel.noteChecklists.collectAsStateWithLifecycle()
+    val canvasDocs by viewModel.canvasDocs.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
 
     BackHandler(enabled = currentScreen !is Screen.Home) {
         viewModel.navigateBack()
+    }
+
+    val seedSettled by viewModel.seedSettled.collectAsStateWithLifecycle()
+    if (!seedSettled) {
+        Box(modifier = androidx.compose.ui.Modifier.fillMaxSize())
+        return
     }
 
     Crossfade(targetState = currentScreen, label = "ScreenTransition") { screen ->
@@ -78,6 +164,10 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                 }
 
                 HomeScreen(
+                    canvasDocs = canvasDocs,
+                    onOpenCanvas = { viewModel.openCanvas(it) },
+                    onCreateCanvas = { viewModel.createCanvas(it) },
+                    onCreateFromTemplate = { viewModel.createFromTemplate(it) },
                     notes = displayNotes,
                     allActiveNotesCount = allActiveNotes.size,
                     archivedNotesCount = archivedNotes.size,
@@ -148,7 +238,7 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                     lastSyncTime = lastSyncTime,
                     onSignInWithGoogle = { activity ->
                         viewModel.signInWithGoogle(activity) { errorMsg ->
-                            android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(context, tr(errorMsg), android.widget.Toast.LENGTH_LONG).show()
                         }
                     },
                     onSignOutGoogle = {
@@ -156,18 +246,22 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                     },
                     onSyncNow = {
                         viewModel.syncWithCloud { success, msg ->
-                            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, tr(msg), android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }
                 )
             }
 
             is Screen.Editor -> {
-                val note = remember(screen.noteId, allActiveNotes, archivedNotes, trashedNotes) {
-                    if (screen.noteId != null) {
-                        allActiveNotes.find { it.id == screen.noteId }
-                            ?: archivedNotes.find { it.id == screen.noteId }
-                            ?: trashedNotes.find { it.id == screen.noteId }
+                // A new note keeps its save session across an activity recreate, so the editor reopens the row it saved.
+                val newNoteSession = remember(screen) { com.example.data.EditorSessionStore.sessionFor(screen, currentUser?.uid) }
+                val restoredRowId = remember(screen) { if (screen.noteId == null) newNoteSession.rowId else 0L }
+                val note = remember(screen.noteId, restoredRowId, allActiveNotes, archivedNotes, trashedNotes) {
+                    val wanted = screen.noteId ?: restoredRowId.takeIf { it != 0L }
+                    if (wanted != null) {
+                        allActiveNotes.find { it.id == wanted }
+                            ?: archivedNotes.find { it.id == wanted }
+                            ?: trashedNotes.find { it.id == wanted }
                     } else null
                 }
 
@@ -177,32 +271,60 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                     } else emptyList()
                 }
 
-                NoteEditorScreen(
-                    initialNote = note,
-                    allNotes = allActiveNotes,
-                    backlinks = backlinks,
-                    onSaveNote = { noteToSave ->
-                        viewModel.saveNote(noteToSave)
-                    },
-                    onDeleteNote = { noteToDelete ->
-                        viewModel.moveToTrash(noteToDelete)
-                    },
-                    onTogglePin = { noteToToggle ->
-                        viewModel.togglePin(noteToToggle)
-                    },
-                    onToggleArchive = { noteToToggle ->
-                        viewModel.toggleArchive(noteToToggle)
-                    },
-                    onWikiLinkClick = { title ->
-                        viewModel.handleWikiLinkClick(title)
-                    },
-                    onBack = {
-                        viewModel.navigateBack()
-                    },
-                    onOpenInGraph = { noteId ->
-                        viewModel.navigateTo(Screen.Graph(focusNoteId = noteId))
+                // A saved new note must not show an editable empty editor while its row loads after a recreate
+                // (it would autosave empty content over the row). Show a loading state with Back instead.
+                var slow by remember(screen) { mutableStateOf(false) }
+                LaunchedEffect(screen) { kotlinx.coroutines.delay(3000); slow = true }
+                val gate = com.example.data.editorGate(screen.noteId, restoredRowId, note != null)
+                if (gate == com.example.data.EditorGate.Loading) {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                        if (slow) {
+                            androidx.compose.material3.Text(tr("Still opening your note."))
+                            androidx.compose.material3.Button(onClick = { viewModel.navigateBack() }) { androidx.compose.material3.Text("Back") }
+                        }
                     }
-                )
+                } else {
+                    // Ink annotation layer of this note: null until loaded, "" when it has none.
+                    val inkJson by androidx.compose.runtime.produceState<String?>(null, note?.id) {
+                        value = null
+                        val id = note?.id ?: 0L
+                        value = if (id == 0L) "" else viewModel.loadNoteInk(id)
+                    }
+                    NoteEditorScreen(
+                        noteInkJson = inkJson,
+                        onSaveNoteInk = { id, json -> viewModel.saveNoteInk(id, json) },
+                        initialNote = note,
+                        allNotes = allActiveNotes,
+                        backlinks = backlinks,
+                        onSaveNote = { noteToSave ->
+                            viewModel.saveNote(noteToSave, newNoteSession)
+                        },
+                        saveStatus = newNoteSession.status.collectAsState().value,
+                        onDeleteNote = { noteToDelete ->
+                            viewModel.moveToTrash(noteToDelete)
+                        },
+                        onTogglePin = { noteToToggle ->
+                            viewModel.togglePin(noteToToggle)
+                        },
+                        onToggleArchive = { noteToToggle ->
+                            viewModel.toggleArchive(noteToToggle)
+                        },
+                        onWikiLinkClick = { title ->
+                            viewModel.handleWikiLinkClick(title)
+                        },
+                        onBack = {
+                            viewModel.navigateBack()
+                        },
+                        onOpenInGraph = { noteId ->
+                            viewModel.navigateTo(Screen.Graph(focusNoteId = noteId))
+                        }
+                    )
+                }
             }
 
             is Screen.Graph -> {
@@ -214,8 +336,51 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                     },
                     onBack = {
                         viewModel.navigateBack()
+                    },
+                    canvasDocs = canvasDocs,
+                    onOpenCanvas = { id, kind ->
+                        viewModel.navigateTo(
+                            if (kind == com.example.data.CanvasDocEntity.KIND_MINDMAP) Screen.MindMap(id) else Screen.Drawing(id)
+                        )
                     }
                 )
+            }
+
+            is Screen.Drawing -> {
+                val doc = canvasDocs.find { it.id == screen.id }
+                if (doc != null) {
+                    androidx.compose.runtime.key(screen.id) {
+                        com.example.ui.canvas.DrawingScreen(
+                            initialJson = doc.content,
+                            onSave = { json -> viewModel.saveCanvas(doc.id, doc.title, json) },
+                            onClose = { isEmpty ->
+                                if (isEmpty) viewModel.deleteCanvas(doc.id)
+                                viewModel.navigateBack()
+                            },
+                            onDelete = {
+                                viewModel.deleteCanvas(doc.id)
+                                viewModel.navigateBack()
+                            }
+                        )
+                    }
+                }
+            }
+
+            is Screen.MindMap -> {
+                val doc = canvasDocs.find { it.id == screen.id }
+                if (doc != null) {
+                    androidx.compose.runtime.key(screen.id) {
+                        com.example.ui.canvas.MindMapScreen(
+                            initialJson = doc.content,
+                            onSave = { title, json -> viewModel.saveCanvas(doc.id, title, json) },
+                            onClose = { viewModel.navigateBack() },
+                            onDelete = {
+                                viewModel.deleteCanvas(doc.id)
+                                viewModel.navigateBack()
+                            }
+                        )
+                    }
+                }
             }
 
             is Screen.TodoList -> {
@@ -255,7 +420,7 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                     },
                     onImportAllChecklists = {
                         viewModel.importAllNoteChecklists { count ->
-                            android.widget.Toast.makeText(context, "Imported $count task(s) from notes", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, tr("Imported $count task(s) from notes"), android.widget.Toast.LENGTH_SHORT).show()
                         }
                     },
                     onOpenNote = { noteId ->

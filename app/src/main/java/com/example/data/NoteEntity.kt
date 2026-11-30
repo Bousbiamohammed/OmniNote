@@ -1,5 +1,6 @@
 package com.example.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -9,7 +10,8 @@ import androidx.room.PrimaryKey
     indices = [
         Index(value = ["title"]),
         Index(value = ["isPinned"]),
-        Index(value = ["isArchived", "isTrashed"])
+        Index(value = ["isArchived", "isTrashed"]),
+        Index(value = ["syncId"], unique = true)
     ]
 )
 data class NoteEntity(
@@ -26,7 +28,12 @@ data class NoteEntity(
     val tags: String = "", // Comma-separated: "work,ideas,dev"
     val folder: String = "Vault",
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    /** When the note was moved to Trash (epoch ms). Null when not trashed or when the time is unknown. */
+    val trashedAt: Long? = null,
+    /** Stable cross-device identity used by cloud sync. Never reused, never derived from the local row id. */
+    @ColumnInfo(defaultValue = "''")
+    val syncId: String = java.util.UUID.randomUUID().toString()
 ) {
     fun getTagList(): List<String> {
         return tags.split(",")

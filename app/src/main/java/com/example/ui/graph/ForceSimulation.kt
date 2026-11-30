@@ -1,5 +1,6 @@
 package com.example.ui.graph
 
+import com.example.data.CanvasDocEntity
 import com.example.data.NoteEntity
 import com.example.model.GraphData
 import com.example.model.GraphEdge
@@ -21,8 +22,10 @@ object ForceSimulation {
 
     /**
      * Builds GraphData from notes, analyzing bidirectional WikiLinks and tag metadata.
+     * Drawings and mind maps join the graph as their own node type (negative ids, no links),
+     * so every note type is visible and openable from the graph.
      */
-    fun buildGraphData(notes: List<NoteEntity>): GraphData {
+    fun buildGraphData(notes: List<NoteEntity>, canvasDocs: List<CanvasDocEntity> = emptyList()): GraphData {
         val activeNotes = notes.filter { !it.isTrashed }
         val titleToNote = activeNotes.associateBy { it.title.trim().lowercase() }
 
@@ -98,7 +101,26 @@ object ForceSimulation {
             )
         }
 
-        return GraphData(nodes = nodes, edges = edges)
+        val ringStart = nodes.size
+        val total = count + canvasDocs.size.coerceAtLeast(1)
+        val canvasNodes = canvasDocs.mapIndexed { index, doc ->
+            val angle = ((ringStart + index).toFloat() / total) * 2f * Math.PI.toFloat()
+            val dist = 300f + (index % 3) * 70f
+            val isMap = doc.kind == CanvasDocEntity.KIND_MINDMAP
+            GraphNode(
+                id = -doc.id,
+                refId = doc.id,
+                title = doc.title.ifBlank { "Untitled" },
+                emoji = if (isMap) "🧠" else "✏️",
+                colorHex = if (isMap) "#26A69A" else "#FB8C00",
+                x = cos(angle) * dist,
+                y = sin(angle) * dist,
+                radius = 26f,
+                kind = if (isMap) GraphNode.KIND_MINDMAP else GraphNode.KIND_DRAWING
+            )
+        }
+
+        return GraphData(nodes = nodes + canvasNodes, edges = edges)
     }
 
     /**

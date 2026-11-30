@@ -1,5 +1,6 @@
 package com.example.markdown
 
+import com.example.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -71,7 +72,7 @@ fun MarkdownRenderer(
     ) {
         if (blocks.isEmpty()) {
             Text(
-                text = "Empty note. Start typing markdown, add checklists `- [ ]` or links `[[page]]`...",
+                text = tr("Empty note. Start typing markdown, add checklists `- [ ]` or links `[[page]]`..."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 fontStyle = FontStyle.Italic
@@ -245,13 +246,13 @@ private fun RenderCodeBlock(block: MarkdownBlock.CodeBlock) {
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("code", block.code))
-                        Toast.makeText(context, "Code copied", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, tr("Code copied"), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.size(28.dp).testTag("copy_code_button")
                 ) {
                     Icon(
                         imageVector = Icons.Default.ContentCopy,
-                        contentDescription = "Copy code",
+                        contentDescription = tr("Copy code"),
                         tint = Color(0xFF94A3B8),
                         modifier = Modifier.size(16.dp)
                     )

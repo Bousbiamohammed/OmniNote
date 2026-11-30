@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_app_name">OmniNote Exp</string>
+    <!-- The experimental build syncs with the free omniinote project, whose database is "(default)". Production resources keep the AI Studio id. -->
+    <string name="firestore_database_id" translatable="false">(default)</string>
+</resources>
