@@ -7,7 +7,9 @@ import org.junit.Test
 
 class DemoSyncConvergenceTest {
     private fun local(id: String, content: String = "seed") = NoteEntity(title = "Sample", content = content, syncId = id, updatedAt = 5L)
-    private fun remote(id: String, content: String, trashed: Boolean = false) = RemoteNote(id, "Sample", content, "", "#202124", null, false, false, trashed, "", "", 1L, 9L)
+    private fun remote(id: String, content: String, trashed: Boolean = false) = NoteEntity(title = "Sample", content = content).let { d ->
+        RemoteNote(id, "Sample", content, d.emoji, d.colorHex, d.bannerColor, d.isPinned, d.isArchived, trashed, d.tags, d.folder, 1L, 9L)
+    }
 
     @Test fun pristineSampleTakesEditedCloudCopyInsteadOfOverwritingIt() {
         val a = SyncPlanner.plan(listOf(local("d1")), listOf(remote("d1", "edited in cloud")), emptyMap(), emptySet(), pristineDemo = setOf("d1"))
