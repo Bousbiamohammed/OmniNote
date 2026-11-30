@@ -258,7 +258,9 @@ fun NoteInkOverlay(
                     }
                 } else Modifier
             )
-            .semantics { contentDescription = tr("Note annotations") }
+            // Only an active layer is announced. An inactive one with a description sits over the text field and made the
+            // field vanish from the accessibility tree (found by the emulator UI dump); the tag alone is not exposed.
+            .then(if (active) Modifier.semantics { contentDescription = tr("Note annotations") } else Modifier)
             .testTag("note_ink_overlay")
     ) {
         fun colorOf(c: Int) = if (c == 0) ink else Color(c)
