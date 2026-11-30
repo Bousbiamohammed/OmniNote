@@ -209,6 +209,12 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
             } finally {
                 _seedSettled.value = true
             }
+            // Finish annotation layers of an interrupted restore (journal written with the notes), then heal orphans.
+            try {
+                inkLock.withLock { com.example.data.NoteLifecycle.applyPendingInk(database, CanvasDatabase.get(application)) }
+            } catch (e: Exception) {
+                android.util.Log.w("NoteInk", "pending restore ink retry later: " + e.javaClass.simpleName)
+            }
             // Heal leftovers of an interrupted delete: annotation layers whose note no longer exists.
             try { inkLock.withLock { pruneOrphanInk() } } catch (e: Exception) {
                 android.util.Log.w("NoteInk", "orphan prune skipped: " + e.javaClass.simpleName)
