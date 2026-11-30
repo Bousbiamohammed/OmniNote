@@ -30,6 +30,29 @@ data class GraphNode(
     }
 }
 
+
+/**
+ * Pan/scale that frames every node (including its radius) inside a canvas of
+ * [widthPx] x [heightPx], with a fixed world-space margin for labels.
+ * Pure and unit-testable; used for the initial auto-fit and the fit button.
+ */
+fun graphFitTransform(
+    nodes: List<GraphNode>,
+    widthPx: Int,
+    heightPx: Int,
+    margin: Float = 160f
+): Triple<Float, Float, Float>? {
+    if (nodes.isEmpty() || widthPx <= 0 || heightPx <= 0) return null
+    val minX = nodes.minOf { it.x - it.radius }
+    val maxX = nodes.maxOf { it.x + it.radius }
+    val minY = nodes.minOf { it.y - it.radius }
+    val maxY = nodes.maxOf { it.y + it.radius }
+    val bw = (maxX - minX).coerceAtLeast(1f) + margin
+    val bh = (maxY - minY).coerceAtLeast(1f) + margin
+    val s = minOf(widthPx / bw, heightPx / bh).coerceIn(0.25f, 1.6f)
+    return Triple(s, -(minX + maxX) / 2f * s, -(minY + maxY) / 2f * s)
+}
+
 data class GraphEdge(
     val fromNodeId: Long,
     val toNodeId: Long,
