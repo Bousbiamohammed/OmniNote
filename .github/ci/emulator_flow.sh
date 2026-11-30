@@ -320,7 +320,7 @@ tap_text "Settings"
 sleep 3
 shot 09d-settings
 dump
-if grep -q 'Cloud backup' "$OUT/ui.xml" && grep -q 'About' "$OUT/ui.xml"; then echo "PASS Settings screen opens with Cloud backup and About sections" >> "$OUT/steps.txt"; else echo "FAIL Settings screen sections missing" >> "$OUT/steps.txt"; fi
+if grep -q 'Cloud backup' "$OUT/ui.xml" && grep -q 'Import and trash' "$OUT/ui.xml"; then echo "PASS Settings screen opens with Cloud backup and Import and trash sections" >> "$OUT/steps.txt"; else echo "FAIL Settings screen sections missing (Cloud backup / Import and trash)" >> "$OUT/steps.txt"; fi
 SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); SW=${SZ%x*}; SH=${SZ#*x}
 adb shell input swipe $((SW/2)) $((SH*3/4)) $((SW/2)) $((SH/5)) 400
 sleep 1
@@ -463,7 +463,8 @@ stroke_count() {  # strokes in canvas row id=$2 from the pulled database copy $1
   python3 - "$OUT/canvas-$1-omninote_canvas" "$2" <<'PY'
 import sqlite3,sys
 c=sqlite3.connect(sys.argv[1])
-r=c.execute("select content from canvas_docs where id=?",(int(sys.argv[2]),)).fetchone()
+# the first-install sample drawing has its own fixed id, so use the drawing this flow created (title "Drawing")
+r=c.execute("select content from canvas_docs where kind='DRAWING' and title='Drawing' order by id desc limit 1").fetchone()
 print(-1 if r is None else r[0].count('"p":['))
 PY
 }
@@ -747,6 +748,8 @@ sleep 3
 assert_fg "template to-do list"
 shot 25g-template-todo
 dump
+# the first-install sample tasks also sit in this list, so the template tasks may be below the fold: scroll before judging
+if ! grep -q "Plan the week" "$OUT/ui.xml"; then adb shell input swipe 160 520 160 140 400; sleep 1; adb shell input swipe 160 520 160 140 400; sleep 1; shot 25g2-template-todo-scrolled; dump; fi
 grep -q "Plan the week" "$OUT/ui.xml" && echo "PASS to-do template tasks present (Plan the week)" >> "$OUT/steps.txt" || echo "FAIL to-do template tasks missing" >> "$OUT/steps.txt"
 # Meeting note template: editable copy, edit, relaunch, reopen
 open_templates
