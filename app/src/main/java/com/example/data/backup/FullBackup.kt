@@ -246,6 +246,8 @@ object FullBackup {
     ): RestoreResult {
         val p = parse(text) // throws before any write
         val warnings = mutableListOf<String>()
+        // Finish annotation layers left over from an earlier interrupted restore before this one starts.
+        try { com.example.data.NoteLifecycle.applyPendingInk(db, canvas) } catch (_: Exception) { }
 
         // Canvas first (separate database file). If the notes part fails afterwards, these rows are removed again.
         val cdao = canvas.dao()
@@ -260,12 +262,13 @@ object FullBackup {
         }
         try {
             if (failAfterCanvasForTest) throw IllegalStateException("test failure")
-            val addedBackupIds = HashSet<Long>()
+            val inkBySync = p.noteInk.associateBy { it.first }
             val r = db.withTransaction {
                 val nd = db.noteDao(); val td = db.taskDao()
                 val idMap = HashMap<Long, Long>()
-                val newlyAdded = addedBackupIds
-                newlyAdded.clear()
+                val newlyAdded = HashSet<Long>()
+                val pendingInk = mutableListOf<com.example.data.RestoreInkPendingEntity>()
+                val nowMs = System.currentTimeMillis()
                 var added = 0; var present = 0
                 for (n in p.notes) {
                     val existing = nd.getBySyncId(n.syncId)
@@ -273,6 +276,13 @@ object FullBackup {
                     val newId = nd.insertNoteIgnore(n.copy(id = 0))
                     if (newId < 0) throw BackupFormatException("A note could not be added (id collision)")
                     idMap[n.id] = newId; newlyAdded += n.id; added++
+                    // Provenance for the annotation layer: same transaction as the insert, real generated id.
+                    inkBySync[n.syncId]?.let { ink ->
+                        pendingInk += com.example.data.RestoreInkPendingEntity(
+                            noteId = newId, syncId = n.syncId, fp = com.example.data.NoteLifecycle.contentFingerprint(n.content),
+                            inkContent = ink.second, inkUpdatedAt = ink.third, createdAt = nowMs
+                        )
+                    }
                 }
                 val haveTasks = td.getAllTasksList().map { Triple(it.title, it.createdAt, it.parentNoteTitle) }.toHashSet()
                 var tAdded = 0; var tPresent = 0
@@ -291,23 +301,17 @@ object FullBackup {
                     )
                 }
                 if (newLinks.isNotEmpty()) { nd.insertLinks(newLinks); lAdded = newLinks.size }
+                if (pendingInk.isNotEmpty()) db.restoreInkPendingDao().insertAll(pendingInk)
                 listOf(added, present, tAdded, tPresent, lAdded)
             }
-            // Annotation layers: only for notes this restore just added (never overwrite ink already on this phone).
+            // Annotation layers: attached from the journal written with the notes (only notes this restore inserted).
             afterNotesWrittenForTest?.invoke()
-            if (p.noteInk.isNotEmpty()) {
-                try {
-                    val idao = canvas.noteInkDao()
-                    var restoredInk = 0
-                    for ((sync, content, at) in p.noteInk) {
-                        val n = db.noteDao().getBySyncId(sync) ?: continue
-                        if (idao.get(n.id) != null) continue
-                        if (p.notes.first { it.syncId == sync }.id !in addedBackupIds) continue
-                        idao.upsert(NoteInkEntity(n.id, content, at)); restoredInk++
-                    }
-                } catch (e: Exception) {
-                    warnings += "Annotations could not be restored (${e.javaClass.simpleName}); the notes were restored"
-                }
+            try {
+                val rep = com.example.data.NoteLifecycle.applyPendingInk(db, canvas)
+                if (rep.failedKept > 0) warnings += "${rep.failedKept} annotation layer(s) could not be attached yet; they will be retried when the app starts"
+                if (rep.notAttached > 0) warnings += "${rep.notAttached} annotation layer(s) were not attached (note changed or already annotated)"
+            } catch (e: Exception) {
+                warnings += "Annotations could not be restored yet (${e.javaClass.simpleName}); they will be retried when the app starts"
             }
             var applied = 0
             var skippedSettings = 0
