@@ -27,9 +27,11 @@ Real emulator captures of this branch (home, create menu, typewriter machine vie
 | Notes | Yes | Yes |
 | Tasks | No, stay on this phone | Yes |
 | Drawings and mind maps | No, stay on this phone | Yes |
+| Pen annotations on a note | No, stay on this phone | Yes (stored by note, restored only for notes the restore adds) |
 
 - The backup file is a JSON file you export and restore yourself. Restoring merges: it adds what is missing and never overwrites notes already on the phone.
 - Cloud sync stores notes in this app's own cloud space for your Google account. It is not Google Drive. It never deletes a note on your phone because the cloud copy is missing, and a permanent delete elsewhere moves a note to Trash here instead of deleting it.
+- Restore writes to two local databases (notes, and drawings plus annotations) and is not one atomic step. If the app is killed in the middle of a restore, some notes can be restored without their annotations. Restoring again does not add annotations to notes that are already on the phone, so those notes can stay without their pen annotations. There is no repair step in the app for this yet.
 - Sign in with Outlook / Microsoft is not available (the button is disabled).
 - Status of verification: unit tests, on-device instrumented tests (backup file write, read back, restore) and an emulator walkthrough run in CI. The walkthrough is not fully green on this branch yet. A real-phone sign-in and backup test has not been done.
 
@@ -48,9 +50,9 @@ Real emulator captures of this branch (home, create menu, typewriter machine vie
 1. Clone the repository and open it in Android Studio with a recent JDK.
 2. Create your own Firebase project and add its `google-services.json` to `app/` (not in this repo). Without it the app compiles, but sign-in and cloud sync do not work.
 3. Set the Firestore database ID in `app/src/main/res/values/firebase_applet_config.xml` and publish `firestore.rules` to your own project.
-4. Run the `app` module (minSdk 24). Debug builds use the package suffix `.exp`.
+4. Run the `app` module (minSdk 23, Android 6.0 and newer). Debug builds use the package suffix `.exp`.
 
-No keys, passwords or keystores are stored here. Never commit yours.
+The tracked files contain no keystore, password or `google-services.json` (checked against the tracked file list and the history of this repository's file names on 30 Nov 2026). The Firestore database ID is in a tracked config file. Never commit your own keys.
 
 ## Limitations
 
