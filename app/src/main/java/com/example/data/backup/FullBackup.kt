@@ -6,9 +6,11 @@ import com.example.data.AppDatabase
 import com.example.data.CanvasDatabase
 import com.example.data.CanvasDocEntity
 import com.example.data.NoteEntity
+import com.example.data.NoteInkEntity
 import com.example.data.NoteLinkEntity
 import com.example.data.TaskEntity
 import com.example.data.TaskPriority
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -69,6 +71,9 @@ object FullBackup {
         val tasks = db.taskDao().getAllTasksList()
         val links = db.noteDao().getAllLinksForBackup()
         val canvases = canvas.dao().allForBackup()
+        // Ink annotations are keyed by the note's sync id (stable across restores), never by its local row id.
+        val syncIdByNoteId = notes.associate { it.id to it.syncId }
+        val inks = canvas.noteInkDao().allForBackup().filter { it.noteId in syncIdByNoteId }
         val settings = JSONObject()
         prefs?.all?.forEach { (k, v) ->
             val want = ALLOWED_SETTINGS[k] ?: return@forEach
@@ -91,6 +96,10 @@ object FullBackup {
         root.put("tasks", JSONArray().also { a -> tasks.forEach { a.put(taskJson(it)) } })
         root.put("links", JSONArray().also { a -> links.forEach { a.put(linkJson(it)) } })
         root.put("canvases", JSONArray().also { a -> canvases.forEach { a.put(canvasJson(it)) } })
+        root.put("noteInk", JSONArray().also { a ->
+            inks.forEach { a.put(JSONObject().put("noteSyncId", syncIdByNoteId.getValue(it.noteId)).put("content", it.content).put("updatedAt", it.updatedAt)) }
+        })
+        root.getJSONObject("counts").put("noteInk", inks.size)
         root.put("settings", settings)
         return root.toString(2)
     }
@@ -120,7 +129,9 @@ object FullBackup {
 
     internal class Parsed(
         val notes: List<NoteEntity>, val tasks: List<TaskEntity>, val links: List<NoteLinkEntity>,
-        val canvases: List<CanvasDocEntity>, val settings: Map<String, Pair<String, Any>>
+        val canvases: List<CanvasDocEntity>, val settings: Map<String, Pair<String, Any>>,
+        /** Optional section (older backups have none): annotation layers as (note sync id, content, updatedAt). */
+        val noteInk: List<Triple<String, String, Long>> = emptyList()
     )
 
     private fun JSONObject.longOrNull(k: String): Long? = if (!has(k) || isNull(k)) null else getLong(k)
@@ -194,7 +205,21 @@ object FullBackup {
                 }
                 settings[k] = e.getString("t") to v
             }
-            return Parsed(notes, tasks, links, canvases, settings)
+            // Optional "noteInk" section: absent in older backups. When present it must be complete and well formed.
+            val syncIds = notes.map { it.syncId }.toSet()
+            val noteInk = if (root.has("noteInk")) {
+                val inkA = root.getJSONArray("noteInk")
+                if (counts.has("noteInk")) need("noteInk", inkA.length())
+                (0 until inkA.length()).map { i ->
+                    val o = inkA.getJSONObject(i)
+                    val sync = o.getString("noteSyncId")
+                    if (sync !in syncIds) throw BackupFormatException("An annotation points to a note that is not in the backup")
+                    val content = o.getString("content")
+                    try { JSONObject(content) } catch (_: Exception) { throw BackupFormatException("An annotation layer is damaged") }
+                    Triple(sync, content, o.getLong("updatedAt"))
+                }.also { l -> if (l.map { it.first }.toSet().size != l.size) throw BackupFormatException("Duplicate annotation layers in backup") }
+            } else emptyList()
+            return Parsed(notes, tasks, links, canvases, settings, noteInk)
         } catch (e: BackupFormatException) {
             throw e
         } catch (e: Exception) {
@@ -204,9 +229,20 @@ object FullBackup {
 
     // ------------------------------------------------------------------ restore (merge, validate first)
 
+    /** Test hook: runs after the notes were written and before annotations are restored, while the lifecycle lock is held. */
+    internal var afterNotesWrittenForTest: (suspend () -> Unit)? = null
+
+    /** The whole restore holds the note lifecycle lock, so no note delete or ink save can interleave with it. */
     suspend fun restore(
         db: AppDatabase, canvas: CanvasDatabase, prefs: SharedPreferences?, text: String,
         failAfterCanvasForTest: Boolean = false
+    ): RestoreResult = com.example.data.NoteLifecycle.lock.withLock {
+        restoreLocked(db, canvas, prefs, text, failAfterCanvasForTest)
+    }
+
+    private suspend fun restoreLocked(
+        db: AppDatabase, canvas: CanvasDatabase, prefs: SharedPreferences?, text: String,
+        failAfterCanvasForTest: Boolean
     ): RestoreResult {
         val p = parse(text) // throws before any write
         val warnings = mutableListOf<String>()
@@ -224,10 +260,12 @@ object FullBackup {
         }
         try {
             if (failAfterCanvasForTest) throw IllegalStateException("test failure")
+            val addedBackupIds = HashSet<Long>()
             val r = db.withTransaction {
                 val nd = db.noteDao(); val td = db.taskDao()
                 val idMap = HashMap<Long, Long>()
-                val newlyAdded = HashSet<Long>()
+                val newlyAdded = addedBackupIds
+                newlyAdded.clear()
                 var added = 0; var present = 0
                 for (n in p.notes) {
                     val existing = nd.getBySyncId(n.syncId)
@@ -254,6 +292,22 @@ object FullBackup {
                 }
                 if (newLinks.isNotEmpty()) { nd.insertLinks(newLinks); lAdded = newLinks.size }
                 listOf(added, present, tAdded, tPresent, lAdded)
+            }
+            // Annotation layers: only for notes this restore just added (never overwrite ink already on this phone).
+            afterNotesWrittenForTest?.invoke()
+            if (p.noteInk.isNotEmpty()) {
+                try {
+                    val idao = canvas.noteInkDao()
+                    var restoredInk = 0
+                    for ((sync, content, at) in p.noteInk) {
+                        val n = db.noteDao().getBySyncId(sync) ?: continue
+                        if (idao.get(n.id) != null) continue
+                        if (p.notes.first { it.syncId == sync }.id !in addedBackupIds) continue
+                        idao.upsert(NoteInkEntity(n.id, content, at)); restoredInk++
+                    }
+                } catch (e: Exception) {
+                    warnings += "Annotations could not be restored (${e.javaClass.simpleName}); the notes were restored"
+                }
             }
             var applied = 0
             var skippedSettings = 0
