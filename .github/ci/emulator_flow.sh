@@ -87,6 +87,19 @@ tap_edit() {
 : > "$OUT/steps.txt"
 # Is this the home screen (search bar visible)?
 assert_home() { dump; if grep -q 'Search notes' "$OUT/ui.xml"; then echo "PASS home screen ($1)" >> "$OUT/steps.txt"; else echo "FAIL not on home screen ($1)" >> "$OUT/steps.txt"; fi; }
+# The annotation overlay also carries the "Note annotations" description (not clickable), so tap only the clickable top-bar button
+tap_annotate() {
+  dump
+  cp "$OUT/ui.xml" "$OUT/ui-annotate-$1.xml"
+  python3 - <<'PY' > "$OUT/tap.txt"
+import re,xml.etree.ElementTree as ET
+for n in ET.parse('ci-out/ui.xml').iter('node'):
+    if (n.get('content-desc') or '')=='Note annotations' and n.get('clickable')=='true':
+        x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds'))); print((x1+x2)//2,(y1+y2)//2); break
+PY
+  read -r AX AY < "$OUT/tap.txt" || true
+  if [ -n "${AX:-}" ]; then adb shell input tap "$AX" "$AY"; echo "tapped annotate button at $AX,$AY"; else echo "NOT FOUND clickable Note annotations button"; fi
+}
 # Known-screen reset at the start of an independent section: if we are not on home, log it and restart the app (data stays), so one stray step cannot cascade
 ensure_home() {
   dump
@@ -414,7 +427,7 @@ FOUNDDAY=0
 dump
 if grep -q 'My day' "$OUT/ui.xml"; then FOUNDDAY=1; fi
 shot 13c0-home-my-day-card
-tap_text "My day"
+tap_text "(My day)"
 sleep 3
 dump
 grep -o 'text="[^"]*"' "$OUT/ui.xml" > "$OUT/texts-progress1.txt"
@@ -1063,7 +1076,7 @@ tap_card "Ink CI"
 sleep 3
 hide_kb
 sleep 1
-tap_text "Note annotations"
+tap_annotate first
 sleep 2
 dump
 if grep -q 'text="Pen"' "$OUT/ui.xml"; then echo "PASS annotation toolbar (Pen/Marker/Eraser) is visible after tapping Note annotations" >> "$OUT/steps.txt"; else echo "FAIL annotation toolbar not visible after tapping Note annotations" >> "$OUT/steps.txt"; fi
@@ -1084,7 +1097,7 @@ read -r IR1 IS1 <<< "$(ink_rows ink-1)"
 if [ "${IR1:--1}" -eq 1 ] && [ "${IS1:--1}" -eq "${IS0:--2}" ]; then echo "PASS note annotations still stored after relaunch ($IS1 stroke(s))" >> "$OUT/steps.txt"; else echo "FAIL note annotations changed after relaunch (layers=$IR1 strokes=$IS1, before $IS0)" >> "$OUT/steps.txt"; fi
 tap_card "Ink CI"
 sleep 3
-tap_text "Note annotations"
+tap_annotate reopened
 sleep 2
 shot 42c-ink-reopened
 adb shell input keyevent KEYCODE_BACK
