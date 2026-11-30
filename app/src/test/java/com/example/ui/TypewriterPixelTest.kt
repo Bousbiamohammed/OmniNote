@@ -245,35 +245,27 @@ class TypewriterPixelTest {
         rule.waitForIdle()
         val root = snap("tw_machine_detail.png")
         val m = cropOf(root, "typewriter_machine")
-        // Ribbon band sits around 25-34% of the 124dp design height.
-        val ribbonY0 = (m.height * 0.25f).toInt()
-        val ribbonY1 = (m.height * 0.34f).toInt()
+        // Ribbon band (design y 14..28 of 72) sits at about 20-39% of the machine height; the upper half is
+        // black fabric, the lower half red fabric (textured, so test hue/brightness, not exact colours).
         var red = 0
-        var darkBand = 0
-        for (y in ribbonY0 until ribbonY1) {
+        var dark = 0
+        for (y in (m.height * 0.20f).toInt() until (m.height * 0.39f).toInt()) {
             for (x in 0 until m.width step 2) {
                 val px = m.getPixel(x, y)
-                if (close(px, 0xFF8E1F1F.toInt(), 60)) red++
-                if (close(px, 0xFF191214.toInt(), 40)) darkBand++
+                val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val bl = px and 0xFF
+                if (r > 70 && r > g * 2 && r > bl * 2) red++
+                if (r < 45 && g < 45 && bl < 45) dark++
             }
         }
         assertTrue("red half of the ribbon visible (red=$red)", red > 30)
-        assertTrue("black half of the ribbon visible (dark=$darkBand)", darkBand > 30)
-        // Key rows live below ~40% of the machine height: chrome rings, dark faces, cream letters.
-        var chrome = 0
-        var face = 0
-        var letter = 0
-        for (y in (m.height * 0.4f).toInt() until m.height step 1) {
-            for (x in 0 until m.width step 1) {
-                val px = m.getPixel(x, y)
-                if (close(px, 0xFFB9BEC4.toInt(), 40)) chrome++
-                if (close(px, 0xFF1A1512.toInt(), 30)) face++
-                if (close(px, 0xFFEDE4D3.toInt(), 60)) letter++
-            }
+        assertTrue("black half of the ribbon visible (dark=$dark)", dark > 30)
+        // No key block: nothing cream-coloured (key letters) in the lower half.
+        var letters = 0
+        for (y in (m.height * 0.5f).toInt() until m.height) for (x in 0 until m.width) {
+            val px = m.getPixel(x, y)
+            if (close(px, 0xFFEDE4D3.toInt(), 25)) letters++
         }
-        assertTrue("chrome key rings visible (chrome=$chrome)", chrome > 40)
-        assertTrue("dark key faces visible (face=$face)", face > 40)
-        assertTrue("cream key letters visible (letter=$letter)", letter > 10)
+        assertTrue("machine draws no key letters (cream px=$letters)", letters < 20)
     }
 
     @Test
@@ -300,8 +292,8 @@ class TypewriterPixelTest {
         val second = snap("tw_ribbon_f1.png")
         val m1 = cropOf(second, "typewriter_machine")
         // The ribbon band region must change as the ribbon feeds and the spools turn.
-        val y0 = (m0.height * 0.25f).toInt()
-        val y1 = (m0.height * 0.34f).toInt()
+        val y0 = (m0.height * 0.20f).toInt()
+        val y1 = (m0.height * 0.39f).toInt()
         var changed = 0
         for (y in y0 until y1) {
             for (x in 0 until m0.width step 2) {
