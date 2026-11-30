@@ -45,4 +45,35 @@ class BackupFileInstrumentedTest {
             file.delete(); bad.delete()
         } finally { src.close(); srcC.close(); dst.close(); dstC.close() }
     }
+
+    /** Real runtime export -> file -> read -> restore into empty databases whose row ids differ: each annotation lands on its own note. */
+    @Test fun inkSurvivesFileBackupAndLandsOnTheCorrectRestoredNote(): Unit = runBlocking {
+        val src = app(); val srcC = canvas(); val dst = app(); val dstC = canvas()
+        try {
+            // shift destination row ids so a wrong id mapping cannot pass by luck
+            dst.noteDao().upsertNoteWithExtractedLinks(NoteEntity(title = "Existing", content = "keep me", syncId = "pre-existing-1"))
+            dst.noteDao().upsertNoteWithExtractedLinks(NoteEntity(title = "Existing 2", content = "keep me too", syncId = "pre-existing-2"))
+            val first = src.noteDao().upsertNoteWithExtractedLinks(NoteEntity(title = "Inked A", content = "alpha body"))
+            val second = src.noteDao().upsertNoteWithExtractedLinks(NoteEntity(title = "Inked B", content = "beta body"))
+            src.noteDao().upsertNoteWithExtractedLinks(NoteEntity(title = "No ink", content = "plain"))
+            val inkA = """{"v":1,"strokes":[{"c":1,"p":[0.1,0.2,0.3,0.4]}],"marker":"A"}"""
+            val inkB = """{"v":1,"strokes":[{"c":2,"p":[0.5,0.6]}],"marker":"B"}"""
+            srcC.noteInkDao().upsert(NoteInkEntity(first, inkA, 10))
+            srcC.noteInkDao().upsert(NoteInkEntity(second, inkB, 20))
+            val file = File(ctx.cacheDir, "omninote-ink-backup-test.json")
+            val uri = Uri.fromFile(file)
+            BackupFiles.writeVerified(ctx, uri, FullBackup.export(src, srcC, null))
+            FullBackup.restore(dst, dstC, null, BackupFiles.read(ctx, uri))
+            val all = dst.noteDao().getAllNotesForExport()
+            assertEquals(5, all.size)
+            val a = all.first { it.title == "Inked A" }; val b = all.first { it.title == "Inked B" }; val n = all.first { it.title == "No ink" }
+            assertEquals(inkA, dstC.noteInkDao().get(a.id)!!.content)
+            assertEquals(inkB, dstC.noteInkDao().get(b.id)!!.content)
+            assertNull(dstC.noteInkDao().get(n.id))
+            assertEquals(2, dstC.noteInkDao().allForBackup().size)
+            // pre-existing notes untouched and without ink
+            assertEquals("keep me", all.first { it.syncId == "pre-existing-1" }.content)
+            file.delete()
+        } finally { src.close(); srcC.close(); dst.close(); dstC.close() }
+    }
 }
