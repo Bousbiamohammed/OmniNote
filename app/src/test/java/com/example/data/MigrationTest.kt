@@ -61,7 +61,7 @@ class MigrationTest {
     /** Opens the file with the real Room database + MIGRATION_2_3 and MIGRATION_3_4; Room validates it against the current v4 schema. */
     private fun migrate(): SupportSQLiteDatabase {
         val room = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
+            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         return room.openHelper.writableDatabase
@@ -108,6 +108,17 @@ class MigrationTest {
         createV2().close()
         val db = migrate()
         db.query("SELECT COUNT(*) FROM notes").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        db.close()
+    }
+
+    @Test fun v4ToV5AddsEmptyPendingTableAndKeepsNotes() {
+        createV2().use { db -> insertV2(db, 5) }
+        val db = migrate() // Room validates the result against the current v5 schema and throws on any mismatch
+        db.query("SELECT COUNT(*) FROM notes").use { c -> c.moveToFirst(); assertEquals(5, c.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM restore_ink_pending").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        db.execSQL("INSERT INTO restore_ink_pending (noteId, syncId, fp, inkContent, inkUpdatedAt, createdAt) VALUES (1, 's', 'f', '{}', 1, 2)")
+        db.query("SELECT COUNT(*) FROM restore_ink_pending").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM restore_ink_summary").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
         db.close()
     }
 }
