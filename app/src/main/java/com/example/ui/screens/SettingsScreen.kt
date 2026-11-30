@@ -78,6 +78,11 @@ fun SettingsScreen(
                         tr("This backup is stored in this app's own cloud space, tied to the Google account you sign in with. It is not Google Drive."),
                         style = MaterialTheme.typography.bodySmall
                     )
+                    Text(
+                        tr("Cloud sync covers notes only. Tasks, drawings and mind maps stay on this phone. The backup file includes them."),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("settings_sync_scope")
+                    )
                     Button(onClick = onOpenBackupAndSync, modifier = Modifier.fillMaxWidth().testTag("settings_open_sync")) {
                         Text(tr("Account, sync and backup file"))
                     }
