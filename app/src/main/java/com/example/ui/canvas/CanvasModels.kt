@@ -250,3 +250,35 @@ object MindMapCodec {
         return out
     }
 }
+
+/**
+ * The ink layer of one text note, wrapped with a fingerprint of what the note looked like when the
+ * ink was drawn (text + font + size + width bucket, computed by the editor). If the fingerprint no
+ * longer matches, the ink may no longer point at the words it circled, and the UI flags it instead
+ * of silently showing circles around the wrong words.
+ */
+object NoteInkCodec {
+    data class Decoded(val strokes: List<InkStroke>, val fingerprint: String?)
+
+    fun encode(strokes: List<InkStroke>, fingerprint: String?): String {
+        val o = JSONObject(DrawingCodec.encode(strokes))
+        if (fingerprint != null) o.put("fp", fingerprint)
+        return o.toString()
+    }
+
+    fun decode(json: String): Decoded {
+        if (json.isBlank()) return Decoded(emptyList(), null)
+        return try {
+            val o = JSONObject(json)
+            Decoded(DrawingCodec.decode(json), if (o.has("fp")) o.getString("fp") else null)
+        } catch (e: Exception) {
+            Decoded(emptyList(), null)
+        }
+    }
+
+    /**
+     * Stale whenever alignment is not proven: the fingerprints differ, or there is no stored
+     * fingerprint at all (unknown alignment). Only an exact match is treated as aligned.
+     */
+    fun isStale(stored: String?, current: String): Boolean = stored != current
+}
