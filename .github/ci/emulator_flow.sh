@@ -90,7 +90,7 @@ assert_home() { dump; if grep -q 'Search notes' "$OUT/ui.xml"; then echo "PASS h
 # The top-bar pen icon has the description "Note annotations"; an active ink layer carries it too, so tap the smallest matching node (the icon)
 tap_annotate() {
   dump
-  cp "$OUT/ui.xml" "$OUT/ui-annotate-$1.xml"
+  cp "$OUT/ui.xml" "$OUT/ui-annotate-$1.txt"
   python3 - <<'PY' > "$OUT/tap.txt"
 import re,xml.etree.ElementTree as ET
 best=None
@@ -122,7 +122,7 @@ adb shell input keyevent KEYCODE_BACK
 sleep 1
 ensure_home "showcase drawing"
 tap_text "Sample drawing"
-sleep 3
+sleep 5
 shot S02-showcase-sample-drawing-open
 tap_text "Back"
 sleep 2
@@ -1089,13 +1089,60 @@ hide_kb
 sleep 1
 tap_annotate first
 sleep 2
+hide_kb
+sleep 1
 dump
+cp "$OUT/ui.xml" "$OUT/ui-annotate-active.txt"   # .txt so the artifact keeps it
 if grep -q 'text="Pen"' "$OUT/ui.xml"; then echo "PASS annotation toolbar (Pen/Marker/Eraser) is visible after tapping Note annotations" >> "$OUT/steps.txt"; else echo "FAIL annotation toolbar not visible after tapping Note annotations" >> "$OUT/steps.txt"; fi
 shot 42a-ink-toolbar
-adb shell input swipe 60 330 260 330 400
-adb shell input swipe 80 380 240 300 400
+# Where is the annotation layer (largest node described as Note annotations, only present while active) and the body text?
+python3 - <<'PY' > "$OUT/ink-bounds.txt"
+import re,xml.etree.ElementTree as ET
+best=None; edits=[]; back=False
+for n in ET.parse('ci-out/ui.xml').iter('node'):
+    b=n.get('bounds') or ''
+    if not b: continue
+    x1,y1,x2,y2=map(int,re.findall(r'\d+',b))
+    if (n.get('content-desc') or '')=='Note annotations':
+        a=(x2-x1)*(y2-y1)
+        if best is None or a>best[0]: best=(a,x1,y1,x2,y2)
+    if (n.get('class') or '').endswith('EditText'): edits.append((x1,y1,x2,y2,(n.get('text') or '')[:30]))
+    if (n.get('content-desc') or '')=='Back' or (n.get('text') or '')=='Back': back=True
+print("layer", *(best[1:] if best else [0,0,0,0]))
+print("edits", len(edits), edits)
+print("back", back)
+PY
+cat "$OUT/ink-bounds.txt"
+read -r _ LX1 LY1 LX2 LY2 < <(grep '^layer' "$OUT/ink-bounds.txt")
+LW=$(( ${LX2:-0} - ${LX1:-0} )); LH=$(( ${LY2:-0} - ${LY1:-0} ))
+if [ "$LW" -ge 120 ] && [ "$LH" -ge 100 ]; then
+  echo "PASS annotation layer has a usable viewport ($LW x $LH at $LX1,$LY1)" >> "$OUT/steps.txt"
+  XA=$(( LX1 + LW / 5 )); XB=$(( LX1 + LW * 4 / 5 )); Y1=$(( LY1 + LH / 3 )); Y2=$(( LY1 + LH / 2 ))
+  adb shell input swipe $XA $Y1 $XB $Y1 400
+  adb shell input swipe $XA $Y2 $XB $(( Y2 - 40 )) 400
+else
+  echo "FAIL annotation layer has no usable viewport while annotating (bounds $LX1,$LY1,$LX2,$LY2); nothing drawn" >> "$OUT/steps.txt"
+fi
 sleep 2
+dump
+cp "$OUT/ui.xml" "$OUT/ui-annotate-after-draw.txt"
+if kb_shown; then echo "FAIL keyboard (IME) is open after drawing in annotation mode" >> "$OUT/steps.txt"; else echo "PASS keyboard stayed closed while drawing in annotation mode" >> "$OUT/steps.txt"; fi
 shot 42b-ink-drawn
+# Leave annotation mode: the body must be editable again and the normal layout must be back.
+tap_annotate drawn
+sleep 2
+dump
+cp "$OUT/ui.xml" "$OUT/ui-annotate-off.txt"
+if python3 - <<'PY'
+import xml.etree.ElementTree as ET,sys
+ok=False
+for n in ET.parse('ci-out/ui.xml').iter('node'):
+    if (n.get('class') or '').endswith('EditText') and 'Circle' in (n.get('text') or '') and n.get('enabled')=='true': ok=True
+sys.exit(0 if ok else 1)
+PY
+then echo "PASS body text field is back and enabled after leaving annotation mode" >> "$OUT/steps.txt"; else echo "FAIL body text field missing or disabled after leaving annotation mode" >> "$OUT/steps.txt"; fi
+if grep -q 'text="H1"' "$OUT/ui.xml" || grep -q 'Text style' "$OUT/ui.xml"; then echo "PASS normal editor layout restored after leaving annotation mode" >> "$OUT/steps.txt"; else echo "FAIL normal editor layout not restored after leaving annotation mode" >> "$OUT/steps.txt"; fi
+shot 42d-ink-annotate-off
 tap_text "Back"
 sleep 2
 read -r IR0 IS0 <<< "$(ink_rows ink-0)"
