@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.CanvasDocEntity
 import com.example.data.NoteEntity
+import com.example.model.graphFitTransform
 import com.example.model.GraphData
 import com.example.model.GraphEdge
 import com.example.model.GraphNode
@@ -170,16 +171,15 @@ fun GraphViewScreen(
     val density = LocalDensity.current
     val minTouchPx = with(density) { 24.dp.toPx() }
 
+    // True once the user pans/zooms themselves: the one-time settle re-fit must not yank their view
+    var userViewportTouched by remember { mutableStateOf(false) }
+    var didSettleFit by remember { mutableStateOf(false) }
+
     fun fitGraphToView() {
-        if (dynamicNodes.isEmpty() || canvasSize == IntSize.Zero) return
-        val minX = dynamicNodes.minOf { it.x }; val maxX = dynamicNodes.maxOf { it.x }
-        val minY = dynamicNodes.minOf { it.y }; val maxY = dynamicNodes.maxOf { it.y }
-        val bw = (maxX - minX).coerceAtLeast(1f) + 160f
-        val bh = (maxY - minY).coerceAtLeast(1f) + 160f
-        val s = minOf(canvasSize.width / bw, canvasSize.height / bh).coerceIn(0.25f, 1.6f)
-        scale = s
-        panX = -(minX + maxX) / 2f * s
-        panY = -(minY + maxY) / 2f * s
+        val fit = graphFitTransform(dynamicNodes, canvasSize.width, canvasSize.height) ?: return
+        scale = fit.first
+        panX = fit.second
+        panY = fit.third
         isSimulating = true
     }
 
@@ -218,7 +218,13 @@ fun GraphViewScreen(
                 if (draggedNodeId == null && energy < 0.1f) {
                     lowEnergyFrames++
                     if (lowEnergyFrames > 120) {
-                        // Graph has settled, temporarily pause loop until user interacts
+                        // Graph has settled: re-fit once, because the first auto-fit ran on
+                        // pre-simulation positions and physics can push nodes out of frame.
+                        if (!didSettleFit && !userViewportTouched) {
+                            didSettleFit = true
+                            fitGraphToView()
+                        }
+                        // temporarily pause loop until user interacts
                         isSimulating = false
                     }
                 } else {
@@ -260,6 +266,7 @@ fun GraphViewScreen(
                 // Pan & Pinch-to-zoom gestures
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
+                        userViewportTouched = true
                         scale = (scale * zoom).coerceIn(0.25f, 4.0f)
                         panX += pan.x
                         panY += pan.y
@@ -285,6 +292,7 @@ fun GraphViewScreen(
                                 openNode(hit)
                             } else {
                                 // double-tap empty space zooms in, keeping the tapped point in place
+                                userViewportTouched = true
                                 val ns = (scale * 1.6f).coerceAtMost(4f)
                                 val vx = (tapOffset.x - size.width / 2f - panX) / scale
                                 val vy = (tapOffset.y - size.height / 2f - panY) / scale
@@ -325,6 +333,7 @@ fun GraphViewScreen(
                                 }
                             } else {
                                 // Background pan drag
+                                userViewportTouched = true
                                 panX += dragAmount.x
                                 panY += dragAmount.y
                             }
@@ -732,7 +741,7 @@ fun GraphViewScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             FloatingActionButton(
-                onClick = { scale = (scale * 1.3f).coerceAtMost(4f) },
+                onClick = { userViewportTouched = true; scale = (scale * 1.3f).coerceAtMost(4f) },
                 containerColor = Color(0xFF1E293B),
                 contentColor = Color.White,
                 shape = CircleShape,
@@ -745,7 +754,7 @@ fun GraphViewScreen(
             }
 
             FloatingActionButton(
-                onClick = { scale = (scale / 1.3f).coerceAtLeast(0.25f) },
+                onClick = { userViewportTouched = true; scale = (scale / 1.3f).coerceAtLeast(0.25f) },
                 containerColor = Color(0xFF1E293B),
                 contentColor = Color.White,
                 shape = CircleShape,
