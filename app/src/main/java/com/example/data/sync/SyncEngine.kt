@@ -101,7 +101,7 @@ class SyncEngine(
         val tombResult = cloud.getTombstones()
         val tombstonesWork = tombResult.isSuccess
         val tombstones = tombResult.getOrNull() ?: emptySet()
-        val planned = SyncPlanner.plan(local, remote, marks, pending, tombstones, com.example.data.DemoSeed.pristineIds(local))
+        val planned = SyncPlanner.plan(local, remote, marks, pending, tombstones, pristineDemo = com.example.data.DemoSeed.pristineIds(local))
         // Without the user's go-ahead for this account the sync only downloads new notes: nothing is uploaded or changed here.
         val actions = if (consent) planned else SyncPlanner.restrictToDownloads(planned)
 
