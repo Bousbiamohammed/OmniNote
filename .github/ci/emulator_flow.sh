@@ -87,6 +87,13 @@ tap_edit() {
 : > "$OUT/steps.txt"
 # Is this the home screen (search bar visible)?
 assert_home() { dump; if grep -q 'Search notes' "$OUT/ui.xml"; then echo "PASS home screen ($1)" >> "$OUT/steps.txt"; else echo "FAIL not on home screen ($1)" >> "$OUT/steps.txt"; fi; }
+# Known-screen reset at the start of an independent section: if we are not on home, log it and restart the app (data stays), so one stray step cannot cascade
+ensure_home() {
+  dump
+  if grep -q 'Search notes' "$OUT/ui.xml"; then return 0; fi
+  echo "NOTE not on home before section ($1): restarting the app to a known screen (previous section left it elsewhere)" >> "$OUT/steps.txt"
+  adb shell am force-stop $PKG; sleep 2; adb shell am start -n "$ACT" > /dev/null 2>&1; sleep 8
+}
 
 assert_fg "home before new note"
 assert_home "before new note"
@@ -398,17 +405,16 @@ else:
     else: print("PASS home end of list: nothing sits under the floating Create and + buttons (floating top y=%d)"%top)
 PY
 # Per-note task progress on the shipped "My day" sample (5 open tasks, none done): check the count, tick one in Preview, check again
-for _i in 1 2 3 4 5 6 7 8 9 10; do adb shell input swipe 180 200 180 700 200; done
+tap_text "Search notes"
 sleep 1
+adb shell input text "My%sday"
+sleep 3
+hide_kb
 FOUNDDAY=0
-for _i in 1 2 3 4 5 6 7 8; do
-  dump
-  if grep -q 'My day' "$OUT/ui.xml"; then FOUNDDAY=1; break; fi
-  adb shell input swipe 180 520 180 250 300
-  sleep 1
-done
+dump
+if grep -q 'My day' "$OUT/ui.xml"; then FOUNDDAY=1; fi
 shot 13c0-home-my-day-card
-tap_card "My day"
+tap_text "My day"
 sleep 3
 dump
 grep -o 'text="[^"]*"' "$OUT/ui.xml" > "$OUT/texts-progress1.txt"
@@ -433,12 +439,19 @@ dump
 grep -o 'text="[^"]*"' "$OUT/ui.xml" > "$OUT/texts-progress2.txt"
 shot 13e-note-task-progress-1-of-5
 grep -q '1 of 5 completed' "$OUT/texts-progress2.txt" && echo "PASS ticking a task in Preview changed the note progress to 1 of 5 completed" >> "$OUT/steps.txt" || echo "FAIL progress after ticking a task is not 1 of 5 (see texts-progress2.txt)" >> "$OUT/steps.txt"
+hide_kb
 adb shell input keyevent KEYCODE_BACK
 sleep 2
-tap_text "Back"
-sleep 2
 assert_home "after task note"
+ensure_home "after task progress"
 shot 13f-home-task-note-card
+# clear the search text typed above so the rest of the flow starts from the full list
+tap_text "My day"
+sleep 1
+adb shell input keyevent KEYCODE_MOVE_END
+for _k in 1 2 3 4 5 6 7 8; do adb shell input keyevent KEYCODE_DEL; done
+hide_kb
+sleep 1
 tap_text "Colour"
 sleep 1
 shot 14-colour-menu
@@ -962,6 +975,7 @@ else
   echo "UNVERIFIED arabic: this emulator image cannot set the clipboard (cmd clipboard output: $(head -c 120 "$OUT/clip-set.txt" | tr '\n' ' '))" >> "$OUT/steps.txt"
 fi
 
+ensure_home "text style section"
 # ---- Text style (size, colour, font) kept in the note, and drawing preview on the home card ----
 hide_kb
 assert_home "before style note"
@@ -1042,12 +1056,17 @@ except Exception as e:
     print(-1, -1)
 PY
 }
+ensure_home "ink section"
 assert_home "before ink note"
 add_note "Ink%sCI" "Circle%sthis%sword%sand%sunderline%sthis%sline."
 tap_card "Ink CI"
 sleep 3
+hide_kb
+sleep 1
 tap_text "Note annotations"
 sleep 2
+dump
+if grep -q 'text="Pen"' "$OUT/ui.xml"; then echo "PASS annotation toolbar (Pen/Marker/Eraser) is visible after tapping Note annotations" >> "$OUT/steps.txt"; else echo "FAIL annotation toolbar not visible after tapping Note annotations" >> "$OUT/steps.txt"; fi
 shot 42a-ink-toolbar
 adb shell input swipe 60 330 260 330 400
 adb shell input swipe 80 380 240 300 400
