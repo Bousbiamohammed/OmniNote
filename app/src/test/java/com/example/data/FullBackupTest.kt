@@ -181,4 +181,76 @@ class FullBackupTest {
         assertEquals(before, counts(dst, dstCanvas))
         assertEquals("old", dstCanvas.dao().allForBackup().single().title)
     }
+
+    private val inkJson = """{"strokes":[{"c":1,"p":[1,2,3]}],"fp":"fp-1"}"""
+
+    @Test fun noteInkRoundTripsByNoteSyncIdNotRowId() = runBlocking {
+        val ids = seed()
+        val alphaId = ids[0]
+        srcCanvas.noteInkDao().upsert(NoteInkEntity(alphaId, inkJson, 77))
+        val text = FullBackup.export(src, srcCanvas, null)
+        val o = JSONObject(text)
+        assertEquals(1, o.getJSONArray("noteInk").length()); assertEquals(1, o.getJSONObject("counts").getInt("noteInk"))
+        // destination row ids differ from the source ids
+        dst.noteDao().insertNoteIgnore(NoteEntity(title = "pre-existing", content = "keep me", syncId = "pre-1"))
+        FullBackup.restore(dst, dstCanvas, null, text)
+        val alphaSync = src.noteDao().getAllNotesForExport().first { it.id == alphaId }.syncId
+        val newAlpha = dst.noteDao().getAllNotesForExport().first { it.syncId == alphaSync }
+        val restored = dstCanvas.noteInkDao().get(newAlpha.id)
+        assertNotNull("ink restored for the remapped note id", restored)
+        assertEquals(inkJson, restored!!.content); assertEquals(77L, restored.updatedAt)
+        assertEquals(1, dstCanvas.noteInkDao().allForBackup().size)
+        // restoring again must not duplicate or overwrite
+        dstCanvas.noteInkDao().upsert(NoteInkEntity(newAlpha.id, """{"strokes":[]}""", 99))
+        FullBackup.restore(dst, dstCanvas, null, text)
+        assertEquals("""{"strokes":[]}""", dstCanvas.noteInkDao().get(newAlpha.id)!!.content)
+    }
+
+    @Test fun backupWithoutNoteInkSectionStillRestores() = runBlocking {
+        seed()
+        val o = JSONObject(FullBackup.export(src, srcCanvas, null))
+        o.remove("noteInk"); o.getJSONObject("counts").remove("noteInk")
+        val r = FullBackup.restore(dst, dstCanvas, null, o.toString())
+        assertEquals(3, r.notesAdded)
+        assertEquals(0, dstCanvas.noteInkDao().allForBackup().size)
+    }
+
+    @Test fun annotationPointingAtMissingNoteIsRejectedBeforeAnyWrite() = runBlocking {
+        seed()
+        val o = JSONObject(FullBackup.export(src, srcCanvas, null))
+        o.put("noteInk", org.json.JSONArray().put(JSONObject().put("noteSyncId", "nope").put("content", inkJson).put("updatedAt", 1)))
+        o.getJSONObject("counts").put("noteInk", 1)
+        try { FullBackup.restore(dst, dstCanvas, null, o.toString()); fail("must reject") } catch (e: BackupFormatException) { /* expected */ }
+        assertEquals(0, dst.noteDao().getAllNotesForExport().size)
+        assertEquals(0, dstCanvas.dao().allForBackup().size)
+    }
+
+    @Test fun restoreHoldsTheLifecycleLockSoNoDeleteCanInterleave() = runBlocking {
+        val ids = seed()
+        srcCanvas.noteInkDao().upsert(NoteInkEntity(ids[0], inkJson, 1))
+        val text = FullBackup.export(src, srcCanvas, null)
+        var lockFreeDuringRestore: Boolean? = null
+        FullBackup.afterNotesWrittenForTest = {
+            // A delete or ink save would need this same lock; it must be unavailable in the window between notes and ink.
+            val got = NoteLifecycle.lock.tryLock()
+            if (got) NoteLifecycle.lock.unlock()
+            lockFreeDuringRestore = got
+        }
+        try { FullBackup.restore(dst, dstCanvas, null, text) } finally { FullBackup.afterNotesWrittenForTest = null }
+        assertEquals("lock must be held during restore", false, lockFreeDuringRestore)
+        assertTrue("lock released after restore", NoteLifecycle.lock.tryLock().also { if (it) NoteLifecycle.lock.unlock() })
+    }
+
+    @Test fun pruneRemovesOnlyInkWhoseNoteRowIsGone() = runBlocking {
+        val ids = seed() // ids[2] is a trashed note: it keeps its layer
+        val cd = srcCanvas.noteInkDao()
+        cd.upsert(NoteInkEntity(ids[0], inkJson, 1)); cd.upsert(NoteInkEntity(ids[2], inkJson, 2)); cd.upsert(NoteInkEntity(9999L, inkJson, 3))
+        val removed = NoteLifecycle.pruneOrphanInk(src, srcCanvas)
+        assertEquals(1, removed)
+        assertEquals(setOf(ids[0], ids[2]), cd.allNoteIds().toSet())
+        // deleted for good: the layer goes on the next prune, and a later save cannot recreate it without a row
+        src.noteDao().deletePermanently(ids[0])
+        assertEquals(1, NoteLifecycle.pruneOrphanInk(src, srcCanvas))
+        assertEquals(setOf(ids[2]), cd.allNoteIds().toSet())
+    }
 }
