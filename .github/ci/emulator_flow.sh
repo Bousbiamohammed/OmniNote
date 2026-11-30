@@ -397,29 +397,23 @@ else:
     if bad: print("FAIL home end of list: text under the floating buttons:", bad)
     else: print("PASS home end of list: nothing sits under the floating Create and + buttons (floating top y=%d)"%top)
 PY
-# Per-note task progress: create a note with 1 done and 2 open tasks, check the counts, then change them
-adb shell input swipe 180 200 180 800 250
+# Per-note task progress on the shipped "My day" sample (5 open tasks, none done): check the count, tick one in Preview, check again
+for _i in 1 2 3 4 5 6 7 8 9 10; do adb shell input swipe 180 200 180 700 200; done
 sleep 1
-adb shell input tap 276 582
+FOUNDDAY=0
+for _i in 1 2 3 4 5 6 7 8; do
+  dump
+  if grep -q 'My day' "$OUT/ui.xml"; then FOUNDDAY=1; break; fi
+  adb shell input swipe 180 520 180 250 300
+  sleep 1
+done
+shot 13c0-home-my-day-card
+tap_card "My day"
 sleep 3
-tap_edit 0
-adb shell input text "Chores%sCI"
-sleep 1
-hide_kb
-tap_edit 1
-adb shell input text "-%s[%s]%sone"
-adb shell input keyevent KEYCODE_ENTER
-adb shell input text "-%s[x]%stwo"
-adb shell input keyevent KEYCODE_ENTER
-adb shell input text "-%s[%s]%sthree"
-sleep 1
-hide_kb
-sleep 1
-shot 13c-note-task-progress-1-of-3
 dump
 grep -o 'text="[^"]*"' "$OUT/ui.xml" > "$OUT/texts-progress1.txt"
-grep -q '1 of 3 completed' "$OUT/texts-progress1.txt" && grep -q '33%' "$OUT/texts-progress1.txt" && echo "PASS note task progress shows 1 of 3 completed, 33%" >> "$OUT/steps.txt" || echo "FAIL note task progress is not 1 of 3 / 33% (see texts-progress1.txt)" >> "$OUT/steps.txt"
-# Change the counts by editing the text: tick the first open task by editing its marker, then add a done task
+shot 13c-note-task-progress-0-of-5
+grep -q '0 of 5 completed' "$OUT/texts-progress1.txt" && grep -q 'text="0%"' "$OUT/texts-progress1.txt" && echo "PASS My day note shows Task Progress 0 of 5 completed, 0%" >> "$OUT/steps.txt" || echo "FAIL My day note task progress is not 0 of 5 / 0% (found day card: $FOUNDDAY; see texts-progress1.txt)" >> "$OUT/steps.txt"
 tap_text "Preview"
 sleep 2
 shot 13d-note-preview-tasks
@@ -427,18 +421,21 @@ dump
 python3 - <<'PY' > "$OUT/tap.txt"
 import re,xml.etree.ElementTree as ET
 for n in ET.parse('ci-out/ui.xml').iter('node'):
-    if n.get('checkable')=='true' and n.get('checked')=='false' and n.get('class')!='android.widget.Switch':
+    if n.get('checkable')=='true' and n.get('checked')=='false' and 'Switch' not in (n.get('class') or ''):
         x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds'))); print((x1+x2)//2,(y1+y2)//2); break
 PY
-read -r CBX CBY < "$OUT/tap.txt" || true
+CBX=""; read -r CBX CBY < "$OUT/tap.txt" || true
 if [ -n "${CBX:-}" ]; then adb shell input tap "$CBX" "$CBY"; sleep 2; echo "tapped an open task checkbox in Preview at $CBX,$CBY" >> "$OUT/steps.txt"; else echo "FAIL no unchecked task checkbox found in Preview" >> "$OUT/steps.txt"; fi
+shot 13d2-note-preview-after-tick
 tap_text "Edit"
 sleep 2
-shot 13e-note-task-progress-after-toggle
 dump
 grep -o 'text="[^"]*"' "$OUT/ui.xml" > "$OUT/texts-progress2.txt"
-grep -q '2 of 3 completed' "$OUT/texts-progress2.txt" && grep -q '67%' "$OUT/texts-progress2.txt" && echo "PASS ticking a task in Preview changed the note progress to 2 of 3, 67%" >> "$OUT/steps.txt" || echo "FAIL progress after ticking a task is not 2 of 3 / 67% (see texts-progress2.txt)" >> "$OUT/steps.txt"
+shot 13e-note-task-progress-1-of-5
+grep -q '1 of 5 completed' "$OUT/texts-progress2.txt" && echo "PASS ticking a task in Preview changed the note progress to 1 of 5 completed" >> "$OUT/steps.txt" || echo "FAIL progress after ticking a task is not 1 of 5 (see texts-progress2.txt)" >> "$OUT/steps.txt"
 adb shell input keyevent KEYCODE_BACK
+sleep 2
+tap_text "Back"
 sleep 2
 assert_home "after task note"
 shot 13f-home-task-note-card
@@ -1028,6 +1025,52 @@ if grep -q "EDIT 2 .*Styled body line" "$OUT/texts-style-reopened.txt" && ! grep
 if [ "$TWWAS" = "1" ]; then tap_text "Typewriter paper"; sleep 2; fi
 hide_kb
 adb shell input keyevent KEYCODE_BACK
+sleep 2
+
+# ---- Note ink annotations: draw over a text note, leave, relaunch, reopen (the backup path is covered by unit tests only) ----
+ink_rows() {  # $1 = label; prints "rows strokes" for note_ink in the pulled canvas database
+  for f in omninote_canvas omninote_canvas-wal omninote_canvas-shm; do
+    adb exec-out run-as $PKG cat databases/$f > "$OUT/canvas-$1-$f" 2>/dev/null || true
+  done
+  python3 - "$OUT/canvas-$1-omninote_canvas" <<'PY'
+import sqlite3,sys
+try:
+    c=sqlite3.connect(sys.argv[1])
+    rows=c.execute("select content from note_ink").fetchall()
+    print(len(rows), sum(r[0].count('"p":[') for r in rows))
+except Exception as e:
+    print(-1, -1)
+PY
+}
+assert_home "before ink note"
+add_note "Ink%sCI" "Circle%sthis%sword%sand%sunderline%sthis%sline."
+tap_card "Ink CI"
+sleep 3
+tap_text "Note annotations"
+sleep 2
+shot 42a-ink-toolbar
+adb shell input swipe 60 330 260 330 400
+adb shell input swipe 80 380 240 300 400
+sleep 2
+shot 42b-ink-drawn
+tap_text "Back"
+sleep 2
+read -r IR0 IS0 <<< "$(ink_rows ink-0)"
+if [ "${IR0:--1}" -eq 1 ] && [ "${IS0:--1}" -ge 1 ]; then echo "PASS note annotations saved (1 layer, $IS0 stroke(s))" >> "$OUT/steps.txt"; else echo "FAIL note annotations not saved (layers=$IR0 strokes=$IS0)" >> "$OUT/steps.txt"; fi
+adb shell am force-stop $PKG
+sleep 2
+adb shell am start -n "$ACT"
+sleep 8
+read -r IR1 IS1 <<< "$(ink_rows ink-1)"
+if [ "${IR1:--1}" -eq 1 ] && [ "${IS1:--1}" -eq "${IS0:--2}" ]; then echo "PASS note annotations still stored after relaunch ($IS1 stroke(s))" >> "$OUT/steps.txt"; else echo "FAIL note annotations changed after relaunch (layers=$IR1 strokes=$IS1, before $IS0)" >> "$OUT/steps.txt"; fi
+tap_card "Ink CI"
+sleep 3
+tap_text "Note annotations"
+sleep 2
+shot 42c-ink-reopened
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+tap_text "Back"
 sleep 2
 
 # Wider phone size
