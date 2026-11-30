@@ -14,15 +14,15 @@ class GraphLabelTest {
         fun hit(o: R) = l < o.r && r > o.l && t < o.b && b > o.t
     }
 
-    private fun rect(n: GraphNode, scale: Float, cxOff: Float, byOff: Float): R {
-        val title = if (n.title.length > 20) n.title.take(18) + "…" else n.title
+    private fun rect(title: String, n: GraphNode, scale: Float, cxOff: Float, byOff: Float, bold: Boolean = false): R {
         val textSize = (14f * scale).coerceIn(12f, 26f)
-        val w = title.length * textSize * 0.62f
+        val m = com.example.model.ConservativeGraphLabelMeasure
+        val w = m.width(title, textSize, bold)
         val padH = 8f * scale
         val padV = 4f * scale
         val cx = n.x * scale + cxOff
         val by = n.y * scale + byOff
-        return R(cx - w / 2f - padH, by - 0.8f * textSize - padV, cx + w / 2f + padH, by + 0.2f * textSize + padV)
+        return R(cx - w / 2f - padH, by + m.ascent(textSize) - padV, cx + w / 2f + padH, by + m.descent(textSize) + padV)
     }
 
     private val ring = (0 until 10).map { i ->
@@ -38,7 +38,7 @@ class GraphLabelTest {
         val s = graphFitTransform(ring, 720, 1480)!!.first
         val plan = planGraphLabels(ring, s, null, emptySet(), "")
         assertTrue(plan.size >= 8)
-        val rects = plan.values.map { pl -> rect(ring.first { it.id == pl.nodeId }, s, pl.cxOffset, pl.baselineOffset) }
+        val rects = plan.values.map { pl -> rect(pl.title, ring.first { it.id == pl.nodeId }, s, pl.cxOffset, pl.baselineOffset) }
         for (i in rects.indices) for (j in i + 1 until rects.size) {
             assertFalse(rects[i].hit(rects[j]))
         }
@@ -49,7 +49,7 @@ class GraphLabelTest {
         val s = graphFitTransform(ring, 720, 1480)!!.first
         val plan = planGraphLabels(ring, s, null, emptySet(), "")
         plan.values.forEach { pl ->
-            val r = rect(ring.first { it.id == pl.nodeId }, s, pl.cxOffset, pl.baselineOffset)
+            val r = rect(pl.title, ring.first { it.id == pl.nodeId }, s, pl.cxOffset, pl.baselineOffset)
             ring.filter { it.id != pl.nodeId }.forEach { n ->
                 val cx = n.x * s; val cy = n.y * s
                 assertFalse(cx > r.l && cx < r.r && cy > r.t && cy < r.b)
@@ -68,7 +68,7 @@ class GraphLabelTest {
         val stacked = (0 until 10).map { i -> GraphNode(i + 1L, "Stacked $i", "", "", x = 0f, y = 0f, radius = 24f) }
         val plan = planGraphLabels(stacked, 1f, null, emptySet(), "")
         assertTrue(plan.isNotEmpty())
-        val rects = plan.values.map { pl -> rect(stacked.first { it.id == pl.nodeId }, 1f, pl.cxOffset, pl.baselineOffset) }
+        val rects = plan.values.map { pl -> rect(pl.title, stacked.first { it.id == pl.nodeId }, 1f, pl.cxOffset, pl.baselineOffset) }
         for (i in rects.indices) for (j in i + 1 until rects.size) {
             assertFalse(rects[i].hit(rects[j]))
         }
@@ -77,5 +77,65 @@ class GraphLabelTest {
     @Test
     fun `zoomed out below label threshold shows no labels`() {
         assertTrue(planGraphLabels(ring, 0.4f, null, emptySet(), "").isEmpty())
+    }
+
+    @Test
+    fun `placed labels stay fully inside the viewport`() {
+        val fit = graphFitTransform(ring, 720, 1480)!!
+        val plan = planGraphLabels(ring, fit.first, null, emptySet(), "",
+            viewportWidth = 720, viewportHeight = 1480, panX = fit.second, panY = fit.third)
+        assertTrue(plan.size >= 8)
+        val vl = -720 / 2f - fit.second; val vr = 720 / 2f - fit.second
+        val vt = -1480 / 2f - fit.third; val vb = 1480 / 2f - fit.third
+        plan.values.forEach { pl ->
+            val r = rect(pl.title, ring.first { it.id == pl.nodeId }, fit.first, pl.cxOffset, pl.baselineOffset)
+            assertTrue(r.l >= vl && r.r <= vr && r.t >= vt && r.b <= vb)
+        }
+    }
+
+    @Test
+    fun `planner respects the supplied measurer for wide glyphs`() {
+        val wide = object : com.example.model.GraphLabelMeasure {
+            override fun width(title: String, textSize: Float, bold: Boolean) = title.length * textSize * 1.3f
+            override fun ascent(textSize: Float) = -1.0f * textSize
+            override fun descent(textSize: Float) = 0.4f * textSize
+        }
+        val narrowPlan = planGraphLabels(ring, 1f, null, emptySet(), "")
+        val widePlan = planGraphLabels(ring, 1f, null, emptySet(), "", wide)
+        val rects = widePlan.values.map { pl ->
+            rect(ring.first { it.id == pl.nodeId }, 1f, pl.cxOffset, pl.baselineOffset)
+        }
+        for (i in rects.indices) for (j in i + 1 until rects.size) {
+            assertFalse(rects[i].hit(rects[j]))
+        }
+        assertTrue(widePlan.size <= narrowPlan.size)
+    }
+
+    @Test
+    fun `edge node gets shortened in-viewport label, never clipped`() {
+        val edge = GraphNode(50, "A very long English practice title here", "", "", x = 330f, y = 0f, radius = 24f)
+        val plan = planGraphLabels(listOf(edge), 1f, null, emptySet(), "",
+            viewportWidth = 720, viewportHeight = 1480, panX = 0f, panY = 0f)
+        val pl = plan[50L]!!
+        val r = rect(pl.title, edge, 1f, pl.cxOffset, pl.baselineOffset)
+        assertTrue(r.l >= -360f && r.r <= 360f && r.t >= -740f && r.b <= 740f)
+        assertTrue(pl.title.length < edge.title.length)
+    }
+
+    @Test
+    fun `off-screen node gets no pill, selected on-screen node always does`() {
+        val far = GraphNode(51, "Far away", "", "", x = 5000f, y = 0f, radius = 24f)
+        val edge = GraphNode(50, "Edge", "", "", x = 330f, y = 0f, radius = 24f)
+        val plan = planGraphLabels(listOf(far, edge), 1f, 51L, emptySet(), "",
+            viewportWidth = 720, viewportHeight = 1480, panX = 0f, panY = 0f)
+        assertFalse(plan.containsKey(51L))
+        assertTrue(plan.containsKey(50L))
+    }
+
+    @Test
+    fun `selected label always placed even when nodes are stacked`() {
+        val stacked = (0 until 10).map { i -> GraphNode(i + 1L, "Stacked $i", "", "", x = 0f, y = 0f, radius = 24f) }
+        val plan = planGraphLabels(stacked, 1f, 3L, emptySet(), "")
+        assertTrue(plan.containsKey(3L))
     }
 }
