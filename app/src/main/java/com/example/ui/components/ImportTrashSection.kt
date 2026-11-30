@@ -92,7 +92,7 @@ fun ImportTrashSection(currentUser: FirebaseUser?) {
             ) { Text(tr("Sign in with Outlook / Microsoft")) }
             if (!com.example.auth.AuthManager.MICROSOFT_SIGN_IN_CONFIGURED) {
                 Text(
-                    "Outlook / Microsoft sign-in is not available yet. It needs a one-time setup of the app's cloud project. Google sign-in works.",
+                    "Outlook / Microsoft sign-in is not available yet. It needs a one-time setup of the app's cloud project.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
