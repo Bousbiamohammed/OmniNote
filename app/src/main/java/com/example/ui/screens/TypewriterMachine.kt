@@ -166,6 +166,21 @@ fun TypewriterMachineView(
             cap = StrokeCap.Round
         )
 
+        // Metal gear on the right of the body: teeth turn with every typed character.
+        run {
+            val gc = Offset(w - 34 * d, 78 * d)
+            val gr = 13 * d
+            val teeth = 12
+            for (i in 0 until teeth) {
+                val ang = Math.toRadians((spoolTurn * 0.6f + i * 360f / teeth).toDouble())
+                val cx = gc.x + Math.cos(ang).toFloat() * gr
+                val cy = gc.y + Math.sin(ang).toFloat() * gr
+                drawCircle(Color(0xFF6D7278), 2.6f * d, Offset(cx, cy))
+            }
+            drawCircle(Color(0xFF8E959B), gr - 1.5f * d, gc)
+            drawCircle(Color(0xFF3B3F43), gr * 0.45f, gc)
+            drawCircle(Color(0xFFB9BEC4), gr * 0.18f, gc)
+        }
         // Typebar fan: thin metal arms from the basket to the ribbon point.
         val fanOrigin = Offset(w / 2f, 96 * d)
         for (i in -5..5) {
