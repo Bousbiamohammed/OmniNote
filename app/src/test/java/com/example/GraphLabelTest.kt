@@ -14,9 +14,8 @@ class GraphLabelTest {
         fun hit(o: R) = l < o.r && r > o.l && t < o.b && b > o.t
     }
 
-    private fun rect(title: String, n: GraphNode, scale: Float, cxOff: Float, byOff: Float, bold: Boolean = false): R {
+    private fun rect(title: String, n: GraphNode, scale: Float, cxOff: Float, byOff: Float, bold: Boolean = false, m: com.example.model.GraphLabelMeasure = com.example.model.ConservativeGraphLabelMeasure): R {
         val textSize = (14f * scale).coerceIn(12f, 26f)
-        val m = com.example.model.ConservativeGraphLabelMeasure
         val w = m.width(title, textSize, bold)
         val padH = 8f * scale
         val padV = 4f * scale
@@ -103,7 +102,7 @@ class GraphLabelTest {
         val narrowPlan = planGraphLabels(ring, 1f, null, emptySet(), "")
         val widePlan = planGraphLabels(ring, 1f, null, emptySet(), "", wide)
         val rects = widePlan.values.map { pl ->
-            rect(ring.first { it.id == pl.nodeId }, 1f, pl.cxOffset, pl.baselineOffset)
+            rect(pl.title, ring.first { it.id == pl.nodeId }, 1f, pl.cxOffset, pl.baselineOffset, m = wide)
         }
         for (i in rects.indices) for (j in i + 1 until rects.size) {
             assertFalse(rects[i].hit(rects[j]))
@@ -123,10 +122,23 @@ class GraphLabelTest {
     }
 
     @Test
-    fun `off-screen node gets no pill, selected on-screen node always does`() {
+    fun `off-screen selected node gets no pill and focus dims the rest`() {
+        // Selected node is fully off-screen: its title shows in the detail card, and the
+        // focus rule dims every unrelated node, so no pills are planned at all.
         val far = GraphNode(51, "Far away", "", "", x = 5000f, y = 0f, radius = 24f)
         val edge = GraphNode(50, "Edge", "", "", x = 330f, y = 0f, radius = 24f)
         val plan = planGraphLabels(listOf(far, edge), 1f, 51L, emptySet(), "",
+            viewportWidth = 720, viewportHeight = 1480, panX = 0f, panY = 0f)
+        assertFalse(plan.containsKey(51L))
+        assertFalse(plan.containsKey(50L))
+    }
+
+    @Test
+    fun `unselected off-screen node gets no pill while on-screen nodes keep theirs`() {
+        // No selection: the off-screen node is skipped, the on-screen node is unaffected.
+        val far = GraphNode(51, "Far away", "", "", x = 5000f, y = 0f, radius = 24f)
+        val edge = GraphNode(50, "Edge", "", "", x = 330f, y = 0f, radius = 24f)
+        val plan = planGraphLabels(listOf(far, edge), 1f, null, emptySet(), "",
             viewportWidth = 720, viewportHeight = 1480, panX = 0f, panY = 0f)
         assertFalse(plan.containsKey(51L))
         assertTrue(plan.containsKey(50L))
@@ -137,5 +149,18 @@ class GraphLabelTest {
         val stacked = (0 until 10).map { i -> GraphNode(i + 1L, "Stacked $i", "", "", x = 0f, y = 0f, radius = 24f) }
         val plan = planGraphLabels(stacked, 1f, 3L, emptySet(), "")
         assertTrue(plan.containsKey(3L))
+    }
+
+    @Test
+    fun `selected on-screen edge node always gets a pill inside the viewport`() {
+        val far = GraphNode(51, "Far away", "", "", x = 5000f, y = 0f, radius = 24f)
+        val edge = GraphNode(50, "Edge", "", "", x = 330f, y = 0f, radius = 24f)
+        val plan = planGraphLabels(listOf(far, edge), 1f, 50L, emptySet(), "",
+            viewportWidth = 720, viewportHeight = 1480, panX = 0f, panY = 0f)
+        assertTrue(plan.containsKey(50L))
+        assertFalse(plan.containsKey(51L))
+        val pl = plan[50L]!!
+        val r = rect(pl.title, edge, 1f, pl.cxOffset, pl.baselineOffset)
+        assertTrue(r.l >= -360f && r.r <= 360f && r.t >= -740f && r.b <= 740f)
     }
 }
