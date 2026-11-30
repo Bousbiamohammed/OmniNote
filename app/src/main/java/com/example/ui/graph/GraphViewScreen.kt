@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.CanvasDocEntity
 import com.example.data.NoteEntity
 import com.example.model.graphFitTransform
+import com.example.model.planGraphLabels
 import com.example.model.GraphData
 import com.example.model.GraphEdge
 import com.example.model.GraphNode
@@ -412,6 +413,7 @@ fun GraphViewScreen(
             }
 
             // 2. Draw Nodes
+            val labelPlan = planGraphLabels(dynamicNodes, scale, selectedNodeId, connectedNodeIds, searchQuery)
             dynamicNodes.forEach { node ->
                 val p = Offset(center.x + node.x * scale, center.y + node.y * scale)
                 val isSelected = selectedNodeId == node.id
@@ -477,43 +479,47 @@ fun GraphViewScreen(
                     }
                 }
 
-                // Node Title Label
-                val shouldShowLabel = scale >= 0.55f || isSelected || isConnected || matchesSearch
-                if (shouldShowLabel && !isDimmed) {
-                    drawContext.canvas.nativeCanvas.apply {
-                        val textPaint = android.graphics.Paint().apply {
-                            color = android.graphics.Color.WHITE
-                            textSize = (14f * scale).coerceIn(12f, 26f)
-                            isAntiAlias = true
-                            textAlign = android.graphics.Paint.Align.CENTER
-                            typeface = android.graphics.Typeface.create(
-                                android.graphics.Typeface.DEFAULT,
-                                if (isSelected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
-                            )
-                        }
+            }
 
-                        val displayTitle = if (node.title.length > 20) node.title.take(18) + "…" else node.title
-                        val textY = p.y + (node.radius + 16f) * scale
-
-                        // Draw neat dark background pill for label
-                        val textWidth = textPaint.measureText(displayTitle)
-                        val pillPaddingH = 8f * scale
-                        val pillPaddingV = 4f * scale
-                        val bgPaint = android.graphics.Paint().apply {
-                            color = android.graphics.Color.argb(210, 15, 23, 42)
-                            isAntiAlias = true
-                        }
-                        val pillRect = android.graphics.RectF(
-                            p.x - textWidth / 2f - pillPaddingH,
-                            textY + textPaint.fontMetrics.ascent - pillPaddingV,
-                            p.x + textWidth / 2f + pillPaddingH,
-                            textY + textPaint.fontMetrics.descent + pillPaddingV
+            // 3. Draw Node Title Labels in a SECOND pass, so labels stay on top of every
+            // node circle; each sits in the collision-free slot chosen by planGraphLabels.
+            dynamicNodes.forEach { node ->
+                val labelPlacement = labelPlan[node.id] ?: return@forEach
+                val p = Offset(center.x + node.x * scale, center.y + node.y * scale)
+                drawContext.canvas.nativeCanvas.apply {
+                    val textPaint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.WHITE
+                        textSize = (14f * scale).coerceIn(12f, 26f)
+                        isAntiAlias = true
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        typeface = android.graphics.Typeface.create(
+                            android.graphics.Typeface.DEFAULT,
+                            if (selectedNodeId == node.id) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
                         )
-                        drawRoundRect(pillRect, 8f * scale, 8f * scale, bgPaint)
-
-                        // Draw label text
-                        drawText(displayTitle, p.x, textY, textPaint)
                     }
+
+                    val displayTitle = if (node.title.length > 20) node.title.take(18) + "…" else node.title
+                    val textY = p.y + labelPlacement.baselineOffset
+
+                    // Draw neat dark background pill for label
+                    val textWidth = textPaint.measureText(displayTitle)
+                    val pillPaddingH = 8f * scale
+                    val pillPaddingV = 4f * scale
+                    val bgPaint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.argb(210, 15, 23, 42)
+                        isAntiAlias = true
+                    }
+                    val labelCx = p.x + labelPlacement.cxOffset
+                    val pillRect = android.graphics.RectF(
+                        labelCx - textWidth / 2f - pillPaddingH,
+                        textY + textPaint.fontMetrics.ascent - pillPaddingV,
+                        labelCx + textWidth / 2f + pillPaddingH,
+                        textY + textPaint.fontMetrics.descent + pillPaddingV
+                    )
+                    drawRoundRect(pillRect, 8f * scale, 8f * scale, bgPaint)
+
+                    // Draw label text
+                    drawText(displayTitle, labelCx, textY, textPaint)
                 }
             }
         }
