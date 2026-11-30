@@ -58,10 +58,10 @@ class MigrationTest {
         return h.writableDatabase
     }
 
-    /** Opens the file with the real Room database + MIGRATION_2_3; Room validates it against the v3 schema. */
+    /** Opens the file with the real Room database + MIGRATION_2_3 and MIGRATION_3_4; Room validates it against the current v4 schema. */
     private fun migrate(): SupportSQLiteDatabase {
         val room = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_2_3)
+            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         return room.openHelper.writableDatabase
