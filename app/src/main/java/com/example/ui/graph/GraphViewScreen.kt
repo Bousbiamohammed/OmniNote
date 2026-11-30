@@ -413,7 +413,34 @@ fun GraphViewScreen(
             }
 
             // 2. Draw Nodes
-            val labelPlan = planGraphLabels(dynamicNodes, scale, selectedNodeId, connectedNodeIds, searchQuery)
+            // Exact text metrics for the label collision plan: the same Paint geometry the
+            // label pass renders with, so planned pill rects match real pixels (any script).
+            val labelMeasurePaint = android.graphics.Paint().apply { isAntiAlias = true }
+            val exactLabelMeasure = object : com.example.model.GraphLabelMeasure {
+                private fun configure(textSize: Float, bold: Boolean) {
+                    labelMeasurePaint.textSize = textSize
+                    labelMeasurePaint.typeface = android.graphics.Typeface.create(
+                        android.graphics.Typeface.DEFAULT,
+                        if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+                    )
+                }
+                override fun width(title: String, textSize: Float, bold: Boolean): Float {
+                    configure(textSize, bold)
+                    return labelMeasurePaint.measureText(title)
+                }
+                override fun ascent(textSize: Float): Float {
+                    configure(textSize, false)
+                    return labelMeasurePaint.fontMetrics.ascent
+                }
+                override fun descent(textSize: Float): Float {
+                    configure(textSize, false)
+                    return labelMeasurePaint.fontMetrics.descent
+                }
+            }
+            val labelPlan = planGraphLabels(
+                dynamicNodes, scale, selectedNodeId, connectedNodeIds, searchQuery, exactLabelMeasure,
+                viewportWidth = canvasSize.width, viewportHeight = canvasSize.height, panX = panX, panY = panY
+            )
             dynamicNodes.forEach { node ->
                 val p = Offset(center.x + node.x * scale, center.y + node.y * scale)
                 val isSelected = selectedNodeId == node.id
@@ -483,7 +510,7 @@ fun GraphViewScreen(
 
             // 3. Draw Node Title Labels in a SECOND pass, so labels stay on top of every
             // node circle; each sits in the collision-free slot chosen by planGraphLabels.
-            dynamicNodes.forEach { node ->
+            dynamicNodes.sortedBy { it.id == selectedNodeId }.forEach { node ->
                 val labelPlacement = labelPlan[node.id] ?: return@forEach
                 val p = Offset(center.x + node.x * scale, center.y + node.y * scale)
                 drawContext.canvas.nativeCanvas.apply {
@@ -498,7 +525,7 @@ fun GraphViewScreen(
                         )
                     }
 
-                    val displayTitle = if (node.title.length > 20) node.title.take(18) + "…" else node.title
+                    val displayTitle = labelPlacement.title
                     val textY = p.y + labelPlacement.baselineOffset
 
                     // Draw neat dark background pill for label
