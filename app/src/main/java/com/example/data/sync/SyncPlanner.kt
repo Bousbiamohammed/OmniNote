@@ -56,8 +56,8 @@ object SyncPlanner {
         marks: Map<String, SyncMark>,
         pendingRemoteDeletes: Set<String>,
         tombstones: Set<String> = emptySet(),
-        pristineDemo: Set<String> = emptySet(),
-        newId: () -> String = { java.util.UUID.randomUUID().toString() }
+        newId: () -> String = { java.util.UUID.randomUUID().toString() },
+        pristineDemo: Set<String> = emptySet()
     ): List<SyncAction> {
         val actions = ArrayList<SyncAction>()
         val localBySync = local.associateBy { it.syncId }
