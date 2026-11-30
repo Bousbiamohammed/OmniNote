@@ -1,79 +1,62 @@
 # OmniNote
 
-An Android notes app that mixes three ideas in one place: **Google Keep-style cards and checklists**, **Notion-style emoji and colored blocks**, and **Obsidian-style `[[wiki links]]`, backlinks and a graph of your notes**.
+An Android notes app that mixes Keep-style cards and checklists, Notion-style emoji and colours, and Obsidian-style `[[wiki links]]`, backlinks and a graph of your notes. Notes live on the phone first. The app works without an account.
 
-Notes are written in Markdown and stored on the device first. Signing in with Google adds optional cloud backup through Firebase.
+> Status: experimental. This page describes what the source in this repository does. Debug builds are produced by CI and run next to any other OmniNote install under the name "OmniNote Exp". No store release is promised here. Cloud backup has not been verified on a real phone.
 
-> Status: early project. This page describes what the source code in this repository does. The app has not been tested here on every device, and no store release is promised by this page.
+## Screenshots
 
-## What you can do
+Real emulator captures of this branch (home, create menu, typewriter machine view, drawing, settings, templates) exist from CI runs. They are not in the repository yet, so this page has no images for now. Not shown or proven yet in this build: per-note Task Progress on a device walkthrough beyond the CI check, handwriting on notes, and the Graph View label layout. The typewriter view is our own design, not a copy of any particular app.
 
-**Write notes in Markdown**
-- Headings (`#`, `##`, `###`), bullet and numbered lists, `**bold**`, `*italic*`, `~~strikethrough~~`, `` `inline code` `` and fenced code blocks.
-- Task lists with `- [ ]` and `- [x]`, quotes, callout blocks, tables, dividers and `[label](url)` links.
-- An editor with a Markdown toolbar and a Preview tab.
+## What it does
 
-**Link notes together**
-- Type `[[Note title]]` to link to another note. A picker helps you choose the note.
-- Open the backlinks panel in a note to see which notes link to it.
-- Use `#tags` inside the text to group notes.
+- Markdown notes with a toolbar and a Preview tab, `[[links]]`, backlinks, `#tags`, colours, emoji, pin, archive, trash (optional auto-delete after 30 days, off by default).
+- Home cards with previews and a To-do screen. Per-note Task Progress (done of total, percent) is in the code and still being verified.
+- Graph View of notes and links with pan, zoom and a Center View button. Label layout on small screens is still being improved.
+- Drawings and mind maps, shown on Home next to your notes.
+- Typewriter writing mode with a machine view, paper options and a lamp.
+- Create menu with Note, To-do list, Drawing, Mind map, Typewriter, Templates and Today's note.
+- Demo notes on a fresh install only (a sample drawing, a sample mind map, a "My day" checklist). Existing installs are never seeded.
+- Import from files (`.json`, Google Keep Takeout, `.enex`, `.md`, `.txt`). Your original files are not changed.
+- App language is chosen per device and is not part of backups.
 
-**Find and organize**
-- Card grid on the home screen with pinned notes shown first.
-- Pick a color and an emoji for each note.
-- Archive and trash views, a "Today's Journal" shortcut, and tag and color filters.
-- A search bar with suggestions and filters.
+## Backup and cloud: what is covered
 
-**See the connections**
-- Graph View draws your notes as nodes and your `[[links]]` as edges, with pan, zoom and dragging nodes.
-- You can search nodes, filter by tag, and hide notes that have no links.
+| Data | Cloud sync (signed in with Google, you turn it on) | Backup file |
+| --- | --- | --- |
+| Notes | Yes | Yes |
+| Tasks | No, stay on this phone | Yes |
+| Drawings and mind maps | No, stay on this phone | Yes |
 
-**Track tasks**
-- A To-Do screen with standalone tasks and tasks taken from checklists inside your notes.
-- Tasks can have tags and can point to a note.
+- The backup file is a JSON file you export and restore yourself. Restoring merges: it adds what is missing and never overwrites notes already on the phone.
+- Cloud sync stores notes in this app's own cloud space for your Google account. It is not Google Drive. It never deletes a note on your phone because the cloud copy is missing, and a permanent delete elsewhere moves a note to Trash here instead of deleting it.
+- Sign in with Outlook / Microsoft is not available (the button is disabled).
+- Status of verification: unit tests, on-device instrumented tests (backup file write, read back, restore) and an emulator walkthrough run in CI. The walkthrough is not fully green on this branch yet. A real-phone sign-in and backup test has not been done.
 
-**Back up and sync**
-- Export your vault as JSON and restore it from pasted JSON.
-- Sign in with Google to sync notes to your own private Firestore collection (`users/{uid}/notes`).
-
-## How it works
+## How it is built
 
 | Part | Technology |
 | --- | --- |
 | UI | Kotlin, Jetpack Compose, Material 3 |
-| Local storage | Room database (notes, links, tasks) |
+| Local storage | Room (notes, links, tasks) plus a second Room file for drawings and mind maps |
 | Markdown | Own parser in `app/src/main/java/com/example/markdown` |
-| Graph | Force-directed layout in `ui/graph/ForceSimulation.kt`, drawn on a Compose canvas |
-| Cloud sync | Firebase Auth with Google sign-in, Cloud Firestore |
-
-Everything you write is saved to the local database first, so the app is usable without an account.
+| Graph | Force-directed layout, drawn on a Compose canvas |
+| Cloud | Firebase Auth (Google) and Cloud Firestore |
 
 ## Build it yourself
 
-You need Android Studio and a recent JDK.
+1. Clone the repository and open it in Android Studio with a recent JDK.
+2. Create your own Firebase project and add its `google-services.json` to `app/` (not in this repo). Without it the app compiles, but sign-in and cloud sync do not work.
+3. Set the Firestore database ID in `app/src/main/res/values/firebase_applet_config.xml` and publish `firestore.rules` to your own project.
+4. Run the `app` module (minSdk 24). Debug builds use the package suffix `.exp`.
 
-1. Clone the repository.
-2. Create your own Firebase project and add its `google-services.json` to `app/`. The file is not in this repo. Without it the app still compiles, but Google sign-in and cloud sync will not work.
-3. Set the Firestore database ID in `app/src/main/res/values/firebase_applet_config.xml` and publish rules from `firestore.rules` to your own project.
-4. Run the `app` module on a device or emulator (minSdk 24).
-
-Release builds expect an upload keystore through the `KEYSTORE_PATH`, `STORE_PASSWORD` and `KEY_PASSWORD` environment variables. No keys or passwords are stored in this repository, and you should never commit yours.
-
-The repo was generated with Google AI Studio and the project structure comes from Google's AI Studio repository template.
+No keys, passwords or keystores are stored here. Never commit yours.
 
 ## Limitations
 
-- Early stage: expect rough edges, and there is no guide for every feature yet.
-- Cloud sync depends on your own Firebase setup and has not been verified against a live backend from this repository.
-- Notes are plain Markdown, so there is no image or file attachment support described here.
-- Data is only as safe as your device and Firebase configuration. Export a JSON backup regularly.
+- Experimental: expect rough edges.
+- Cloud sync depends on your own Firebase setup.
+- Notes are Markdown text: no image or file attachments.
+- Data is only as safe as your device and your own Firebase setup. Export a backup file regularly.
 
-## Project layout
-
-```
-app/src/main/java/com/example/
-  data/        Room entities, DAOs, repositories, Firestore sync
-  markdown/    parser and renderer
-  ui/          screens, components, graph view, view models
-firestore.rules   security rules for the notes collection
-```
+The repo was generated with Google AI Studio.
