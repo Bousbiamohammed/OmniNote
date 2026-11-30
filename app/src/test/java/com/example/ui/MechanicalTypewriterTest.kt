@@ -48,4 +48,13 @@ class MechanicalTypewriterRenderTest {
         val machine = rule.onNodeWithTag("typewriter_machine").fetchSemanticsNode().boundsInRoot
         assertTrue("carriage bar sits above the machine", bar.bottom <= machine.top + 2f)
     }
+
+    // System keyboard open: adjustResize leaves about 470dp of a 780dp screen for the app.
+    @Config(sdk = [36], qualifiers = "w360dp-h470dp-xxhdpi")
+    @Test fun keyboardOpenFrame() {
+        show("Dear diary,\nthe quick brown fox jumps")
+        snap("mech_keyboard_open.png")
+        val machine = rule.onNodeWithTag("typewriter_machine").fetchSemanticsNode().boundsInRoot
+        assertTrue("machine strip is visible and non-empty", machine.height > 100f)
+    }
 }

@@ -50,6 +50,13 @@ class TypewriterFullScreenTest {
         assertTrue("toggle row hidden", rule.onAllNodesWithTagCount("typewriter_toggle") == 0)
         val paper = rule.onNodeWithTag("typewriter_paper").fetchSemanticsNode().boundsInRoot
         assertTrue("paper starts within 100dp of the top, got ${paper.top / d}", paper.top / d < 100f)
+        rule.onNodeWithTag("typewriter_options_handle").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("typewriter_options_done").assertIsDisplayed()
+        rule.onNodeWithTag("typewriter_lamp_toggle").assertIsDisplayed()
+        rule.onNodeWithTag("typewriter_paper_0").performClick()
+        rule.onNodeWithTag("typewriter_options_done").performClick()
+        rule.waitForIdle()
         rule.onNodeWithTag("typewriter_more_handle").performClick()
         rule.waitForIdle()
         snap("tw_chrome_back.png")

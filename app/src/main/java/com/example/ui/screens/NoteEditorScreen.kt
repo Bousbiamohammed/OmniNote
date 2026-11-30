@@ -557,6 +557,10 @@ fun NoteEditorScreen(
                         )
                     }
                 }
+            }
+
+            }
+            // Options must be composed outside the chrome-only block, including full-screen mode.
                 if (typewriterMode && twOptionsOpen && !twLandscape) {
                     androidx.compose.material3.ModalBottomSheet(
                         onDismissRequest = { twOptionsOpen = false },
@@ -670,9 +674,6 @@ fun NoteEditorScreen(
                     }
                     }
                 }
-            }
-
-            }
             // Main Editor Body
             when (selectedTab) {
                 EditorTab.EDIT -> {
@@ -1149,17 +1150,15 @@ internal fun TypewriterPaperView(
     val lineHeightPx = with(LocalDensity.current) { lineHeightDp.toPx() }
 
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageColor)) {
-        // Machine share grounded in JR's reference clip: its keys/ribbon occupy ~45% of the visible
-        // screen there. With the system keyboard open (adjustResize shrinks maxHeight) that lands near
-        // 40% of the remaining app area; when the keyboard is closed the cap keeps more paper visible.
-        // The mechanism (ribbon, typebars, basket) is about a quarter of the area, like the reference frame.
-        val machineHeight = (maxHeight * 0.26f).coerceIn(84.dp, 150.dp)
+        // Fit the complete photo fan. The IME-resized window caps the strip at 38% of the editor;
+        // TypewriterMachineView letterboxes rather than cutting off the mechanism when space is tight.
+        val machineHeight = minOf(maxWidth / 1.54f, maxHeight * 0.38f).coerceAtLeast(84.dp)
         if (paper.texture) {
-            // Generated paper tile (fibres, stains, grain) under the ruled grid; worn brown edges on top.
+            // Bundled CC0 paper texture under the ruled grid; warm edges on top.
             val paperBmp = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.tw_paper)
             val paperBrush = remember(paperBmp) { androidx.compose.ui.graphics.ShaderBrush(androidx.compose.ui.graphics.ImageShader(paperBmp, androidx.compose.ui.graphics.TileMode.Repeated, androidx.compose.ui.graphics.TileMode.Repeated)) }
             Canvas(modifier = Modifier.matchParentSize()) {
-                drawRect(paperBrush, alpha = 0.3f)
+                drawRect(paperBrush, alpha = 0.55f)
                 drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x558B5A2B), Color(0x00000000), Color(0x00000000), Color(0x448B5A2B))))
                 drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x338B5A2B), Color(0x00000000), Color(0x00000000), Color(0x22000000))))
                 // Deterministic fiber texture so the aged sheet does not shimmer between frames.

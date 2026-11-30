@@ -1,5 +1,6 @@
 package com.example.ui
 
+import androidx.compose.ui.unit.dp
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
@@ -239,33 +240,34 @@ class TypewriterPixelTest {
                 lastChar = 'E',
                 lineCount = 2,
                 column = 5,
+                height = 210.dp, // full photo aspect ratio at this 320dp test width
                 reduceMotion = true
             )
         }
         rule.waitForIdle()
         val root = snap("tw_machine_detail.png")
         val m = cropOf(root, "typewriter_machine")
-        // Ribbon band (design y 14..28 of 72) sits at about 20-39% of the machine height; the upper half is
-        // black fabric, the lower half red fabric (textured, so test hue/brightness, not exact colours).
+        // Photo colour checks, not the old procedural red/black ribbon geometry.
         var red = 0
         var dark = 0
-        for (y in (m.height * 0.20f).toInt() until (m.height * 0.39f).toInt()) {
+        // v4 photo: black fabric ribbon plus one faded pink/purple reel (warm, r above g); no red fabric half.
+        for (y in 0 until m.height) {
             for (x in 0 until m.width step 2) {
                 val px = m.getPixel(x, y)
                 val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val bl = px and 0xFF
-                if (r > 70 && r > g * 2 && r > bl * 2) red++
+                if (r > 110 && r > g * 1.25f && bl > g) red++
                 if (r < 45 && g < 45 && bl < 45) dark++
             }
         }
-        assertTrue("red half of the ribbon visible (red=$red)", red > 30)
-        assertTrue("black half of the ribbon visible (dark=$dark)", dark > 30)
-        // No key block: nothing cream-coloured (key letters) in the lower half.
+        assertTrue("warm pink reel visible in the photo (warm=$red)", red > 30)
+        assertTrue("dark ribbon and mechanism visible (dark=$dark)", dark > 30)
+        // No cream key block: sparse steel reflections may be cream, but occupy less than 1% of the photo.
         var letters = 0
         for (y in (m.height * 0.5f).toInt() until m.height) for (x in 0 until m.width) {
             val px = m.getPixel(x, y)
             if (close(px, 0xFFEDE4D3.toInt(), 25)) letters++
         }
-        assertTrue("machine draws no key letters (cream px=$letters)", letters < 20)
+        assertTrue("machine draws no key letters (cream px=$letters)", letters < m.width * m.height * 0.01f)
     }
 
     @Test
@@ -278,6 +280,7 @@ class TypewriterPixelTest {
                 lastChar = 'E',
                 lineCount = 1,
                 column = chars.value,
+                height = 210.dp, // full photo aspect ratio at this 320dp test width
                 reduceMotion = false
             )
         }
@@ -291,9 +294,9 @@ class TypewriterPixelTest {
         }
         val second = snap("tw_ribbon_f1.png")
         val m1 = cropOf(second, "typewriter_machine")
-        // The ribbon band region must change as the ribbon feeds and the spools turn.
-        val y0 = (m0.height * 0.20f).toInt()
-        val y1 = (m0.height * 0.39f).toInt()
+        // The photo mechanism must change as the ribbon feeds and the spools turn.
+        val y0 = 0
+        val y1 = m0.height
         var changed = 0
         for (y in y0 until y1) {
             for (x in 0 until m0.width step 2) {
@@ -321,18 +324,25 @@ class TypewriterPixelTest {
         }
         rule.waitForIdle()
         val root = snap("tw_paper_aged.png")
-        // Page 0xFFF4E8CE; fibers sit a few steps darker. Count mid-tone pixels in an empty band.
-        val pageR = 0xF4
-        var fibers = 0
-        var pageish = 0
+        // v4: the sheet is the aged-paper photo tile blended over the page colour, so it is a warm tan
+        // rather than exactly 0xF4E8CE. Check the empty band is warm light paper (r > g > b) and that
+        // the photo fibre/grain varies around the band's median red value.
+        val reds = ArrayList<Int>()
+        var warm = 0
+        var total = 0
         for (y in (root.height * 0.4f).toInt() until (root.height * 0.6f).toInt()) {
             for (x in 0 until root.width) {
                 val px = root.getPixel(x, y)
-                val r = (px shr 16) and 0xFF
-                if (pageR - r in 2..20) fibers++ else if (kotlin.math.abs(pageR - r) <= 2) pageish++
+                val r = (px shr 16) and 0xFF; val g = (px shr 8) and 0xFF; val bl = px and 0xFF
+                reds.add(r); total++
+                if (r in 170..250 && r > g && g > bl) warm++
             }
         }
-        assertTrue("aged page colour present (pageish=$pageish)", pageish > 5000)
+        reds.sort()
+        val med = reds[reds.size / 2]
+        var fibers = 0
+        for (r in reds) if (kotlin.math.abs(r - med) in 2..20) fibers++
+        assertTrue("aged page colour present (warm=$warm of $total)", warm > total * 0.8f)
         assertTrue("fiber texture pixels present (fibers=$fibers)", fibers > 50)
     }
 }

@@ -75,7 +75,8 @@ class PhoneLayoutPixelTest {
         )
     }
 
-    private fun expectedMachineDp(containerDp: Float) = (containerDp * 0.26f).coerceIn(84f, 150f)
+    // v4 photo machine: width / 1.54 (whole typebar fan), capped at 38% of the container, at least 84dp.
+    private fun expectedMachineDp(containerDp: Float, widthDp: Float = 360f) = minOf(widthDp / 1.54f, containerDp * 0.38f).coerceAtLeast(84f)
 
     @Test
     fun imeOpenKeepsPaperReadableAndMachineVisible() {
@@ -113,7 +114,7 @@ class PhoneLayoutPixelTest {
         val machine = rule.onNodeWithTag("typewriter_machine").fetchSemanticsNode().boundsInRoot
 
         assertEquals(expectedMachineDp(area.height / d), machine.height / d, 3f)
-        assertTrue("machine capped so paper dominates with IME closed", machine.height / d <= 152f)
+        assertTrue("machine capped so paper dominates with IME closed", machine.height / d <= 236f)  // v4: whole fan = width/1.54 = ~234dp at 360dp wide
         assertEquals(area.bottom, machine.bottom, 4f)
         assertTrue("render captured", root.width > 0)
     }
