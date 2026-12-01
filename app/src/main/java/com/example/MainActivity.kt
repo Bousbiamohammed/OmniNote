@@ -383,6 +383,10 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                 }
             }
 
+            is Screen.Alarms -> {
+                com.example.alarms.AlarmsScreen(onBack = { viewModel.navigateBack() })
+            }
+
             is Screen.TodoList -> {
                 TodoListScreen(
                     tasks = filteredTasks,
