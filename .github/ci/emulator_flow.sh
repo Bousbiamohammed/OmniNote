@@ -128,7 +128,7 @@ tap_text "Back"
 sleep 2
 ensure_home "after showcase drawing"
 # New note with the + button (bottom right on a 320dp screen)
-adb shell input tap 276 582
+tap_text "New note"
 sleep 3
 assert_fg "new note editor"
 shot 03-new-note
@@ -406,7 +406,7 @@ adb shell am start -n "$ACT"
 sleep 8
 assert_home "before populated list"
 add_note() {
-  adb shell input tap 276 582
+  tap_text "New note"
   sleep 3
   tap_edit 0
   adb shell input text "$1"
@@ -975,7 +975,7 @@ AR="مرحبا بالعالم"
 adb shell cmd clipboard set-text "$AR" > "$OUT/clip-set.txt" 2>&1 || true
 adb shell cmd clipboard get-text > "$OUT/clip-get.txt" 2>&1 || true
 if grep -q "مرحبا" "$OUT/clip-get.txt"; then
-  adb shell input tap 276 582
+  tap_text "New note"
   sleep 3
   assert_fg "arabic note editor"
   tap_edit 0
@@ -1013,7 +1013,7 @@ hide_kb
 assert_home "before style note"
 dump
 if grep -q 'canvas_preview\|Drawing' "$OUT/ui.xml"; then echo "PASS home shows a drawing card" >> "$OUT/steps.txt"; fi
-adb shell input tap 276 582
+tap_text "New note"
 sleep 3
 dump
 python3 .github/ci/ui.py texts > "$OUT/texts-style-open.txt"
