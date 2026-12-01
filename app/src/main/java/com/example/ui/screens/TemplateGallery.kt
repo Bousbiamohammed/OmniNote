@@ -52,7 +52,7 @@ private val TEMPLATES = listOf(
     TemplateInfo(TEMPLATE_DRAWING, "Sketch", "A simple doodle on the drawing page. Draw over it or clear it."),
     TemplateInfo(TEMPLATE_MINDMAP, "Project mind map", "A project map with four branches. Rename, add or delete nodes."),
     TemplateInfo(TEMPLATE_TYPEWRITER, "Typewriter letter", "A short letter on the typewriter paper with the machine below.")
-)
+).filter { com.example.BuildConfig.TYPEWRITER_ENABLED || it.id != TEMPLATE_TYPEWRITER }
 
 /**
  * Gallery of starting points. Each card previews what the format looks like. Picking one makes a
