@@ -141,7 +141,7 @@ fun NotchedNavBar(
             border = ring,
             shadowElevation = 6.dp,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(56.dp)
-                .semantics { contentDescription = "Create new note" }.testTag("fab_new_note")
+                .semantics { contentDescription = "New note" }.testTag("fab_new_note")
         ) {
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(28.dp)) }
         }
