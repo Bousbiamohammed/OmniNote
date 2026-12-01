@@ -18,7 +18,7 @@ object DemoSeedData {
             "<!--omni-style:1,0,8,12,1-->\nDear reader,\n\nSome notes deserve to be written slowly. This one uses OmniNote's typewriter style, with parchment paper and an old typeface.\n\nTry it yourself: open any note, pick the typewriter style, and write something that matters.\n\nRegards,\nThe sample notes\n"),
         DemoNote("\u064a\u0648\u0645\u064a (My day)", "\u2600\ufe0f", "#202124", "sample, daily, \u064a\u0648\u0645\u064a", "Examples",
             "> \u2728 \u0645\u0644\u0627\u062d\u0638\u0629 \u062a\u062c\u0631\u064a\u0628\u064a\u0629 \u2014 Sample note: \u0639\u062f\u0651\u0644\u0647\u0627 \u0623\u0648 \u0627\u062d\u0630\u0641\u0647\u0627 \u0641\u064a \u0623\u064a \u0648\u0642\u062a.\n\n# \u064a\u0648\u0645\u064a (My day)\n\n## \u0627\u0644\u0635\u0628\u0627\u062d \u2014 Morning\n- [ ] Wake up early\n- [ ] \u0642\u0647\u0648\u0629 + \u0661\u0660 \u062f\u0642\u0627\u064a\u0642 reading\n- [ ] Plan the day: \u0663 \u0645\u0647\u0627\u0645 \u0641\u0642\u0637\n\n## \u0627\u0644\u0645\u0633\u0627\u0621 \u2014 Evening\n- [ ] \u0662\u0660 \u062f\u0642\u064a\u0642\u0629 walk\n- [ ] Review \u0648\u0627\u0634 \u062a\u0643\u0645\u0644 \u0627\u0644\u0646\u0647\u0627\u0631\n\n*Small steps every day. \u062e\u0637\u0648\u0627\u062a \u0635\u063a\u0627\u0631 \u0643\u0644 \u064a\u0648\u0645.*\n"),
-    )
+    ).filter { com.example.BuildConfig.TYPEWRITER_ENABLED || !it.tags.contains("typewriter") }
 
     val tasks = listOf(
         DemoTask("Write your first note \u270d\ufe0f", "getting started"),
