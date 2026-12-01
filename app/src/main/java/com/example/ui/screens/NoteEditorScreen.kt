@@ -170,10 +170,10 @@ fun NoteEditorScreen(
         val fresh = (initialNote?.id ?: 0L) == 0L && (initialNote?.content ?: "").isBlank()
         val flag = uiPrefs.getBoolean("typewriter_new_note", false)
         if (flag) uiPrefs.edit().remove("typewriter_new_note").apply()
-        fresh && flag
+        com.example.BuildConfig.TYPEWRITER_ENABLED && fresh && flag
     }
     var noteStyle by remember { mutableStateOf(if (startTypewriter && initialSplit.first.tw == 0) initialSplit.first.copy(tw = 1) else initialSplit.first) }
-    var typewriterMode by rememberSaveable { mutableStateOf(initialSplit.first.tw > 0 || startTypewriter) }
+    var typewriterMode by rememberSaveable { mutableStateOf(com.example.BuildConfig.TYPEWRITER_ENABLED && (initialSplit.first.tw > 0 || startTypewriter)) }
     var typewriterMachine by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_machine", false)) }
     var typewriterDark by rememberSaveable { mutableStateOf(uiPrefs.getBoolean("typewriter_dark", false)) }
     var typewriterPaper by rememberSaveable { mutableStateOf(uiPrefs.getInt("typewriter_paper", 0)) }
@@ -486,7 +486,7 @@ fun NoteEditorScreen(
 
             // Optional typewriter writing mode (normal markdown editing stays the default).
             if (selectedTab == EditorTab.EDIT) {
-                if (!twLandscape) Row(
+                if (com.example.BuildConfig.TYPEWRITER_ENABLED && !twLandscape) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
