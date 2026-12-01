@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Brush
@@ -238,6 +239,17 @@ fun HomeScreen(
                         onNavigateScreen(Screen.TodoList)
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_todo")
+                )
+
+                NavigationDrawerItem(
+                    label = { Text(tr("Alarms")) },
+                    icon = { Icon(Icons.Default.Alarm, contentDescription = null, tint = Color(0xFFF59E0B)) },
+                    selected = currentScreen is Screen.Alarms,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        onNavigateScreen(Screen.Alarms)
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_alarms")
                 )
 
                 // Obsidian Graph View
