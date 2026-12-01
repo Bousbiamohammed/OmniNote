@@ -58,6 +58,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -83,6 +85,15 @@ fun EnhancedSearchBar(
     var isFocused by remember { mutableStateOf(false) }
     var showScopeMenu by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE) }
+    var recents by remember { mutableStateOf((prefs.getString("recent_searches", "") ?: "").split("\n").filter { it.isNotBlank() }) }
+    fun rememberSearch(q: String) {
+        val t = q.trim()
+        if (t.length < 2) return
+        recents = (listOf(t) + recents.filter { !it.equals(t, ignoreCase = true) }).take(5)
+        prefs.edit().putString("recent_searches", recents.joinToString("\n")).apply()
+    }
 
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         // One compact pill, shared with the To-Do page (CompactSearchField), so both screens look the same.
@@ -98,7 +109,7 @@ fun EnhancedSearchBar(
             },
             inputTag = "home_search_input",
             clearTag = "clear_search_query",
-            onFocusChange = { isFocused = it },
+            onFocusChange = { isFocused = it; if (!it) rememberSearch(query) },
             trailing = {
                 // Scope Selector Menu Button
                 Box {
@@ -148,6 +159,23 @@ fun EnhancedSearchBar(
                 }
             }
         )
+
+        // Recent searches: only while the field is focused and empty. Tap one to search again.
+        if (isFocused && query.isEmpty() && recents.isNotEmpty()) Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("recent_searches")) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Recent"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { recents = emptyList(); prefs.edit().remove("recent_searches").apply() }) { Text(tr("Clear")) }
+            }
+            recents.forEach { r ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onQueryChange(r) }.padding(vertical = 8.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(r, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
 
         // Shown only while searching, so the home screen keeps its space for notes.
         if (isFocused || query.isNotEmpty() || isFilterActive) Row(
@@ -373,12 +401,14 @@ fun CompactSearchField(
 ) {
     var focused by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = scheme.surfaceContainerHigh,
+        // Light theme: soft grey pill. Dark theme: glass pill with a thin light edge.
+        color = if (dark) Color.White.copy(alpha = 0.08f) else scheme.surfaceContainerHigh,
         border = androidx.compose.foundation.BorderStroke(
-            width = if (focused) 1.5.dp else 0.dp,
-            color = if (focused) scheme.primary else Color.Transparent
+            width = if (focused) 1.5.dp else if (dark) 1.dp else 0.dp,
+            color = if (focused) scheme.primary else if (dark) Color.White.copy(alpha = 0.14f) else Color.Transparent
         ),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
