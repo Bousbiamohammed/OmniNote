@@ -99,8 +99,7 @@ Your notes are saved on this device.
 - [ ] Tap + to write a new note
 - [ ] Use [[double brackets]] to link notes
 - [ ] Add #tags to find notes later
-- [ ] Turn on Typewriter paper inside a note for a distraction-free page
-
+${if (com.example.BuildConfig.TYPEWRITER_ENABLED) "- [ ] Turn on Typewriter paper inside a note for a distraction-free page\n" else ""}
 The notes in the Examples folder and the sample drawing and mind map are examples. Edit or delete them whenever you like. Nothing is uploaded unless you sign in and turn sync on.
 
 Delete this note whenever you like.
