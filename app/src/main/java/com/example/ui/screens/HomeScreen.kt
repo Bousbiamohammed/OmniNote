@@ -529,6 +529,7 @@ fun HomeScreen(
                                 onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_MINDMAP) },
                                 modifier = Modifier.testTag("create_mindmap")
                             )
+                            if (com.example.BuildConfig.TYPEWRITER_ENABLED) {
                             DropdownMenuItem(
                                 text = { Column { Text(tr("Typewriter"), fontWeight = FontWeight.SemiBold); Text(tr("Optional page with a fixed bar and a swinging lamp"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                 leadingIcon = { Icon(Icons.Default.Keyboard, contentDescription = null) },
@@ -541,6 +542,7 @@ fun HomeScreen(
                                 },
                                 modifier = Modifier.testTag("create_typewriter")
                             )
+                            }
                             DropdownMenuItem(
                                 text = { Text(tr("Templates")) },
                                 leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
