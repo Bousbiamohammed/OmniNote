@@ -74,7 +74,7 @@ jobs:
       - name: Verify signing and package
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -E "Verified using|certificate SHA-1" | head -4 | tee sign.txt
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -E "Verified using|certificate SHA-1" | head -8 | tee sign.txt
           tr -d ': ' < sign.txt | tr A-Z a-z | grep -q 2548434b75fb477cbed61139a1d75ac56cdc09ae
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
           "$AAPT" dump badging app/build/outputs/apk/debug/app-debug.apk | grep -E "^package:|^application-label:" | tee badging.txt
