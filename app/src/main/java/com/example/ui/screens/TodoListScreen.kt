@@ -364,33 +364,12 @@ private fun VaultTasksContent(
 
         // Search Input
         item(key = "search_box") {
-            OutlinedTextField(
+            com.example.ui.components.CompactSearchField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text(tr("Search tasks, tags, or [[linked notes]]...")) },
-                leadingIcon = {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = tr("Search"),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchChange("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = tr("Clear Search"))
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("task_search_input"),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                )
+                placeholder = tr("Search tasks, tags, or [[linked notes]]..."),
+                inputTag = "task_search_input",
+                clearTag = "clear_task_search"
             )
         }
 
