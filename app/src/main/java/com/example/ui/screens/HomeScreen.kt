@@ -335,6 +335,9 @@ fun HomeScreen(
             }
         }
     ) {
+        var createMenuOpen by remember { mutableStateOf(false) }
+        val twContext = androidx.compose.ui.platform.LocalContext.current
+        var showTemplates by remember { mutableStateOf(false) }
         Scaffold(
             modifier = modifier.fillMaxSize().testTag("home_screen"),
             topBar = {
@@ -482,28 +485,11 @@ fun HomeScreen(
                     )
                 )
             },
-            floatingActionButton = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Create: all four named choices together (Note, To-do list, Drawing, Mind map) plus Today's note
-                    var createMenuOpen by remember { mutableStateOf(false) }
-                    val twContext = androidx.compose.ui.platform.LocalContext.current
-                    var showTemplates by remember { mutableStateOf(false) }
-                    Box {
-                        FloatingActionButton(
-                            onClick = { createMenuOpen = true },
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.testTag("fab_more_create")
-                        ) {
-                            Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(tr("Create"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                        }
+            bottomBar = {
+                com.example.ui.components.NotchedNavBar(
+                    onHome = { },
+                    onCreate = { createMenuOpen = true },
+                    createMenu = {
                         DropdownMenu(expanded = createMenuOpen, onDismissRequest = { createMenuOpen = false }) {
                             DropdownMenuItem(
                                 text = { Column { Text(tr("Note"), fontWeight = FontWeight.SemiBold); Text(tr("Write text, with size, colour and font"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
@@ -562,18 +548,11 @@ fun HomeScreen(
                                 onPick = { showTemplates = false; onCreateFromTemplate(it) }
                             )
                         }
-                    }
-
-                    // Main + Note FAB
-                    FloatingActionButton(
-                        onClick = onCreateNote,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.testTag("fab_new_note")
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = tr("Create new note"), modifier = Modifier.size(24.dp))
-                    }
-                }
+                    },
+                    onNewNote = onCreateNote,
+                    onTasks = { onNavigateScreen(Screen.TodoList) },
+                    onGraph = { onNavigateScreen(Screen.Graph()) }
+                )
             }
         ) { paddingValues ->
             Column(
