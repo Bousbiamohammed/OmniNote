@@ -300,6 +300,14 @@ assert_fg "after leaving note"
 assert_home "after leaving note"
 shot 08-after-back
 
+# To-Do page (search field look): open it from the home top bar, shot, come back
+tap_text "To-Do List"
+sleep 3
+shot 08b-todo-page
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+assert_home "after To-Do page"
+
 # Kill the process and relaunch, then reopen the same note
 adb shell am force-stop $PKG
 sleep 2
