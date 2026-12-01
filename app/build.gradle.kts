@@ -47,6 +47,8 @@ android {
 
   buildTypes {
     release {
+      // Typewriter mode stays in the code but is hidden from users until it is polished (JR, Dec 1).
+      buildConfigField("boolean", "TYPEWRITER_ENABLED", "false")
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -55,6 +57,7 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      buildConfigField("boolean", "TYPEWRITER_ENABLED", "true")
       // Test builds install next to the real app: different package, different name, same code.
       applicationIdSuffix = ".exp"
       versionNameSuffix = "-exp"
