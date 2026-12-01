@@ -40,6 +40,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -82,91 +85,26 @@ fun EnhancedSearchBar(
     val focusManager = LocalFocusManager.current
 
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        // Main Search Bar Container (M3 Pill Shape)
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
-            border = androidx.compose.foundation.BorderStroke(
-                width = if (isFocused) 1.5.dp else 1.dp,
-                color = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            ),
-            tonalElevation = if (isFocused) 4.dp else 1.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Leading Search Icon
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .padding(start = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = tr("Search"),
-                        tint = if (isFocused || query.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                // Input Field
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    placeholder = {
-                        Text(
-                            text = when (searchScope) {
-                                SearchScope.ALL -> tr("Search notes...")
-                                SearchScope.TITLE_ONLY -> tr("Search titles...")
-                                SearchScope.CHECKLISTS -> tr("Search checklists...")
-                                SearchScope.WIKILINKS -> tr("Search links...")
-                                SearchScope.CODE_BLOCKS -> tr("Search code...")
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .onFocusChanged { isFocused = it.isFocused }
-                        .testTag("home_search_input")
-                )
-
-                // Clear Query button
-                if (query.isNotEmpty()) {
-                    IconButton(
-                        onClick = {
-                            onQueryChange("")
-                        },
-                        modifier = Modifier.size(36.dp).testTag("clear_search_query")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Clear,
-                            contentDescription = tr("Clear search"),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
+        // One compact pill, shared with the To-Do page (CompactSearchField), so both screens look the same.
+        CompactSearchField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = when (searchScope) {
+                SearchScope.ALL -> tr("Search notes...")
+                SearchScope.TITLE_ONLY -> tr("Search titles...")
+                SearchScope.CHECKLISTS -> tr("Search checklists...")
+                SearchScope.WIKILINKS -> tr("Search links...")
+                SearchScope.CODE_BLOCKS -> tr("Search code...")
+            },
+            inputTag = "home_search_input",
+            clearTag = "clear_search_query",
+            onFocusChange = { isFocused = it },
+            trailing = {
                 // Scope Selector Menu Button
                 Box {
                     IconButton(
                         onClick = { showScopeMenu = true },
-                        modifier = Modifier.size(38.dp).testTag("search_scope_menu_button")
+                        modifier = Modifier.size(40.dp).testTag("search_scope_menu_button")
                     ) {
                         Surface(
                             shape = CircleShape,
@@ -209,7 +147,7 @@ fun EnhancedSearchBar(
                     }
                 }
             }
-        }
+        )
 
         // Shown only while searching, so the home screen keeps its space for notes.
         if (isFocused || query.isNotEmpty() || isFilterActive) Row(
@@ -413,6 +351,82 @@ private fun SyntaxFilterPill(
                     color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )
+        }
+    }
+}
+
+
+/**
+ * The one search field of the app: a 44 dp pill with a soft fill, no shadow and no outline until it is focused.
+ * Used on the home screen (with a filter button in [trailing]) and on the To-Do page (without), so both match.
+ */
+@Composable
+fun CompactSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    inputTag: String,
+    modifier: Modifier = Modifier,
+    clearTag: String? = null,
+    onFocusChange: (Boolean) -> Unit = {},
+    trailing: (@Composable () -> Unit)? = null
+) {
+    var focused by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = scheme.surfaceContainerHigh,
+        border = androidx.compose.foundation.BorderStroke(
+            width = if (focused) 1.5.dp else 0.dp,
+            color = if (focused) scheme.primary else Color.Transparent
+        ),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = modifier.fillMaxWidth().height(44.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = tr("Search"),
+                tint = if (focused || value.isNotEmpty()) scheme.primary else scheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 14.dp, end = 10.dp).size(20.dp)
+            )
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
+                    cursorBrush = SolidColor(scheme.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) }
+                        .testTag(inputTag)
+                )
+            }
+            if (value.isNotEmpty()) {
+                IconButton(
+                    onClick = { onValueChange("") },
+                    modifier = Modifier.size(36.dp).let { if (clearTag != null) it.testTag(clearTag) else it }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Clear,
+                        contentDescription = tr("Clear search"),
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            if (trailing != null) trailing() else Spacer(Modifier.width(8.dp))
         }
     }
 }
