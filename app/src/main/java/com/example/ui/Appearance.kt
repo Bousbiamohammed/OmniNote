@@ -27,12 +27,12 @@ object AppearancePrefs {
     private var appContext: Context? = null
 
     var themeMode by mutableIntStateOf(THEME_SYSTEM); private set
-    var barStyle by mutableIntStateOf(BAR_NOTCHED); private set
-    var searchStyle by mutableIntStateOf(SEARCH_LIGHT); private set
+    var barStyle by mutableIntStateOf(BAR_CLASSIC); private set
+    var searchStyle by mutableIntStateOf(SEARCH_GLASS); private set
     var recentSearches by mutableStateOf(true); private set
 
     var fontSize by mutableIntStateOf(1); private set
-    var iconStyle by mutableIntStateOf(ICON_FILLED); private set
+    var iconStyle by mutableIntStateOf(ICON_OUTLINED); private set
     var drawerOrder by mutableStateOf(DRAWER_IDS); private set
     var drawerHidden by mutableStateOf<Set<String>>(emptySet()); private set
     var barOrder by mutableStateOf(BAR_IDS); private set
@@ -93,11 +93,11 @@ object AppearancePrefs {
         appContext = c
         val p = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         themeMode = p.getInt("theme_mode", THEME_SYSTEM)
-        barStyle = p.getInt("bar_style", BAR_NOTCHED)
-        searchStyle = p.getInt("search_style", SEARCH_LIGHT)
+        barStyle = p.getInt("bar_style", BAR_CLASSIC)
+        searchStyle = p.getInt("search_style", SEARCH_GLASS)
         recentSearches = p.getBoolean("recent_searches_on", true)
         fontSize = p.getInt("font_size", 1).coerceIn(0, 3)
-        iconStyle = p.getInt("icon_style", ICON_FILLED).coerceIn(0, 2)
+        iconStyle = p.getInt("icon_style", ICON_OUTLINED).coerceIn(0, 2)
         drawerOrder = loadOrder(p, "drawer_order", DRAWER_IDS)
         drawerHidden = loadSet(p, "drawer_hidden", "")
         barOrder = loadOrder(p, "bar_order", BAR_IDS)
