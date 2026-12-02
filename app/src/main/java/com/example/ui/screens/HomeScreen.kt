@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import com.example.LanguageDrawerItem
+import androidx.compose.material.icons.filled.Settings
 import com.example.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -314,6 +315,18 @@ fun HomeScreen(
                         else -> {}
                     }
                 }
+
+                // Settings is always in the side menu (it cannot be hidden), so it can never get lost.
+                NavigationDrawerItem(
+                    label = { Text(tr("Settings")) },
+                    icon = { Icon(androidx.compose.material.icons.Icons.Default.Settings, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        showSettings = true
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_settings")
+                )
 
                 Spacer(modifier = Modifier.weight(1f))
 
