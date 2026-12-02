@@ -39,8 +39,8 @@ object AppearancePrefs {
         appContext?.getSharedPreferences(FILE, Context.MODE_PRIVATE)?.edit()?.apply(block)?.apply()
     }
 
-    fun setThemeMode(v: Int) { themeMode = v; edit { putInt("theme_mode", v) } }
-    fun setBarStyle(v: Int) { barStyle = v; edit { putInt("bar_style", v) } }
-    fun setSearchStyle(v: Int) { searchStyle = v; edit { putInt("search_style", v) } }
-    fun setRecentSearches(v: Boolean) { recentSearches = v; edit { putBoolean("recent_searches_on", v) } }
+    fun chooseThemeMode(v: Int) { themeMode = v; edit { putInt("theme_mode", v) } }
+    fun chooseBarStyle(v: Int) { barStyle = v; edit { putInt("bar_style", v) } }
+    fun chooseSearchStyle(v: Int) { searchStyle = v; edit { putInt("search_style", v) } }
+    fun chooseRecentSearches(v: Boolean) { recentSearches = v; edit { putBoolean("recent_searches_on", v) } }
 }
