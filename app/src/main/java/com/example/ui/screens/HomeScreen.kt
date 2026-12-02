@@ -196,10 +196,13 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Vault Notes
+                com.example.ui.AppearancePrefs.visibleDrawer().forEach { menuId ->
+                    when (menuId) {
+                        "home" -> {
+
                 NavigationDrawerItem(
                     label = { Text(tr("Active Notes ($allActiveNotesCount)")) },
-                    icon = { Icon(Icons.Default.GridView, contentDescription = null) },
+                    icon = { Icon(com.example.ui.AppIcons.notes(), contentDescription = null) },
                     selected = currentScreen is Screen.Home,
                     onClick = {
                         scope.launch { drawerState.close() }
@@ -207,8 +210,9 @@ fun HomeScreen(
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_home")
                 )
+                        }
+                        "todo" -> {
 
-                // To-Do List / Tasks
                 NavigationDrawerItem(
                     label = {
                         Row(
@@ -232,7 +236,7 @@ fun HomeScreen(
                             }
                         }
                     },
-                    icon = { Icon(Icons.Default.Checklist, contentDescription = null, tint = Color(0xFF10B981)) },
+                    icon = { Icon(com.example.ui.AppIcons.tasks(), contentDescription = null, tint = Color(0xFF10B981)) },
                     selected = currentScreen is Screen.TodoList,
                     onClick = {
                         scope.launch { drawerState.close() }
@@ -240,10 +244,12 @@ fun HomeScreen(
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_todo")
                 )
+                        }
+                        "alarms" -> {
 
                 NavigationDrawerItem(
                     label = { Text(tr("Alarms")) },
-                    icon = { Icon(Icons.Default.Alarm, contentDescription = null, tint = Color(0xFFF59E0B)) },
+                    icon = { Icon(com.example.ui.AppIcons.alarm(), contentDescription = null, tint = Color(0xFFF59E0B)) },
                     selected = currentScreen is Screen.Alarms,
                     onClick = {
                         scope.launch { drawerState.close() }
@@ -251,11 +257,12 @@ fun HomeScreen(
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_alarms")
                 )
+                        }
+                        "graph" -> {
 
-                // Obsidian Graph View
                 NavigationDrawerItem(
                     label = { Text(tr("Graph View")) },
-                    icon = { Icon(Icons.Default.Hub, contentDescription = null, tint = Color(0xFF818CF8)) },
+                    icon = { Icon(com.example.ui.AppIcons.hub(), contentDescription = null, tint = Color(0xFF818CF8)) },
                     selected = currentScreen is Screen.Graph,
                     onClick = {
                         scope.launch { drawerState.close() }
@@ -263,11 +270,12 @@ fun HomeScreen(
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_graph")
                 )
+                        }
+                        "daily" -> {
 
-                // Daily Journal
                 NavigationDrawerItem(
                     label = { Text(tr("Today's Journal (Obsidian)")) },
-                    icon = { Icon(Icons.Default.DateRange, contentDescription = null, tint = Color(0xFF10B981)) },
+                    icon = { Icon(com.example.ui.AppIcons.daily(), contentDescription = null, tint = Color(0xFF10B981)) },
                     selected = false,
                     onClick = {
                         scope.launch { drawerState.close() }
@@ -275,11 +283,12 @@ fun HomeScreen(
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_daily")
                 )
+                        }
+                        "archive" -> {
 
-                // Archive
                 NavigationDrawerItem(
                     label = { Text(tr("Archive ($archivedNotesCount)")) },
-                    icon = { Icon(Icons.Default.Archive, contentDescription = null) },
+                    icon = { Icon(com.example.ui.AppIcons.archive(), contentDescription = null) },
                     selected = currentScreen is Screen.Archive,
                     onClick = {
                         scope.launch { drawerState.close() }
@@ -287,13 +296,13 @@ fun HomeScreen(
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_archive")
                 )
+                        }
+                        "language" -> { LanguageDrawerItem() }
+                        "trash" -> {
 
-                LanguageDrawerItem()
-
-                // Trash
                 NavigationDrawerItem(
                     label = { Text(tr("Trash ($trashedNotesCount)")) },
-                    icon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                    icon = { Icon(com.example.ui.AppIcons.trash(), contentDescription = null) },
                     selected = currentScreen is Screen.Trash,
                     onClick = {
                         scope.launch { drawerState.close() }
@@ -301,6 +310,10 @@ fun HomeScreen(
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_trash")
                 )
+                        }
+                        else -> {}
+                    }
+                }
 
                 Spacer(modifier = Modifier.weight(1f))
 
@@ -565,7 +578,9 @@ fun HomeScreen(
                         createMenu = createMenuContent,
                         onNewNote = onCreateNote,
                         onTasks = { onNavigateScreen(Screen.TodoList) },
-                        onGraph = { onNavigateScreen(Screen.Graph()) }
+                        onGraph = { onNavigateScreen(Screen.Graph()) },
+                        items = com.example.ui.AppearancePrefs.visibleBar(),
+                        onAlarms = { onNavigateScreen(Screen.Alarms) }
                     )
                 }
             },
