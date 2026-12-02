@@ -59,3 +59,5 @@ object AppIcons {
 
 // build 2
 // build 3
+
+// build 4: settings overlay, drawing pens and pan/zoom
