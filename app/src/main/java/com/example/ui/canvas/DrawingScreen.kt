@@ -62,6 +62,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Slider
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
 import kotlin.math.abs
@@ -84,6 +91,11 @@ private val PEN_COLORS = listOf(
     0xFFEC407A.toInt() to "Pink",
     0xFF6D4C41.toInt() to "Brown",
     0xFF757575.toInt() to "Gray",
+    0xFF212121.toInt() to "Black",
+    0xFF283593.toInt() to "Navy",
+    0xFF29B6F6.toInt() to "Sky",
+    0xFFC0CA33.toInt() to "Lime",
+    0xFF8D1D2E.toInt() to "Maroon",
     0xFFFFFFFF.toInt() to "White"
 )
 private val PEN_WIDTHS = listOf(
@@ -96,6 +108,8 @@ internal fun strokeParams(tool: InkTool, width: Float): Pair<Float, Float> = whe
     InkTool.INK -> (width * 1.6f) to 1f
     InkTool.MARKER -> (width * 2.4f) to 0.45f
     InkTool.PENCIL -> (width * 0.6f) to 0.7f
+    InkTool.BRUSH -> (width * 2.0f) to 1f
+    InkTool.HIGHLIGHTER -> (width * 4.0f) to 0.35f
 }
 
 private fun dist(a: Offset, b: Offset): Float {
@@ -134,11 +148,66 @@ private fun countCorners(pts: List<Offset>): Int {
     return corners
 }
 
+private fun toOffsets(f: List<Float>, w: Float): List<Offset> {
+    val o = ArrayList<Offset>(f.size / 2)
+    var i = 0
+    while (i + 1 < f.size) { o.add(Offset(f[i] * w, f[i + 1] * w)); i += 2 }
+    return o
+}
+
+private fun pathOf(p: List<Offset>): Path {
+    val path = Path()
+    p.forEachIndexed { i, o -> if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
+    return path
+}
+
+/**
+ * Draws one stroke the way its pen would look on paper. The fountain pen and the brush change
+ * width along the stroke (fast strokes get thinner, the ends taper), the pencil is grainy, the
+ * highlighter is wide and see-through. Width changes come from the spacing of the saved points,
+ * so nothing extra is stored and old drawings open as before.
+ */
+private fun DrawScope.drawInk(tool: InkTool, color: Color, alpha: Float, wPx: Float, p: List<Offset>) {
+    if (p.isEmpty()) return
+    val c = color.copy(alpha = alpha)
+    if (p.size == 1) { drawCircle(c, wPx / 2f, p[0]); return }
+    when (tool) {
+        InkTool.INK, InkTool.BRUSH -> {
+            val brush = tool == InkTool.BRUSH
+            val n = p.size
+            var w = wPx
+            for (i in 1 until n) {
+                val d = dist(p[i - 1], p[i])
+                val speed = (d / (wPx * 2.5f)).coerceIn(0f, 1.6f)
+                val target = if (brush) (1.5f - speed * 0.9f).coerceAtLeast(0.35f) else (1.2f - speed * 0.5f).coerceAtLeast(0.55f)
+                val edge = minOf(i, n - 1 - i).coerceAtMost(8) / 8f
+                val taper = if (brush) 0.25f + 0.75f * edge else 0.6f + 0.4f * edge
+                w = w * 0.75f + wPx * target * taper * 0.25f
+                drawLine(c, p[i - 1], p[i], strokeWidth = w, cap = StrokeCap.Round)
+            }
+        }
+        InkTool.PENCIL -> {
+            drawPath(pathOf(p), color.copy(alpha = alpha * 0.55f), style = Stroke(width = wPx, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val jit = wPx * 0.35f
+            val q = p.mapIndexed { i, o -> Offset(o.x + (((i * 37) % 7) - 3) / 3f * jit, o.y + (((i * 53) % 5) - 2) / 2f * jit) }
+            drawPath(pathOf(q), color.copy(alpha = alpha * 0.35f), style = Stroke(width = wPx * 0.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        else -> drawPath(
+            pathOf(p), c,
+            style = Stroke(
+                width = wPx,
+                cap = if (tool == InkTool.MARKER || tool == InkTool.HIGHLIGHTER) StrokeCap.Square else StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+    }
+}
+
 /**
  * Tries to read the stroke as a simple shape. Returns the snapped points in pixel space, or null
  * when the stroke does not look like a line or a closed shape and should stay freehand.
  */
-private fun snapStroke(pts: List<Offset>): List<Offset>? {
+private fun snapStroke(pts: List<Offset>, strict: Boolean = false): List<Offset>? {
     if (pts.size < 6) return null
     val first = pts.first()
     val last = pts.last()
@@ -154,7 +223,7 @@ private fun snapStroke(pts: List<Offset>): List<Offset>? {
             val d = abs((last.x - first.x) * (first.y - p.y) - (first.x - p.x) * (last.y - first.y)) / segLen
             if (d > maxDev) maxDev = d
         }
-        return if (maxDev < length * 0.045f) listOf(first, last) else null
+        return if (maxDev < length * 0.045f && (!strict || length >= 120f)) listOf(first, last) else null
     }
     // Closed stroke: a few sharp corners mean a rectangle; a steady turn means an ellipse.
     var minX = Float.MAX_VALUE
@@ -169,6 +238,42 @@ private fun snapStroke(pts: List<Offset>): List<Offset>? {
     }
     if (maxX - minX < 24f && maxY - minY < 24f) return null
     val corners = countCorners(pts)
+    if (strict) {
+        // On lifting the finger only clear lines, circles and rectangles snap; anything else stays as drawn.
+        if (endGap > length * 0.25f) return null
+        val w0 = maxX - minX
+        val h0 = maxY - minY
+        var edgeSum = 0f
+        for (p in pts) edgeSum += min(min(abs(p.x - minX), abs(p.x - maxX)), min(abs(p.y - minY), abs(p.y - maxY)))
+        val rectLike = edgeSum / pts.size / max(w0, h0) < 0.07f
+        val ecx = (minX + maxX) / 2f
+        val ecy = (minY + maxY) / 2f
+        val erx = w0 / 2f
+        val ery = h0 / 2f
+        var ellipseLike = false
+        if (erx > 1f && ery > 1f) {
+            var sum = 0f
+            var sum2 = 0f
+            for (p in pts) {
+                val nx = (p.x - ecx) / erx
+                val ny = (p.y - ecy) / ery
+                val rr = sqrt(nx * nx + ny * ny)
+                sum += rr
+                sum2 += rr * rr
+            }
+            val mean = sum / pts.size
+            val variance = sum2 / pts.size - mean * mean
+            ellipseLike = sqrt(max(variance, 0f)) < 0.12f && mean in 0.85f..1.15f
+        }
+        val asRect = corners in 3..6 && rectLike
+        if (!asRect && !ellipseLike) return null
+        if (!asRect) {
+            return (0..48).map { i ->
+                val a = (i / 48.0 * 2 * PI).toFloat()
+                Offset(ecx + erx * cos(a), ecy + ery * sin(a))
+            }
+        }
+    }
     return if (corners in 3..6) {
         listOf(
             Offset(minX, minY),
@@ -213,13 +318,18 @@ fun DrawingScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
-    var colorsOpen by remember { mutableStateOf(false) }
+    var colorsOpen by remember { mutableStateOf(true) }
+    var moveMode by remember { mutableStateOf(false) }
+    var zoom by remember { mutableStateOf(1f) }
+    var panOff by remember { mutableStateOf(Offset.Zero) }
+    var customOpen by remember { mutableStateOf(false) }
     var widthsOpen by remember { mutableStateOf(false) }
     val ink = MaterialTheme.colorScheme.onSurface
     val dotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f)
 
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("omninote_drawing", Context.MODE_PRIVATE) }
+    var autoShapes by remember { mutableStateOf(prefs.getBoolean("auto_shapes", true)) }
     var showSnapHint by remember { mutableStateOf(!prefs.getBoolean("snap_hint_seen", false)) }
     fun hintSeen() {
         prefs.edit().putBoolean("snap_hint_seen", true).apply()
@@ -337,17 +447,23 @@ fun DrawingScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ToolChip(tr("Pencil"), selected = !eraser && tool == InkTool.PENCIL, tag = "tool_pencil") { tool = InkTool.PENCIL; eraser = false }
-                        ToolChip(tr("Ink pen"), selected = !eraser && tool == InkTool.INK, tag = "tool_ink") { tool = InkTool.INK; eraser = false }
-                        ToolChip(tr("Marker"), selected = !eraser && tool == InkTool.MARKER, tag = "tool_marker") { tool = InkTool.MARKER; eraser = false }
-                        ToolChip(tr("Eraser"), selected = eraser, tag = "tool_eraser") { eraser = true }
+                        ToolChip(tr("Pencil"), selected = !eraser && !moveMode && tool == InkTool.PENCIL, tag = "tool_pencil") { tool = InkTool.PENCIL; eraser = false; moveMode = false }
+                        ToolChip(tr("Ballpoint"), selected = !eraser && !moveMode && tool == InkTool.PEN, tag = "tool_pen") { tool = InkTool.PEN; eraser = false; moveMode = false }
+                        ToolChip(tr("Ink pen"), selected = !eraser && !moveMode && tool == InkTool.INK, tag = "tool_ink") { tool = InkTool.INK; eraser = false; moveMode = false }
+                        ToolChip(tr("Brush"), selected = !eraser && !moveMode && tool == InkTool.BRUSH, tag = "tool_brush") { tool = InkTool.BRUSH; eraser = false; moveMode = false }
+                        ToolChip(tr("Marker"), selected = !eraser && !moveMode && tool == InkTool.MARKER, tag = "tool_marker") { tool = InkTool.MARKER; eraser = false; moveMode = false }
+                        ToolChip(tr("Highlighter"), selected = !eraser && !moveMode && tool == InkTool.HIGHLIGHTER, tag = "tool_highlighter") { tool = InkTool.HIGHLIGHTER; eraser = false; moveMode = false }
+                        ToolChip(tr("Eraser"), selected = eraser && !moveMode, tag = "tool_eraser") { eraser = true; moveMode = false }
+                        ToolChip(tr("Move"), selected = moveMode, tag = "tool_move") { moveMode = !moveMode; if (moveMode) eraser = false }
+                        ToolChip(tr("Auto shapes"), selected = autoShapes, tag = "auto_shapes") { autoShapes = !autoShapes; prefs.edit().putBoolean("auto_shapes", autoShapes).apply() }
+                        ToolChip(tr("Reset view"), selected = false, enabled = zoom != 1f || panOff != Offset.Zero, tag = "view_reset") { zoom = 1f; panOff = Offset.Zero }
                         // The colour dot shows the ink in use and opens the palette row.
                         val shown = if (penColor == 0) ink else Color(penColor)
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .clickable { colorsOpen = !colorsOpen; eraser = false }
+                                .clickable { colorsOpen = !colorsOpen; eraser = false; moveMode = false }
                                 .semantics { contentDescription = tr("Choose colour") }
                                 .testTag("color_dot_toggle"),
                             contentAlignment = Alignment.Center
@@ -364,7 +480,7 @@ fun DrawingScreen(
                                     )
                             )
                         }
-                        ToolChip(tr("Size"), selected = widthsOpen, tag = "size_toggle") { widthsOpen = !widthsOpen; eraser = false }
+                        ToolChip(tr("Size"), selected = widthsOpen, tag = "size_toggle") { widthsOpen = !widthsOpen; eraser = false; moveMode = false }
                     }
                     if (colorsOpen) {
                         Row(
@@ -375,13 +491,22 @@ fun DrawingScreen(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable { customOpen = true }
+                                    .semantics { contentDescription = tr("Custom colour") }
+                                    .testTag("pen_color_custom"),
+                                contentAlignment = Alignment.Center
+                            ) { Text("+", fontSize = 22.sp) }
                             PEN_COLORS.forEach { (c, name) ->
                                 val shown = if (c == 0) ink else Color(c)
                                 Box(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .clip(CircleShape)
-                                        .clickable { penColor = c; eraser = false }
+                                        .clickable { penColor = c; eraser = false; moveMode = false }
                                         .semantics { contentDescription = tr("Pen colour $name") }
                                         .testTag("pen_color_$name"),
                                     contentAlignment = Alignment.Center
@@ -407,7 +532,7 @@ fun DrawingScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             PEN_WIDTHS.forEach { (w, name) ->
-                                ToolChip(tr(name), selected = !eraser && penWidth == w) { penWidth = w; eraser = false }
+                                ToolChip(tr(name), selected = !eraser && penWidth == w) { penWidth = w; eraser = false; moveMode = false }
                             }
                         }
                     }
@@ -426,15 +551,18 @@ fun DrawingScreen(
                     .fillMaxSize()
                     .testTag("drawing_canvas")
                     .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
-                    .pointerInput(eraser, penColor, penWidth, tool) {
+                    .pointerInput(eraser, penColor, penWidth, tool, moveMode, autoShapes) {
                         awaitEachGesture {
                             val down = awaitFirstDown()
+                            fun toPage(o: Offset) = Offset((o.x - panOff.x) / zoom, (o.y - panOff.y) / zoom)
                             live.clear()
-                            live.add(down.position)
+                            if (!moveMode) live.add(toPage(down.position))
                             down.consume()
+                            // Two fingers (or the Move tool) pan and zoom the page instead of drawing.
+                            var transforming = moveMode
                             var finished = false
                             while (!finished) {
-                                val event = withTimeoutOrNull(1200) { awaitPointerEvent() }
+                                val event = if (transforming) awaitPointerEvent() else withTimeoutOrNull(1200) { awaitPointerEvent() }
                                 if (event == null) {
                                     // Held still: snap the stroke into a neat shape when it looks
                                     // like one, then end the stroke.
@@ -452,20 +580,43 @@ fun DrawingScreen(
                                     }
                                     finished = true
                                 } else {
-                                    val change = event.changes.first()
-                                    if (!change.pressed) {
-                                        if (eraser) {
-                                            persist()
-                                        } else if (live.size >= 2) {
-                                            commitPoints(live.toList())
+                                    val pressed = event.changes.count { it.pressed }
+                                    if (pressed == 0) {
+                                        if (!transforming) {
+                                            if (eraser) {
+                                                persist()
+                                            } else if (live.size >= 2) {
+                                                val snapped = if (autoShapes && live.size >= 6) snapStroke(live, true) else null
+                                                commitPoints(snapped ?: live.toList())
+                                            }
                                         }
                                         live.clear()
-                                        change.consume()
+                                        event.changes.forEach { it.consume() }
                                         finished = true
-                                    } else if (change.positionChanged()) {
-                                        change.consume()
-                                        live.add(change.position)
-                                        if (eraser) eraseAt(change.position)
+                                    } else if (pressed >= 2 || moveMode) {
+                                        if (!transforming) { live.clear(); transforming = true }
+                                        val z = event.calculateZoom()
+                                        val pd = event.calculatePan()
+                                        val c = event.calculateCentroid(useCurrent = true)
+                                        val ns = (zoom * z).coerceIn(0.5f, 5f)
+                                        if (c.x.isFinite() && c.y.isFinite()) {
+                                            panOff = Offset(
+                                                c.x - (c.x - panOff.x) * ns / zoom + pd.x,
+                                                c.y - (c.y - panOff.y) * ns / zoom + pd.y
+                                            )
+                                            zoom = ns
+                                        }
+                                        event.changes.forEach { it.consume() }
+                                    } else if (transforming) {
+                                        event.changes.forEach { it.consume() }
+                                    } else {
+                                        val change = event.changes.first()
+                                        if (change.positionChanged()) {
+                                            change.consume()
+                                            val pg = toPage(change.position)
+                                            live.add(pg)
+                                            if (eraser) eraseAt(pg)
+                                        }
                                     }
                                 }
                             }
@@ -473,52 +624,32 @@ fun DrawingScreen(
                     }
                     .semantics { contentDescription = tr("Drawing page") }
             ) {
-                // Dotted paper: a light dot grid drawn under the strokes, never saved with them.
-                val gap = 28.dp.toPx()
-                val r = 1.1.dp.toPx()
-                var yy = gap
-                while (yy < size.height) {
-                    var xx = gap
-                    while (xx < size.width) {
-                        drawCircle(dotColor, r, Offset(xx, yy))
-                        xx += gap
-                    }
-                    yy += gap
-                }
                 fun colorOf(c: Int) = if (c == 0) ink else Color(c)
-                fun render(s: InkStroke) {
-                    val path = Path()
-                    var i = 0
-                    while (i + 1 < s.points.size) {
-                        val x = s.points[i] * size.width
-                        val y = s.points[i + 1] * size.width
-                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                        i += 2
+                val gap = 28.dp.toPx()
+                val r = 1.1.dp.toPx() / zoom
+                withTransform({
+                    translate(panOff.x, panOff.y)
+                    scale(zoom, zoom, Offset.Zero)
+                }) {
+                    // Dotted paper: a light dot grid drawn under the strokes, never saved with them.
+                    val x0 = kotlin.math.floor(-panOff.x / zoom / gap) * gap
+                    val x1 = (size.width - panOff.x) / zoom
+                    val y0 = kotlin.math.floor(-panOff.y / zoom / gap) * gap
+                    val y1 = (size.height - panOff.y) / zoom
+                    var yy = y0
+                    while (yy <= y1) {
+                        var xx = x0
+                        while (xx <= x1) {
+                            drawCircle(dotColor, r, Offset(xx, yy))
+                            xx += gap
+                        }
+                        yy += gap
                     }
-                    drawPath(
-                        path,
-                        colorOf(s.color).copy(alpha = s.alpha),
-                        style = Stroke(
-                            width = s.width * size.width,
-                            cap = if (s.tool == InkTool.MARKER) StrokeCap.Square else StrokeCap.Round,
-                            join = StrokeJoin.Round
-                        )
-                    )
-                }
-                for (s in strokes) render(s)
-                if (!eraser && live.size >= 2) {
-                    val (w, a) = strokeParams(tool, penWidth)
-                    val path = Path()
-                    live.forEachIndexed { idx, o -> if (idx == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
-                    drawPath(
-                        path,
-                        colorOf(penColor).copy(alpha = a),
-                        style = Stroke(
-                            width = w * size.width,
-                            cap = if (tool == InkTool.MARKER) StrokeCap.Square else StrokeCap.Round,
-                            join = StrokeJoin.Round
-                        )
-                    )
+                    for (s in strokes) drawInk(s.tool, colorOf(s.color), s.alpha, s.width * size.width, toOffsets(s.points, size.width))
+                    if (!eraser && !moveMode && live.size >= 2) {
+                        val (w, a) = strokeParams(tool, penWidth)
+                        drawInk(tool, colorOf(penColor), a, w * size.width, live.toList())
+                    }
                 }
             }
             if (strokes.isEmpty() && live.isEmpty() && !showSnapHint) {
@@ -544,11 +675,33 @@ fun DrawingScreen(
         }
     }
 
+    if (customOpen) {
+        var cr by remember { mutableStateOf(0.2f) }
+        var cg by remember { mutableStateOf(0.4f) }
+        var cb by remember { mutableStateOf(0.8f) }
+        AlertDialog(
+            onDismissRequest = { customOpen = false },
+            title = { Text(tr("Custom colour")) },
+            text = {
+                Column {
+                    Box(modifier = Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(cr, cg, cb)))
+                    Text(tr("Red")); Slider(value = cr, onValueChange = { cr = it })
+                    Text(tr("Green")); Slider(value = cg, onValueChange = { cg = it })
+                    Text(tr("Blue")); Slider(value = cb, onValueChange = { cb = it })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { penColor = Color(cr, cg, cb).toArgb(); eraser = false; moveMode = false; customOpen = false }, modifier = Modifier.testTag("custom_color_use")) { Text(tr("Use")) }
+            },
+            dismissButton = { TextButton(onClick = { customOpen = false }) { Text(tr("Cancel")) } }
+        )
+    }
+
     if (showSnapHint) {
         AlertDialog(
             onDismissRequest = { hintSeen() },
             title = { Text(tr("Shape snapping")) },
-            text = { Text(tr("Draw a line, circle or square, then keep holding for a moment. Your stroke snaps into a neat shape.")) },
+            text = { Text(tr("Draw a line, circle or rectangle and lift your finger: it snaps into a neat shape. Turn this off with the Auto shapes button. Use two fingers to move and zoom the page.")) },
             confirmButton = {
                 TextButton(onClick = { hintSeen() }, modifier = Modifier.testTag("snap_hint_ok")) { Text(tr("OK")) }
             },
