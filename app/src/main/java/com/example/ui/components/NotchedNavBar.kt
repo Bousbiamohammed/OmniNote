@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -101,7 +102,9 @@ fun NotchedNavBar(
     onNewNote: () -> Unit,
     onTasks: () -> Unit,
     onGraph: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    items: List<String> = listOf("home", "create", "tasks", "graph"),
+    onAlarms: () -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
@@ -121,14 +124,10 @@ fun NotchedNavBar(
                 modifier = Modifier.fillMaxWidth().padding(top = hillH).height(barH).padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                NavItem(Icons.Default.Home, tr("Home"), true, "nav_home", onHome, Modifier.weight(1f))
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    NavItem(Icons.Default.KeyboardArrowUp, tr("Create"), false, "fab_more_create", onCreate, Modifier.fillMaxWidth())
-                    createMenu()
-                }
+                val cut = (items.size + 1) / 2
+                items.take(cut).forEach { BarSlot(it, onHome, onCreate, createMenu, onTasks, onGraph, onAlarms) }
                 Spacer(Modifier.weight(1.1f))
-                NavItem(Icons.Default.Checklist, tr("Tasks"), false, "nav_tasks", onTasks, Modifier.weight(1f))
-                NavItem(Icons.Default.AccountTree, tr("Graph"), false, "nav_graph", onGraph, Modifier.weight(1f))
+                items.drop(cut).forEach { BarSlot(it, onHome, onCreate, createMenu, onTasks, onGraph, onAlarms) }
             }
         }
         // Centre + button, sitting in the hill
@@ -143,7 +142,29 @@ fun NotchedNavBar(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(56.dp)
                 .semantics { contentDescription = "New note" }.testTag("fab_new_note")
         ) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(28.dp)) }
+            Box(contentAlignment = Alignment.Center) { Icon(com.example.ui.AppIcons.add(), contentDescription = null, modifier = Modifier.size(28.dp)) }
         }
+    }
+}
+
+@Composable
+private fun RowScope.BarSlot(
+    id: String,
+    onHome: () -> Unit,
+    onCreate: () -> Unit,
+    createMenu: @Composable () -> Unit,
+    onTasks: () -> Unit,
+    onGraph: () -> Unit,
+    onAlarms: () -> Unit
+) {
+    when (id) {
+        "home" -> NavItem(com.example.ui.AppIcons.home(), tr("Home"), true, "nav_home", onHome, Modifier.weight(1f))
+        "create" -> Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            NavItem(com.example.ui.AppIcons.create(), tr("Create"), false, "fab_more_create", onCreate, Modifier.fillMaxWidth())
+            createMenu()
+        }
+        "tasks" -> NavItem(com.example.ui.AppIcons.tasks(), tr("Tasks"), false, "nav_tasks", onTasks, Modifier.weight(1f))
+        "graph" -> NavItem(com.example.ui.AppIcons.graph(), tr("Graph"), false, "nav_graph", onGraph, Modifier.weight(1f))
+        "alarms" -> NavItem(com.example.ui.AppIcons.alarm(), tr("Alarms"), false, "nav_alarms", onAlarms, Modifier.weight(1f))
     }
 }
