@@ -59,8 +59,13 @@ class MainActivity : ComponentActivity() {
                     it.uiMode = (it.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or night
                 }
             }
+            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalConfiguration provides cfg,
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                    baseDensity.density,
+                    baseDensity.fontScale * com.example.ui.AppearancePrefs.fontFactor
+                ),
                 androidx.compose.ui.platform.LocalLayoutDirection provides
                     (if (AppLang.isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr)
             ) {
