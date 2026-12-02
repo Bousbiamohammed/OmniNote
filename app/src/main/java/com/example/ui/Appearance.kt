@@ -108,6 +108,14 @@ object AppearancePrefs {
         appContext?.getSharedPreferences(FILE, Context.MODE_PRIVATE)?.edit()?.apply(block)?.apply()
     }
 
+    /** Settings opens as a full-screen layer above the whole app, so a choice made inside it cannot close it. */
+    var settingsOpen by mutableStateOf(false); private set
+    var syncRequest by mutableStateOf(false); private set
+    fun openSettings() { settingsOpen = true }
+    fun closeSettings() { settingsOpen = false }
+    fun requestSync() { settingsOpen = false; syncRequest = true }
+    fun clearSyncRequest() { syncRequest = false }
+
     fun chooseThemeMode(v: Int) { themeMode = v; edit { putInt("theme_mode", v) } }
     fun chooseBarStyle(v: Int) { barStyle = v; edit { putInt("bar_style", v) } }
     fun chooseSearchStyle(v: Int) { searchStyle = v; edit { putInt("search_style", v) } }
