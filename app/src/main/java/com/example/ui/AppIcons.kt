@@ -56,3 +56,5 @@ object AppIcons {
     fun archive(): ImageVector = pick(Icons.Outlined.OArchive, Icons.Filled.FArchive, Icons.Rounded.RArchive)
     fun trash(): ImageVector = pick(Icons.Outlined.ODelete, Icons.Filled.FDelete, Icons.Rounded.RDelete)
 }
+
+// build 2
