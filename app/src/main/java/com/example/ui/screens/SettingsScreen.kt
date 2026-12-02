@@ -233,7 +233,7 @@ private fun AnimatedPill(label: String, on: Boolean, modifier: Modifier, onClick
     val scheme = MaterialTheme.colorScheme
     val bg by animateColorAsState(if (on) scheme.primary else scheme.surfaceVariant, tween(250), label = "pillBg")
     val fg by animateColorAsState(if (on) scheme.onPrimary else scheme.onSurfaceVariant, tween(250), label = "pillFg")
-    val scale by animateFloatAsState(if (on) 1.07f else 1f, spring(dampingRatio = 0.4f, stiffness = 380f), label = "pillScale")
+    val scale by animateFloatAsState(1f, spring(dampingRatio = 0.4f, stiffness = 380f), label = "pillScale")
     Row(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -276,7 +276,7 @@ private fun ThemeTile(icon: String, label: String, on: Boolean, modifier: Modifi
     val scheme = MaterialTheme.colorScheme
     val bg by animateColorAsState(if (on) scheme.primaryContainer else scheme.surface, tween(300), label = "tileBg")
     val edge by animateColorAsState(if (on) scheme.primary else scheme.outlineVariant, tween(300), label = "tileEdge")
-    val scale by animateFloatAsState(if (on) 1.05f else 1f, spring(dampingRatio = 0.4f, stiffness = 380f), label = "tileScale")
+    val scale by animateFloatAsState(1f, spring(dampingRatio = 0.4f, stiffness = 380f), label = "tileScale")
     Column(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
