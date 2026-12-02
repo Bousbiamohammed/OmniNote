@@ -200,8 +200,32 @@ fun SettingsScreen(
                 }
             }
             item {
-                SettingsCard(tr("About")) {
+                SettingsCard(tr("About us")) {
                     Text("OmniNote ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        tr("OmniNote is a notes app for notes, to-do lists, drawings, mind maps and alarms. Your notes stay on your phone. Cloud backup is optional and only runs if you sign in with Google."),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.testTag("settings_about_text")
+                    )
+                    Text(tr("Made by OmniNote Studio."), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            item {
+                SettingsCard(tr("Contact")) {
+                    Text(tr("Questions, problems or ideas? Write to us:"), style = MaterialTheme.typography.bodySmall)
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    Button(
+                        onClick = {
+                            try {
+                                ctx.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:mohammedbousbiajob@gmail.com"))
+                                        .putExtra(android.content.Intent.EXTRA_SUBJECT, "OmniNote")
+                                )
+                            } catch (e: Exception) {
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("settings_contact")
+                    ) { Text("mohammedbousbiajob@gmail.com") }
                 }
             }
         }
