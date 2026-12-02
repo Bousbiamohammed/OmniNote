@@ -208,6 +208,18 @@ fun SettingsScreen(
                         modifier = Modifier.testTag("settings_about_text")
                     )
                     Text(tr("Made by OmniNote Studio."), style = MaterialTheme.typography.bodySmall)
+                    val aboutCtx = androidx.compose.ui.platform.LocalContext.current
+                    Button(
+                        onClick = {
+                            try {
+                                aboutCtx.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://bousbiamohammed.github.io/OmniNote/docs/privacy.html"))
+                                )
+                            } catch (e: Exception) {
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("settings_privacy")
+                    ) { Text(tr("Privacy policy")) }
                 }
             }
             item {
