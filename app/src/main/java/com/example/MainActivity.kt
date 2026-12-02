@@ -44,8 +44,23 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AppLang.init(this)
+        com.example.ui.AppearancePrefs.init(this)
         setContent {
+            // Dark mode choice: System follows the phone, Light/Dark override it for the whole app.
+            val sysCfg = androidx.compose.ui.platform.LocalConfiguration.current
+            val mode = com.example.ui.AppearancePrefs.themeMode
+            val cfg = androidx.compose.runtime.remember(sysCfg, mode) {
+                android.content.res.Configuration(sysCfg).also {
+                    val night = when (mode) {
+                        com.example.ui.AppearancePrefs.THEME_LIGHT -> android.content.res.Configuration.UI_MODE_NIGHT_NO
+                        com.example.ui.AppearancePrefs.THEME_DARK -> android.content.res.Configuration.UI_MODE_NIGHT_YES
+                        else -> it.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+                    }
+                    it.uiMode = (it.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+                }
+            }
             androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalConfiguration provides cfg,
                 androidx.compose.ui.platform.LocalLayoutDirection provides
                     (if (AppLang.isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr)
             ) {
