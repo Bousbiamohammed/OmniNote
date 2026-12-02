@@ -59,8 +59,8 @@ jobs:
           PY
       - name: Check version
         run: |
-          grep -q 'versionCode = 2' app/build.gradle.kts
-          grep -q 'versionName = "1.1.0"' app/build.gradle.kts
+          grep -q 'versionCode = 3' app/build.gradle.kts
+          grep -q 'versionName = "1.2.0"' app/build.gradle.kts
       - name: Build signed release bundle
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
