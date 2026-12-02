@@ -323,7 +323,7 @@ fun HomeScreen(
                     selected = false,
                     onClick = {
                         scope.launch { drawerState.close() }
-                        showSettings = true
+                        com.example.ui.AppearancePrefs.openSettings()
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).testTag("drawer_settings")
                 )
@@ -570,7 +570,7 @@ fun HomeScreen(
                                         text = { Text(tr("Settings")) },
                                         onClick = {
                                             overflowOpen = false
-                                            showSettings = true
+                                            com.example.ui.AppearancePrefs.openSettings()
                                         },
                                         modifier = Modifier.testTag("menu_settings")
                                     )
@@ -931,21 +931,9 @@ fun HomeScreen(
         )
     }
 
-    if (showSettings) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showSettings = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize()) {
-                SettingsScreen(
-                    currentUser = currentUser,
-                    isSyncing = isSyncing,
-                    lastSyncTime = lastSyncTime,
-                    onOpenBackupAndSync = { showSettings = false; showSyncDialog = true },
-                    onBack = { showSettings = false }
-                )
-            }
-        }
+    // Settings now lives above the whole app (see OmniNoteApp). Its Account and sync button asks for the sync dialog here.
+    if (com.example.ui.AppearancePrefs.syncRequest) {
+        LaunchedEffect(Unit) { com.example.ui.AppearancePrefs.clearSyncRequest(); showSyncDialog = true }
     }
 }
 
