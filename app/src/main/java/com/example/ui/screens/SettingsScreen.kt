@@ -202,7 +202,7 @@ fun SettingsScreen(
                 SettingsCard(tr("About us")) {
                     Text("OmniNote ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        tr("OmniNote is a notes app for notes, to-do lists, drawings, mind maps and alarms. Your notes stay on your phone. Cloud backup is optional and only runs if you sign in with Google."),
+                        tr("OmniNote is a notes app for notes, to-do lists, drawings and mind maps. Your notes stay on your phone. Cloud backup is optional and only runs if you sign in with Google."),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.testTag("settings_about_text")
                     )
