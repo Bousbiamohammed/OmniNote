@@ -56,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -163,7 +164,7 @@ fun EnhancedSearchBar(
         )
 
         // Recent searches: only while the field is focused and empty. Tap one to search again.
-        if (isFocused && query.isEmpty() && recents.isNotEmpty()) Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("recent_searches")) {
+        if (com.example.ui.AppearancePrefs.recentSearches && isFocused && query.isEmpty() && recents.isNotEmpty()) Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("recent_searches")) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Recent"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 TextButton(onClick = { recents = emptyList(); prefs.edit().remove("recent_searches").apply() }) { Text(tr("Clear")) }
@@ -404,17 +405,28 @@ fun CompactSearchField(
     var focused by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
+    val style = com.example.ui.AppearancePrefs.searchStyle
+    // Light: soft grey pill (glass edge in dark theme). Glass: translucent pill with a thin edge in both themes.
+    // Glow: soft tint, and a coloured glow around the pill while typing. No blur or shaders.
+    val fill = when {
+        style == com.example.ui.AppearancePrefs.SEARCH_GLASS -> if (dark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.75f)
+        style == com.example.ui.AppearancePrefs.SEARCH_GLOW -> scheme.primary.copy(alpha = if (dark) 0.14f else 0.08f)
+        dark -> Color.White.copy(alpha = 0.08f)
+        else -> scheme.surfaceContainerHigh
+    }
+    val edge = if (dark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
+    val glowMod = if (style == com.example.ui.AppearancePrefs.SEARCH_GLOW && focused)
+        Modifier.shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = scheme.primary, spotColor = scheme.primary) else Modifier
     Surface(
         shape = RoundedCornerShape(24.dp),
-        // Light theme: soft grey pill. Dark theme: glass pill with a thin light edge.
-        color = if (dark) Color.White.copy(alpha = 0.08f) else scheme.surfaceContainerHigh,
+        color = fill,
         border = androidx.compose.foundation.BorderStroke(
-            width = if (focused) 1.5.dp else if (dark) 1.dp else 0.dp,
-            color = if (focused) scheme.primary else if (dark) Color.White.copy(alpha = 0.14f) else Color.Transparent
+            width = if (focused) 1.5.dp else if (dark || style == com.example.ui.AppearancePrefs.SEARCH_GLASS) 1.dp else 0.dp,
+            color = if (focused) scheme.primary else if (dark || style == com.example.ui.AppearancePrefs.SEARCH_GLASS) edge else Color.Transparent
         ),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        modifier = modifier.fillMaxWidth().height(44.dp)
+        modifier = modifier.then(glowMod).fillMaxWidth().height(44.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Icon(
