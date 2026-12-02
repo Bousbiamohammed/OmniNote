@@ -44,15 +44,15 @@ object AppIcons {
             AppearancePrefs.ICON_ROUNDED -> rounded
             else -> filled
         }
-    fun home(): ImageVector = pick(OHome, FHome, RHome)
-    fun tasks(): ImageVector = pick(OChecklist, FChecklist, RChecklist)
-    fun graph(): ImageVector = pick(OAccountTree, FAccountTree, RAccountTree)
-    fun add(): ImageVector = pick(OAdd, FAdd, RAdd)
-    fun create(): ImageVector = pick(OKeyboardArrowUp, FKeyboardArrowUp, RKeyboardArrowUp)
-    fun notes(): ImageVector = pick(OGridView, FGridView, RGridView)
-    fun alarm(): ImageVector = pick(OAlarm, FAlarm, RAlarm)
-    fun hub(): ImageVector = pick(OHub, FHub, RHub)
-    fun daily(): ImageVector = pick(ODateRange, FDateRange, RDateRange)
-    fun archive(): ImageVector = pick(OArchive, FArchive, RArchive)
-    fun trash(): ImageVector = pick(ODelete, FDelete, RDelete)
+    fun home(): ImageVector = pick(Icons.Outlined.OHome, Icons.Filled.FHome, Icons.Rounded.RHome)
+    fun tasks(): ImageVector = pick(Icons.Outlined.OChecklist, Icons.Filled.FChecklist, Icons.Rounded.RChecklist)
+    fun graph(): ImageVector = pick(Icons.Outlined.OAccountTree, Icons.Filled.FAccountTree, Icons.Rounded.RAccountTree)
+    fun add(): ImageVector = pick(Icons.Outlined.OAdd, Icons.Filled.FAdd, Icons.Rounded.RAdd)
+    fun create(): ImageVector = pick(Icons.Outlined.OKeyboardArrowUp, Icons.Filled.FKeyboardArrowUp, Icons.Rounded.RKeyboardArrowUp)
+    fun notes(): ImageVector = pick(Icons.Outlined.OGridView, Icons.Filled.FGridView, Icons.Rounded.RGridView)
+    fun alarm(): ImageVector = pick(Icons.Outlined.OAlarm, Icons.Filled.FAlarm, Icons.Rounded.RAlarm)
+    fun hub(): ImageVector = pick(Icons.Outlined.OHub, Icons.Filled.FHub, Icons.Rounded.RHub)
+    fun daily(): ImageVector = pick(Icons.Outlined.ODateRange, Icons.Filled.FDateRange, Icons.Rounded.RDateRange)
+    fun archive(): ImageVector = pick(Icons.Outlined.OArchive, Icons.Filled.FArchive, Icons.Rounded.RArchive)
+    fun trash(): ImageVector = pick(Icons.Outlined.ODelete, Icons.Filled.FDelete, Icons.Rounded.RDelete)
 }
