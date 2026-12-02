@@ -271,7 +271,7 @@ fun AlarmsScreen(onBack: () -> Unit, vm: AlarmsViewModel = viewModel()) {
 }
 
 @Composable
-private fun HintCard(text: String, button: String, onClick: () -> Unit, secondButton: String? = null, onSecond: () -> Unit = {}) {
+private fun HintCard(text: String, button: String, secondButton: String? = null, onSecond: () -> Unit = {}, onClick: () -> Unit) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)),
