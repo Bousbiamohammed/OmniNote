@@ -154,7 +154,6 @@ fun HomeScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var showSyncDialog by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
 
     // Split pinned vs unpinned notes
     val pinnedNotes = remember(notes) { notes.filter { it.isPinned } }
