@@ -174,6 +174,7 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
         return
     }
 
+    Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
     Crossfade(targetState = currentScreen, label = "ScreenTransition") { screen ->
         when (screen) {
             is Screen.Home, is Screen.Archive, is Screen.Trash -> {
@@ -459,5 +460,18 @@ fun OmniNoteApp(viewModel: NotesViewModel = viewModel()) {
                 )
             }
         }
+    }
+    if (com.example.ui.AppearancePrefs.settingsOpen) {
+        BackHandler { com.example.ui.AppearancePrefs.closeSettings() }
+        Surface(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+            com.example.ui.screens.SettingsScreen(
+                currentUser = currentUser,
+                isSyncing = isSyncing,
+                lastSyncTime = lastSyncTime,
+                onOpenBackupAndSync = { com.example.ui.AppearancePrefs.requestSync() },
+                onBack = { com.example.ui.AppearancePrefs.closeSettings() }
+            )
+        }
+    }
     }
 }
