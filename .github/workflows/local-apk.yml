@@ -50,6 +50,9 @@ jobs:
           esac
           sed -i "s|applicationIdSuffix = \".exp\"|applicationIdSuffix = \"$SUF\"|" app/build.gradle.kts
           sed -i "s|manifestPlaceholders\[\"appLabel\"\] = \"@string/debug_app_name\"|manifestPlaceholders[\"appLabel\"] = \"$LABEL\"|" app/build.gradle.kts
+          sed -i "s|versionCode = 2$|versionCode = $((100 + GITHUB_RUN_NUMBER))|" app/build.gradle.kts
+          sed -i "s|versionName = \"1.1.0\"|versionName = \"1.1.0-$NAME.$GITHUB_RUN_NUMBER\"|" app/build.gradle.kts
+          grep -n 'versionCode\|versionName' app/build.gradle.kts
           grep -n 'applicationIdSuffix\|appLabel' app/build.gradle.kts
           echo "pkg=com.aistudio.omninote.hqbwr$SUF" >> "$GITHUB_OUTPUT"
           echo "label=$LABEL" >> "$GITHUB_OUTPUT"
