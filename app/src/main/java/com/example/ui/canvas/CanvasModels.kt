@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** The drawing tool a stroke was made with. Stored by name so old saves keep working. */
-enum class InkTool { PEN, MARKER, PENCIL, INK }
+enum class InkTool { PEN, MARKER, PENCIL, INK, BRUSH, HIGHLIGHTER }
 
 /**
  * One ink stroke. Points are x,y pairs divided by the canvas width, so strokes scale to any screen.
