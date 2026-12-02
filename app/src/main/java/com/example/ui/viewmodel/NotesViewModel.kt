@@ -71,6 +71,7 @@ sealed class Screen {
     data class Editor(val noteId: Long? = null, val initialTitle: String? = null) : Screen()
     data class Graph(val focusNoteId: Long? = null) : Screen()
     object TodoList : Screen()
+    object Alarms : Screen()
     object Archive : Screen()
     object Trash : Screen()
     data class Drawing(val id: Long) : Screen()
