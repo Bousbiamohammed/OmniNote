@@ -168,7 +168,14 @@ fun AlarmsScreen(onBack: () -> Unit, vm: AlarmsViewModel = viewModel()) {
     val notificationsOk = remember(refresh) { AlarmScheduler.notificationsAllowed(context) }
     val exactOk = remember(refresh) { AlarmScheduler.canScheduleExact(context) }
     val is24 = remember { android.text.format.DateFormat.is24HourFormat(context) }
-    val xiaomi = remember { Build.MANUFACTURER.lowercase().let { it.contains("xiaomi") || it.contains("redmi") || it.contains("poco") } }
+    val prefs = remember { context.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE) }
+    var hintDone by remember { mutableStateOf(prefs.getBoolean("alarm_hint_done", false)) }
+    // Android cannot read Xiaomi's Autostart switch. It can tell if battery optimisation is already off for the app
+    // (Xiaomi "No restrictions"), so the hint is hidden then, or once the user taps Done.
+    val batteryFree = remember(refresh) {
+        (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(context.packageName)
+    }
+    val xiaomi = remember { Build.MANUFACTURER.lowercase().let { it.contains("xiaomi") || it.contains("redmi") || it.contains("poco") } } && !hintDone && !batteryFree
 
     fun askNotifications() {
         if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -224,10 +231,11 @@ fun AlarmsScreen(onBack: () -> Unit, vm: AlarmsViewModel = viewModel()) {
             if (xiaomi) item(key = "banner_xiaomi") {
                 HintCard(
                     tr("On Xiaomi / Redmi phones also set: Autostart on, Battery saver: No restrictions, and lock the app in Recents."),
-                    tr("App settings")
-                ) {
-                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
-                }
+                    tr("App settings"),
+                    onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) },
+                    secondButton = tr("Done, hide"),
+                    onSecond = { prefs.edit().putBoolean("alarm_hint_done", true).apply(); hintDone = true }
+                )
             }
             item(key = "chips") {
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -263,7 +271,7 @@ fun AlarmsScreen(onBack: () -> Unit, vm: AlarmsViewModel = viewModel()) {
 }
 
 @Composable
-private fun HintCard(text: String, button: String, onClick: () -> Unit) {
+private fun HintCard(text: String, button: String, onClick: () -> Unit, secondButton: String? = null, onSecond: () -> Unit = {}) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)),
@@ -271,7 +279,10 @@ private fun HintCard(text: String, button: String, onClick: () -> Unit) {
     ) {
         Row(modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = onClick) { Text(button) }
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = onClick) { Text(button) }
+                if (secondButton != null) TextButton(onClick = onSecond, modifier = Modifier.testTag("alarm_hint_done")) { Text(secondButton) }
+            }
         }
     }
 }
