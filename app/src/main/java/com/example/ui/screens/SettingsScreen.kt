@@ -80,7 +80,7 @@ fun SettingsScreen(
                         options = listOf(tr("System"), tr("Light"), tr("Dark")),
                         selected = mode,
                         tags = listOf("theme_system", "theme_light", "theme_dark")
-                    ) { AppearancePrefs.setThemeMode(it) }
+                    ) { AppearancePrefs.chooseThemeMode(it) }
                 }
             }
             item {
@@ -90,19 +90,19 @@ fun SettingsScreen(
                         options = listOf(tr("Curved"), tr("Classic")),
                         selected = AppearancePrefs.barStyle,
                         tags = listOf("bar_notched", "bar_classic")
-                    ) { AppearancePrefs.setBarStyle(it) }
+                    ) { AppearancePrefs.chooseBarStyle(it) }
                     Text(tr("Curved: a bar with a round + button in the middle. Classic: the Create button and the + button."), style = MaterialTheme.typography.bodySmall)
                     Text(tr("Search style"), style = MaterialTheme.typography.labelLarge)
                     ChoiceRow(
                         options = listOf(tr("Light"), tr("Glass"), tr("Glow")),
                         selected = AppearancePrefs.searchStyle,
                         tags = listOf("search_light", "search_glass", "search_glow")
-                    ) { AppearancePrefs.setSearchStyle(it) }
+                    ) { AppearancePrefs.chooseSearchStyle(it) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Recent searches"), modifier = Modifier.weight(1f))
                         Switch(
                             checked = AppearancePrefs.recentSearches,
-                            onCheckedChange = { AppearancePrefs.setRecentSearches(it) },
+                            onCheckedChange = { AppearancePrefs.chooseRecentSearches(it) },
                             modifier = Modifier.testTag("recent_searches_switch")
                         )
                     }
