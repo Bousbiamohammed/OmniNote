@@ -350,6 +350,66 @@ fun HomeScreen(
         var createMenuOpen by remember { mutableStateOf(false) }
         val twContext = androidx.compose.ui.platform.LocalContext.current
         var showTemplates by remember { mutableStateOf(false) }
+        val createMenuContent: @Composable () -> Unit = {
+                        DropdownMenu(expanded = createMenuOpen, onDismissRequest = { createMenuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Column { Text(tr("Note"), fontWeight = FontWeight.SemiBold); Text(tr("Write text, with size, colour and font"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                                onClick = { createMenuOpen = false; onCreateNote() },
+                                modifier = Modifier.testTag("create_note")
+                            )
+                            DropdownMenuItem(
+                                text = { Column { Text(tr("To-do list"), fontWeight = FontWeight.SemiBold); Text(tr("Tasks you can tick off"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+                                onClick = { createMenuOpen = false; onNavigateScreen(Screen.TodoList) },
+                                modifier = Modifier.testTag("create_todo")
+                            )
+                            DropdownMenuItem(
+                                text = { Column { Text(tr("Drawing / handwriting"), fontWeight = FontWeight.SemiBold); Text(tr("Draw with colours, shown on your page"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                leadingIcon = { Icon(Icons.Default.Brush, contentDescription = null) },
+                                onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_DRAWING) },
+                                modifier = Modifier.testTag("create_drawing")
+                            )
+                            DropdownMenuItem(
+                                text = { Column { Text(tr("Mind map"), fontWeight = FontWeight.SemiBold); Text(tr("Branches and ideas, shown on your page"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                leadingIcon = { Icon(Icons.Default.AccountTree, contentDescription = null) },
+                                onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_MINDMAP) },
+                                modifier = Modifier.testTag("create_mindmap")
+                            )
+                            if (com.example.BuildConfig.TYPEWRITER_ENABLED) {
+                            DropdownMenuItem(
+                                text = { Column { Text(tr("Typewriter"), fontWeight = FontWeight.SemiBold); Text(tr("Optional page with a fixed bar and a swinging lamp"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                leadingIcon = { Icon(Icons.Default.Keyboard, contentDescription = null) },
+                                onClick = {
+                                    createMenuOpen = false
+                                    // New note that opens on the typewriter paper with the drawn machine.
+                                    twContext.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE).edit()
+                                        .putBoolean("typewriter_new_note", true).putBoolean("typewriter_machine", true).apply()
+                                    onCreateNote()
+                                },
+                                modifier = Modifier.testTag("create_typewriter")
+                            )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(tr("Templates")) },
+                                leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
+                                onClick = { createMenuOpen = false; showTemplates = true },
+                                modifier = Modifier.testTag("create_templates")
+                            )
+                            DropdownMenuItem(
+                                text = { Text(tr("Today's note")) },
+                                leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null) },
+                                onClick = { createMenuOpen = false; onCreateDailyNote() },
+                                modifier = Modifier.testTag("fab_daily_note")
+                            )
+                        }
+                        if (showTemplates) {
+                            com.example.ui.screens.TemplateGalleryDialog(
+                                onDismiss = { showTemplates = false },
+                                onPick = { showTemplates = false; onCreateFromTemplate(it) }
+                            )
+                        }
+        }
         Scaffold(
             modifier = modifier.fillMaxSize().testTag("home_screen"),
             topBar = {
@@ -498,73 +558,45 @@ fun HomeScreen(
                 )
             },
             bottomBar = {
-                com.example.ui.components.NotchedNavBar(
-                    onHome = { },
-                    onCreate = { createMenuOpen = true },
-                    createMenu = {
-                        DropdownMenu(expanded = createMenuOpen, onDismissRequest = { createMenuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Column { Text(tr("Note"), fontWeight = FontWeight.SemiBold); Text(tr("Write text, with size, colour and font"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                                leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
-                                onClick = { createMenuOpen = false; onCreateNote() },
-                                modifier = Modifier.testTag("create_note")
-                            )
-                            DropdownMenuItem(
-                                text = { Column { Text(tr("To-do list"), fontWeight = FontWeight.SemiBold); Text(tr("Tasks you can tick off"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                                leadingIcon = { Icon(Icons.Default.Checklist, contentDescription = null) },
-                                onClick = { createMenuOpen = false; onNavigateScreen(Screen.TodoList) },
-                                modifier = Modifier.testTag("create_todo")
-                            )
-                            DropdownMenuItem(
-                                text = { Column { Text(tr("Drawing / handwriting"), fontWeight = FontWeight.SemiBold); Text(tr("Draw with colours, shown on your page"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                                leadingIcon = { Icon(Icons.Default.Brush, contentDescription = null) },
-                                onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_DRAWING) },
-                                modifier = Modifier.testTag("create_drawing")
-                            )
-                            DropdownMenuItem(
-                                text = { Column { Text(tr("Mind map"), fontWeight = FontWeight.SemiBold); Text(tr("Branches and ideas, shown on your page"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                                leadingIcon = { Icon(Icons.Default.AccountTree, contentDescription = null) },
-                                onClick = { createMenuOpen = false; onCreateCanvas(com.example.data.CanvasDocEntity.KIND_MINDMAP) },
-                                modifier = Modifier.testTag("create_mindmap")
-                            )
-                            if (com.example.BuildConfig.TYPEWRITER_ENABLED) {
-                            DropdownMenuItem(
-                                text = { Column { Text(tr("Typewriter"), fontWeight = FontWeight.SemiBold); Text(tr("Optional page with a fixed bar and a swinging lamp"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                                leadingIcon = { Icon(Icons.Default.Keyboard, contentDescription = null) },
-                                onClick = {
-                                    createMenuOpen = false
-                                    // New note that opens on the typewriter paper with the drawn machine.
-                                    twContext.getSharedPreferences("omninote_ui", android.content.Context.MODE_PRIVATE).edit()
-                                        .putBoolean("typewriter_new_note", true).putBoolean("typewriter_machine", true).apply()
-                                    onCreateNote()
-                                },
-                                modifier = Modifier.testTag("create_typewriter")
-                            )
+                if (com.example.ui.AppearancePrefs.barStyle == com.example.ui.AppearancePrefs.BAR_NOTCHED) {
+                    com.example.ui.components.NotchedNavBar(
+                        onHome = { },
+                        onCreate = { createMenuOpen = true },
+                        createMenu = createMenuContent,
+                        onNewNote = onCreateNote,
+                        onTasks = { onNavigateScreen(Screen.TodoList) },
+                        onGraph = { onNavigateScreen(Screen.Graph()) }
+                    )
+                }
+            },
+            floatingActionButton = {
+                if (com.example.ui.AppearancePrefs.barStyle == com.example.ui.AppearancePrefs.BAR_CLASSIC) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            FloatingActionButton(
+                                onClick = { createMenuOpen = true },
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.testTag("fab_more_create")
+                            ) {
+                                Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(tr("Create"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Spacer(modifier = Modifier.width(2.dp))
+                                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
                             }
-                            DropdownMenuItem(
-                                text = { Text(tr("Templates")) },
-                                leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
-                                onClick = { createMenuOpen = false; showTemplates = true },
-                                modifier = Modifier.testTag("create_templates")
-                            )
-                            DropdownMenuItem(
-                                text = { Text(tr("Today's note")) },
-                                leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null) },
-                                onClick = { createMenuOpen = false; onCreateDailyNote() },
-                                modifier = Modifier.testTag("fab_daily_note")
-                            )
+                            createMenuContent()
                         }
-                        if (showTemplates) {
-                            com.example.ui.screens.TemplateGalleryDialog(
-                                onDismiss = { showTemplates = false },
-                                onPick = { showTemplates = false; onCreateFromTemplate(it) }
-                            )
+                        FloatingActionButton(
+                            onClick = onCreateNote,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.testTag("fab_new_note")
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = tr("Create new note"), modifier = Modifier.size(24.dp))
                         }
-                    },
-                    onNewNote = onCreateNote,
-                    onTasks = { onNavigateScreen(Screen.TodoList) },
-                    onGraph = { onNavigateScreen(Screen.Graph()) }
-                )
+                    }
+                }
             }
         ) { paddingValues ->
             Column(
