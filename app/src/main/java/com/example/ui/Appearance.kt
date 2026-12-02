@@ -20,8 +20,8 @@ object AppearancePrefs {
     const val ICON_OUTLINED = 0
     const val ICON_FILLED = 1
     const val ICON_ROUNDED = 2
-    val DRAWER_IDS = listOf("home", "todo", "alarms", "graph", "daily", "archive", "language", "trash")
-    val BAR_IDS = listOf("home", "create", "tasks", "graph", "alarms")
+    val DRAWER_IDS = listOf("home", "todo", "graph", "daily", "archive", "language", "trash")
+    val BAR_IDS = listOf("home", "create", "tasks", "graph")
 
     private const val FILE = "omninote_ui"
     private var appContext: Context? = null
