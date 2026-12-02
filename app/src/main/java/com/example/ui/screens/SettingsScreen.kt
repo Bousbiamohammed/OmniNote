@@ -1,5 +1,18 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,12 +81,6 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                SettingsCard(tr("Language")) {
-                    Text(tr("Only the app's own text changes. Your notes are never translated."), style = MaterialTheme.typography.bodySmall)
-                    LanguageDrawerItem()
-                }
-            }
-            item {
                 SettingsCard(tr("Dark mode")) {
                     val mode = AppearancePrefs.themeMode
                     ChoiceRow(
@@ -81,6 +88,61 @@ fun SettingsScreen(
                         selected = mode,
                         tags = listOf("theme_system", "theme_light", "theme_dark")
                     ) { AppearancePrefs.chooseThemeMode(it) }
+                }
+            }
+            item {
+                SettingsCard(tr("Language")) {
+                    Text(tr("Only the app's own text changes. Your notes are never translated."), style = MaterialTheme.typography.bodySmall)
+                    LanguageDrawerItem()
+                }
+            }
+            item {
+                SettingsCard(tr("Customize menus")) {
+                    Text(tr("Side menu: choose what shows and the order."), style = MaterialTheme.typography.labelLarge)
+                    MenuEditor(
+                        ids = AppearancePrefs.drawerOrder,
+                        labels = mapOf(
+                            "home" to tr("Active notes"), "todo" to tr("To-Do List"), "alarms" to tr("Alarms"),
+                            "graph" to tr("Graph View"), "daily" to tr("Today's Journal"), "archive" to tr("Archive"),
+                            "language" to tr("Language"), "trash" to tr("Trash")
+                        ),
+                        hidden = AppearancePrefs.drawerHidden,
+                        tagPrefix = "menu_drawer",
+                        onMove = { id, d -> AppearancePrefs.moveDrawerItem(id, d) },
+                        onToggle = { AppearancePrefs.toggleDrawerItem(it) }
+                    )
+                    Text(tr("Bottom bar: keeps at least two items. Applies to the Curved bar."), style = MaterialTheme.typography.labelLarge)
+                    MenuEditor(
+                        ids = AppearancePrefs.barOrder,
+                        labels = mapOf(
+                            "home" to tr("Home"), "create" to tr("Create"), "tasks" to tr("Tasks"),
+                            "graph" to tr("Graph"), "alarms" to tr("Alarms")
+                        ),
+                        hidden = AppearancePrefs.barHidden,
+                        tagPrefix = "menu_bar",
+                        onMove = { id, d -> AppearancePrefs.moveBarItem(id, d) },
+                        onToggle = { AppearancePrefs.toggleBarItem(it) }
+                    )
+                }
+            }
+            item {
+                SettingsCard(tr("Font size")) {
+                    ChoiceRow(
+                        options = listOf(tr("Small"), tr("Normal"), tr("Large"), tr("Extra large")),
+                        selected = AppearancePrefs.fontSize,
+                        tags = listOf("font_small", "font_normal", "font_large", "font_xlarge")
+                    ) { AppearancePrefs.chooseFontSize(it) }
+                    Text(tr("Changes the size of all text in the app."), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            item {
+                SettingsCard(tr("Icon style")) {
+                    ChoiceRow(
+                        options = listOf(tr("Outlined"), tr("Filled"), tr("Rounded")),
+                        selected = AppearancePrefs.iconStyle,
+                        tags = listOf("icons_outlined", "icons_filled", "icons_rounded")
+                    ) { AppearancePrefs.chooseIconStyle(it) }
+                    Text(tr("Applies to the side menu and the bottom bar."), style = MaterialTheme.typography.bodySmall)
                 }
             }
             item {
@@ -160,6 +222,33 @@ private fun ChoiceRow(options: List<String>, selected: Int, tags: List<String>, 
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEachIndexed { i, label ->
             FilterChip(selected = selected == i, onClick = { onPick(i) }, label = { Text(label) }, modifier = Modifier.testTag(tags[i]))
+        }
+    }
+}
+
+@Composable
+private fun MenuEditor(
+    ids: List<String>,
+    labels: Map<String, String>,
+    hidden: Set<String>,
+    tagPrefix: String,
+    onMove: (String, Int) -> Unit,
+    onToggle: (String) -> Unit
+) {
+    ids.forEachIndexed { i, id ->
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Switch(
+                checked = id !in hidden,
+                onCheckedChange = { onToggle(id) },
+                modifier = Modifier.testTag(tagPrefix + "_show_" + id)
+            )
+            Text(labels[id] ?: id, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            IconButton(onClick = { onMove(id, -1) }, enabled = i > 0, modifier = Modifier.testTag(tagPrefix + "_up_" + id)) {
+                Icon(Icons.Default.KeyboardArrowUp, contentDescription = tr("Move up"))
+            }
+            IconButton(onClick = { onMove(id, 1) }, enabled = i < ids.size - 1, modifier = Modifier.testTag(tagPrefix + "_down_" + id)) {
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = tr("Move down"))
+            }
         }
     }
 }
