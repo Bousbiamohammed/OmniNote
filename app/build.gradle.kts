@@ -17,7 +17,7 @@ android {
   defaultConfig {
     applicationId = "com.aistudio.omninote.hqbwr"
     manifestPlaceholders["appLabel"] = "@string/app_name"
-    minSdk = 23
+    minSdk = 24
     targetSdk = 36
     versionCode = 3
     versionName = "1.2.0"
