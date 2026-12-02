@@ -28,6 +28,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import com.example.ui.AppearancePrefs
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -71,12 +88,7 @@ fun SettingsScreen(
         ) {
             item {
                 SettingsCard(tr("Dark mode")) {
-                    val mode = AppearancePrefs.themeMode
-                    ChoiceRow(
-                        options = listOf(tr("System"), tr("Light"), tr("Dark")),
-                        selected = mode,
-                        tags = listOf("theme_system", "theme_light", "theme_dark")
-                    ) { AppearancePrefs.chooseThemeMode(it) }
+                    ThemeSelector(AppearancePrefs.themeMode) { AppearancePrefs.chooseThemeMode(it) }
                 }
             }
             item {
@@ -198,7 +210,7 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth().animateContentSize()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
             content()
@@ -210,8 +222,74 @@ private fun SettingsCard(title: String, content: @Composable () -> Unit) {
 private fun ChoiceRow(options: List<String>, selected: Int, tags: List<String>, onPick: (Int) -> Unit) {
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEachIndexed { i, label ->
-            FilterChip(selected = selected == i, onClick = { onPick(i) }, label = { Text(label) }, modifier = Modifier.testTag(tags[i]))
+            AnimatedPill(label, selected == i, Modifier.testTag(tags[i])) { onPick(i) }
         }
+    }
+}
+
+/** An option that fades to the accent colour, bounces a little and shows a tick when picked. */
+@Composable
+private fun AnimatedPill(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val bg by animateColorAsState(if (on) scheme.primary else scheme.surfaceVariant, tween(250), label = "pillBg")
+    val fg by animateColorAsState(if (on) scheme.onPrimary else scheme.onSurfaceVariant, tween(250), label = "pillFg")
+    val scale by animateFloatAsState(if (on) 1.07f else 1f, spring(dampingRatio = 0.4f, stiffness = 380f), label = "pillScale")
+    Row(
+        modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AnimatedVisibility(visible = on) { Text("\u2713 ", color = fg, fontWeight = FontWeight.Bold) }
+        Text(label, color = fg, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+    }
+}
+
+/** Dark mode as three big tiles: System, Light, Dark. The picked tile animates and a line explains it. */
+@Composable
+private fun ThemeSelector(selected: Int, onPick: (Int) -> Unit) {
+    val icons = listOf("\u2699\uFE0F", "\u2600\uFE0F", "\uD83C\uDF19")
+    val labels = listOf(tr("System"), tr("Light"), tr("Dark"))
+    val tags = listOf("theme_system", "theme_light", "theme_dark")
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        labels.forEachIndexed { i, label ->
+            ThemeTile(icons[i], label, selected == i, Modifier.weight(1f).testTag(tags[i])) { onPick(i) }
+        }
+    }
+    Crossfade(targetState = selected, animationSpec = tween(300), label = "themeNote") { s ->
+        Text(
+            when (s) {
+                1 -> tr("Always light, whatever the phone uses.")
+                2 -> tr("Always dark, whatever the phone uses.")
+                else -> tr("Follows the phone's dark mode setting.")
+            },
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+@Composable
+private fun ThemeTile(icon: String, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val bg by animateColorAsState(if (on) scheme.primaryContainer else scheme.surface, tween(300), label = "tileBg")
+    val edge by animateColorAsState(if (on) scheme.primary else scheme.outlineVariant, tween(300), label = "tileEdge")
+    val scale by animateFloatAsState(if (on) 1.05f else 1f, spring(dampingRatio = 0.4f, stiffness = 380f), label = "tileScale")
+    Column(
+        modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .border(BorderStroke(if (on) 2.dp else 1.dp, edge), RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(icon, fontSize = 26.sp)
+        Text(label, textAlign = TextAlign.Center, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
     }
 }
 
