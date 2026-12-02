@@ -17,6 +17,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.example.ui.AppearancePrefs
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -67,7 +74,42 @@ fun SettingsScreen(
                 }
             }
             item {
-                SettingsCard(tr("Cloud backup")) {
+                SettingsCard(tr("Dark mode")) {
+                    val mode = AppearancePrefs.themeMode
+                    ChoiceRow(
+                        options = listOf(tr("System"), tr("Light"), tr("Dark")),
+                        selected = mode,
+                        tags = listOf("theme_system", "theme_light", "theme_dark")
+                    ) { AppearancePrefs.setThemeMode(it) }
+                }
+            }
+            item {
+                SettingsCard(tr("Custom bar")) {
+                    Text(tr("Bottom bar"), style = MaterialTheme.typography.labelLarge)
+                    ChoiceRow(
+                        options = listOf(tr("Curved"), tr("Classic")),
+                        selected = AppearancePrefs.barStyle,
+                        tags = listOf("bar_notched", "bar_classic")
+                    ) { AppearancePrefs.setBarStyle(it) }
+                    Text(tr("Curved: a bar with a round + button in the middle. Classic: the Create button and the + button."), style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Search style"), style = MaterialTheme.typography.labelLarge)
+                    ChoiceRow(
+                        options = listOf(tr("Light"), tr("Glass"), tr("Glow")),
+                        selected = AppearancePrefs.searchStyle,
+                        tags = listOf("search_light", "search_glass", "search_glow")
+                    ) { AppearancePrefs.setSearchStyle(it) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("Recent searches"), modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = AppearancePrefs.recentSearches,
+                            onCheckedChange = { AppearancePrefs.setRecentSearches(it) },
+                            modifier = Modifier.testTag("recent_searches_switch")
+                        )
+                    }
+                }
+            }
+            item {
+                SettingsCard(tr("Sync")) {
                     val state = when {
                         currentUser == null -> tr("Not signed in. Notes stay on this phone only.")
                         isSyncing -> tr("Syncing now")
@@ -109,6 +151,15 @@ private fun SettingsCard(title: String, content: @Composable () -> Unit) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
             content()
+        }
+    }
+}
+
+@Composable
+private fun ChoiceRow(options: List<String>, selected: Int, tags: List<String>, onPick: (Int) -> Unit) {
+    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEachIndexed { i, label ->
+            FilterChip(selected = selected == i, onClick = { onPick(i) }, label = { Text(label) }, modifier = Modifier.testTag(tags[i]))
         }
     }
 }
