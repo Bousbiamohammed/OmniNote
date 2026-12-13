@@ -323,6 +323,13 @@ assert_fg "reopened note"
 shot 09-reopened-note
 dump
 python3 .github/ci/ui.py texts > "$OUT/texts-after-relaunch.txt"
+# v3: a typewriter note opens with the chrome collapsed, so the typewriter toggle is hidden until "More" is tapped.
+if ! grep -q "SWITCH checked" "$OUT/texts-after-relaunch.txt"; then
+  tap_text "More"
+  sleep 1
+  dump
+  python3 .github/ci/ui.py texts > "$OUT/texts-after-relaunch.txt"
+fi
 cat "$OUT/texts-after-relaunch.txt"
 {
   echo "--- persistence after force-stop and relaunch (same note, from UI dump) ---"
@@ -765,7 +772,7 @@ tap_text "Typewriter"
 sleep 3
 assert_fg "typewriter machine editor"
 shot 24b-typewriter-machine-empty
-tap_text "Typewriter options"
+tap_text "Options"
 sleep 1
 tap_text "Swinging lamp"
 sleep 1
